@@ -8,24 +8,30 @@ interface Props {
   onAdd: (p: Product) => void;
 }
 
-/** Responsive product grid: name, price, available quantity. One tap adds to cart. */
+const BoxIcon = (
+  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /><path d="M8 5.3l8 4.4" />
+  </svg>
+);
+
+/** Product grid (3 per row on phones): photo on top, name below, light stock badge. One tap adds to cart. */
 export function ProductGrid({ products, inCart, money, onAdd }: Props) {
   return (
-    <ul className="pgrid" aria-label="المنتجات">
+    <ul className="posgrid" aria-label="المنتجات">
       {products.map((p) => {
         const left = p.quantity - (inCart[p.id] ?? 0);
         const out = left <= 0;
         return (
           <li key={p.id}>
             <button type="button" className="pcard" onClick={() => onAdd(p)} disabled={out}
+              title={`${p.name} · ${money.format(p.price)}`}
               aria-label={`${p.name}، ${money.format(p.price)}، المتوفر ${p.quantity}`}>
               <span className="pcard__thumb" aria-hidden="true">
                 {p.image_url ? <img src={p.image_url} alt="" loading="lazy" /> : p.name.trim().charAt(0)}
               </span>
-              <span className="pcard__name">{p.name}</span>
-              <span className="pcard__price">{money.format(p.price)}</span>
+              <span className="pcard__name" dir="auto">{p.name}</span>
               <span className={`pcard__stock${out ? ' pcard__stock--out' : left <= 3 ? ' pcard__stock--low' : ''}`}>
-                {out ? 'نفدت الكمية' : `المتوفر: ${formatQty(left)}`}
+                {BoxIcon}{out ? 'نفدت الكمية' : `متوفر: ${formatQty(left)}`}
               </span>
               {p.tracks_imei && <span className="pcard__tag">IMEI</span>}
               {inCart[p.id] ? <span className="pcard__badge" aria-hidden="true">{formatQty(inCart[p.id])}</span> : null}
