@@ -56,7 +56,7 @@ class LicenseService
             return $this->resolved = ['valid' => true, 'code' => 'not_enforced', 'message' => 'License enforcement disabled (development)', 'payload' => null];
         }
 
-        if (! config('xpos.license.key')) {
+        if (! $this->key()) {
             return $this->resolved = $this->fail('license_missing', 'لم يتم إدخال مفتاح الترخيص');
         }
 
@@ -90,7 +90,7 @@ class LicenseService
 
         try {
             $res = Http::timeout(8)->acceptJson()->post($url, [
-                'license_key' => config('xpos.license.key'),
+                'license_key' => $this->key(),
                 'domain' => $this->domain(),
                 'instance_id' => $this->instanceId(),
                 'app_version' => config('app.version', '1.0.0'),
@@ -126,7 +126,7 @@ class LicenseService
             return $this->fail('license_unverified', 'تعذر التحقق من الترخيص، تأكد من اتصال السيرفر بالإنترنت');
         }
 
-        if (($p['license_key'] ?? null) !== config('xpos.license.key')) {
+        if (($p['license_key'] ?? null) !== $this->key()) {
             return $this->fail('license_mismatch', 'مفتاح الترخيص لا يطابق بيانات التحقق', $p);
         }
 
@@ -166,6 +166,12 @@ class LicenseService
     protected function publicPayload(array $p): array
     {
         return array_intersect_key($p, array_flip(['status', 'plan', 'expires_at', 'max_branches', 'max_users', 'domain', 'customer_name', 'valid_until', 'issued_at', 'features']));
+    }
+
+    /** License key from .env, or the one entered during first-time setup. */
+    public function key(): ?string
+    {
+        return config('xpos.license.key') ?: \App\Support\CompanySettings::get('license.key');
     }
 
     public function maxBranches(): ?int

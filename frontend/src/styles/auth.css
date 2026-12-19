@@ -1,0 +1,66 @@
+/* Layout shared by the Login and Setup pages (mobile-first) */
+.auth {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+  gap: var(--space-5);
+}
+
+.auth__brand {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; max-width: var(--auth-w, 440px);
+}
+.auth__logo {
+  display: grid; place-items: center;
+  width: 44px; height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--c-primary); color: #fff;
+  font-weight: 900; font-size: 1.1rem; letter-spacing: 0.5px;
+}
+.auth__brand-name { font-size: var(--fs-lg); font-weight: 800; }
+
+.auth__main { width: 100%; max-width: var(--auth-w, 440px); display: flex; flex-direction: column; gap: var(--space-4); }
+.auth__main--wide { --auth-w: 880px; }
+.auth--wide { --auth-w: 880px; }
+
+.auth__header { display: flex; flex-direction: column; gap: var(--space-1); }
+.auth__title { font-size: var(--fs-xl); font-weight: 800; line-height: 1.3; }
+.auth__subtitle { color: var(--c-text-2); }
+
+.card {
+  background: var(--c-surface);
+  border: var(--border-w) solid var(--c-border);
+  border-radius: var(--radius);
+  padding: var(--space-5) var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-4);
+}
+.card__title {
+  font-size: var(--fs-lg); font-weight: 800;
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-w) solid #d0d5dd;
+}
+
+.form { display: flex; flex-direction: column; gap: var(--space-4); }
+
+/* Field grid: 1 column on phones, 2 on wider screens */
+.grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
+.grid__full { grid-column: 1 / -1; }
+
+.auth__footer {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2);
+  padding: var(--space-4); text-align: center;
+  border: var(--border-w) dashed var(--c-border); border-radius: var(--radius);
+  background: var(--c-surface);
+}
+
+.session { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-4); }
+.session dt { color: var(--c-text-2); font-weight: 600; }
+.session dd { margin: 0; font-weight: 700; }
+
+@media (min-width: 640px) {
+  .auth { justify-content: center; padding-block: var(--space-8); }
+  .card { padding: var(--space-6); }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

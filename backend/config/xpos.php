@@ -4,6 +4,12 @@ return [
     'currency' => env('XPOS_CURRENCY', 'KWD'),
     'decimals' => 3,
 
+    // Currencies offered at setup: code => decimals
+    'currencies' => [
+        'KWD' => 3, 'SAR' => 2, 'AED' => 2, 'QAR' => 2, 'BHD' => 3, 'OMR' => 3,
+        'USD' => 2, 'EUR' => 2, 'GBP' => 2, 'EGP' => 2, 'JOD' => 3, 'IQD' => 3, 'TRY' => 2,
+    ],
+
     // Maximum discount (%) a user without "sales.below_min_price" may give on a line
     'max_cashier_discount_percent' => (float) env('XPOS_MAX_CASHIER_DISCOUNT', 10),
 

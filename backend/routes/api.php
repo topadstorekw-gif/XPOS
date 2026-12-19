@@ -18,6 +18,10 @@ Route::prefix('v1')->group(function () {
 
     // ---------------------------------------------------------------- public
     Route::get('license/status', [V1\LicenseController::class, 'status']);
+
+    // First-time setup (company registration) — only while no user exists
+    Route::get('setup/status', [V1\SetupController::class, 'status']);
+    Route::post('setup', [V1\SetupController::class, 'store'])->middleware('throttle:10,1');
     Route::get('public/invoices/{token}', [V1\PublicInvoiceController::class, 'show'])->middleware('throttle:60,1');
     Route::post('whatsapp/webhook/status', [V1\WhatsappController::class, 'statusCallback'])->middleware('throttle:120,1');
 

@@ -59,12 +59,47 @@
 | GET | `/license/status` | حالة الترخيص. يرجع 200 إذا كان فعالًا و402 إذا كان موقوفًا. استدعه عند فتح التطبيق |
 | POST | `/license/refresh` | المالك فقط: يجبر النظام على إعادة التحقق من خادم التراخيص |
 
-## 3. المصادقة
+## 3. تسجيل الشركة لأول مرة (عام، بدون توكن)
+
+متاح فقط إذا لم يكن في النظام أي مستخدم. بعد التسجيل يرجع `409 setup_completed`.
+
+### `GET /setup/status`
+```json
+{ "data": {
+    "setup_required": true,
+    "license": { "valid": false, "code": "license_missing", "message": "...", "requires_key": true },
+    "defaults": { "timezone": "Asia/Kuwait", "currency": "KWD" },
+    "currencies": [ { "code": "KWD", "decimals": 3 }, { "code": "SAR", "decimals": 2 } ]
+} }
+```
+- `requires_key = true` يعني أن الترخيص غير موجود في `.env`، فيعرض التطبيق حقل **مفتاح الترخيص**.
+
+### `POST /setup`
+```json
+{
+  "company_name": "متجر النخبة", "phone": "+965 5000 1234", "email": "owner@elite.com",
+  "address": "الكويت - حولي", "owner_name": "أحمد",
+  "timezone": "Asia/Kuwait", "currency": "KWD",
+  "password": "Secret@123", "password_confirmation": "Secret@123",
+  "license_key": "XPOS-XXXXX-XXXXX-XXXXX-XXXXX"
+}
+```
+- ينشئ: إعدادات الشركة (الاسم، الهاتف، البريد، العنوان، التوقيت، العملة)، والفرع الرئيسي `B01`، وحساب **المالك**.
+- الرد `201`: نفس رد تسجيل الدخول (`token` + `user` + `role` + `permissions` + `modules`) مع `company`.
+- **أخطاء متوقعة:**
+  - `422 validation_error` مع `errors` لكل حقل.
+  - `422 license_key_required`: الترخيص مطلوب ولم يُرسل.
+  - `402 license_*`: المفتاح غير صالح أو موقوف (و`context.field = "license_key"`).
+  - `409 setup_completed`: النظام مُهيأ مسبقاً.
+- بعد التسجيل، المالك يسجل دخوله بالبريد الإلكتروني أو رقم الهاتف.
+
+## 3.1 المصادقة
 
 ### `POST /auth/login`
 ```json
-{ "username": "cashier1", "password": "******", "app": "cashier", "device_name": "iPad-1" }
+{ "username": "cashier1", "password": "******", "device_name": "iPad-1" }
 ```
+`username` يقبل: اسم المستخدم أو البريد الإلكتروني أو رقم الهاتف.
 الاستجابة:
 ```json
 {

@@ -17,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        \App\Support\CompanySettings::apply();
+
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
         RateLimiter::for('login', fn (Request $r) => Limit::perMinute(10)->by($r->input('username').'|'.$r->ip()));

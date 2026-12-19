@@ -24,7 +24,10 @@ class AuthController extends Controller
             'app' => 'nullable|in:cashier,manager',
         ]);
 
-        $user = User::query()->where('username', $data['username'])->orWhere('email', $data['username'])->first();
+        $login = trim($data['username']);
+        $user = User::query()
+            ->where('username', $login)->orWhere('email', $login)->orWhere('phone', $login)
+            ->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages(['username' => ['بيانات الدخول غير صحيحة']]);
@@ -33,16 +36,13 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['username' => ['الحساب موقوف']]);
         }
 
-        $user->forceFill(['last_login_at' => now()])->save();
-        $token = $user->createToken(($data['app'] ?? 'app').':'.($data['device_name'] ?? 'device'))->plainTextToken;
-
-        return $this->ok(array_merge(['token' => $token, 'token_type' => 'Bearer'], $this->profile($user)), 'تم تسجيل الدخول');
+        return $this->ok(self::issueToken($user, ($data['app'] ?? 'app').':'.($data['device_name'] ?? 'device')), 'تم تسجيل الدخول');
     }
 
     /** GET /api/v1/auth/me */
     public function me(Request $request)
     {
-        return $this->ok($this->profile($request->user()));
+        return $this->ok(self::profile($request->user()));
     }
 
     /** POST /api/v1/auth/logout */
@@ -62,7 +62,16 @@ class AuthController extends Controller
         return $this->ok(null, 'تم تغيير كلمة المرور');
     }
 
-    protected function profile(User $user): array
+    /** Token + profile, shared by login and first-time setup. */
+    public static function issueToken(User $user, string $tokenName): array
+    {
+        $user->forceFill(['last_login_at' => now()])->save();
+        $token = $user->createToken($tokenName)->plainTextToken;
+
+        return array_merge(['token' => $token, 'token_type' => 'Bearer'], self::profile($user));
+    }
+
+    public static function profile(User $user): array
     {
         $user->load('role:id,slug,name,level,all_branches', 'branch:id,code,name');
         $map = $user->permissionMap();

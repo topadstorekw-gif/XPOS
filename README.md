@@ -29,6 +29,16 @@ XPOS/
 │   ├── config/xpos.php                إعدادات النظام
 │   ├── database/migrations/           مخطط قاعدة البيانات كامل
 │   └── tests/Feature/                 اختبارات دورة العمل والترخيص
+├── frontend/                 التطبيق (React + Vite + TypeScript) — تطبيق واحد للإدارة والكاشير
+│   └── src/
+│       ├── api/          client.ts (fetch + أخطاء موحّدة)، auth.ts، setup.ts
+│       ├── auth/         حفظ الجلسة (token + الصلاحيات)
+│       ├── components/   ui/ (Button, TextField, PasswordField, SelectField, CurrencyPicker, Alert) + layout/
+│       ├── data/         العملات والمناطق الزمنية
+│       ├── pages/        LoginPage، SetupPage
+│       ├── styles/       theme.css (الألوان والخط)، components.css، auth.css
+│       ├── types/        أنواع الـ API
+│       └── validation/   قواعد التحقق لكل نموذج
 ├── license-server/           خادم التراخيص المركزي (خاص بنا، لا يُسلَّم للعميل)
 ├── scripts/build-encrypted.sh  بناء نسخة العميل المشفرة بـ ionCube
 └── docs/
@@ -61,7 +71,12 @@ php artisan migrate && php artisan license:keygen && php artisan admin:create yo
 php artisan test
 ```
 
-**حساب المالك الافتراضي:** `owner` / `ChangeMe@123`. غيّره في `.env` قبل تشغيل الـ seed (`XPOS_OWNER_*`).
+**التطبيق:**
+```bash
+cd frontend && npm install && npm run dev   # http://localhost:5173 (يحوّل /api إلى backend على :8000)
+```
+أول تشغيل يفتح صفحة **تسجيل شركة جديدة** لإنشاء الشركة وحساب المالك.
+(للتطوير فقط: `XPOS_SEED_OWNER=true` ينشئ حساب `owner` / `ChangeMe@123` عند `db:seed`.)
 
 ## أهم المميزات
 - **الأفرع:** مخزون وصندوق وتقارير مستقلة لكل فرع، ونقل مخزون بحالات (قيد الإرسال، تم الاستلام، مرفوض).

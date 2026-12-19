@@ -1,0 +1,80 @@
+import type { ApiFailure, ApiSuccess } from '../types/api';
+import { getToken } from '../auth/session';
+
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api/v1';
+
+/** Error thrown for any non-2xx response or network failure. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code: string,
+    public readonly fieldErrors: Record<string, string> = {},
+    public readonly context: Record<string, unknown> | null = null,
+  ) {
+    super(message);
+  }
+
+  get isLicense(): boolean {
+    return this.status === 402 || this.code.startsWith('license_');
+  }
+
+  get isNetwork(): boolean {
+    return this.status === 0;
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  auth?: boolean;
+  signal?: AbortSignal;
+}
+
+export async function request<T>(path: string, { method = 'GET', body, auth = true, signal }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const token = auth ? getToken() : null;
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+  }
+
+  const json = (await res.json().catch(() => null)) as ApiSuccess<T> | ApiFailure | null;
+
+  if (res.ok && json && json.success) {
+    return json.data;
+  }
+
+  throw toApiError(res.status, json as ApiFailure | null);
+}
+
+function toApiError(status: number, json: ApiFailure | null): ApiError {
+  // Laravel validation: { errors: { field: ["msg"] } } → first message per field
+  const fieldErrors: Record<string, string> = {};
+  for (const [field, messages] of Object.entries(json?.errors ?? {})) {
+    if (messages?.[0]) fieldErrors[field] = messages[0];
+  }
+
+  const fallback: Record<number, string> = {
+    401: 'انتهت الجلسة، يرجى تسجيل الدخول',
+    403: 'ليس لديك صلاحية لتنفيذ هذه العملية',
+    404: 'غير موجود',
+    429: 'محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى',
+    500: 'حدث خطأ في الخادم، حاول لاحقاً',
+  };
+
+  return new ApiError(
+    json?.message || fallback[status] || 'حدث خطأ غير متوقع',
+    status,
+    json?.error_code || (status === 429 ? 'too_many_requests' : 'http_' + status),
+    fieldErrors,
+    (json?.context as Record<string, unknown>) ?? null,
+  );
+}

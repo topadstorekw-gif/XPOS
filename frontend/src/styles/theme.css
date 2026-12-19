@@ -1,0 +1,88 @@
+/* XPOS theme — system font, solid high-contrast colours, borders instead of shadows */
+:root {
+  --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Colours (all text/background pairs meet WCAG AA, most AAA) */
+  --c-bg: #eef1f5;
+  --c-surface: #ffffff;
+  --c-text: #0b1220;
+  --c-text-2: #374151;        /* secondary text: 10:1 on white */
+  --c-border: #8a94a6;        /* input / card borders: visible, 3:1 */
+  --c-border-strong: #1f2937;
+
+  --c-primary: #0b3d91;       /* 10.4:1 with white */
+  --c-primary-hover: #082d6b;
+  --c-primary-text: #ffffff;
+
+  --c-danger: #b42318;
+  --c-danger-bg: #fef3f2;
+  --c-success: #067647;
+  --c-success-bg: #ecfdf3;
+  --c-warning: #93370d;
+  --c-warning-bg: #fffaeb;
+
+  --c-focus: #f59e0b;         /* amber focus ring, visible on every surface */
+  --c-disabled-bg: #d0d5dd;
+  --c-disabled-text: #344054;
+
+  /* Shape & spacing */
+  --radius: 10px;
+  --radius-sm: 8px;
+  --border-w: 1.5px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --control-h: 52px;          /* comfortable touch target */
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--fs-md);
+  line-height: 1.6;
+  color: var(--c-text);
+  background: var(--c-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p {
+  margin: 0;
+}
+
+a {
+  color: var(--c-primary);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--c-primary-hover);
+}
+
+:focus-visible {
+  outline: 3px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

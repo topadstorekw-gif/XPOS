@@ -43,7 +43,7 @@ cp .env.example .env
 nano .env                    # DB_*, APP_URL, XPOS_LICENSE_KEY, XPOS_LICENSE_SERVER ...
 php artisan key:generate
 php artisan migrate --force
-php artisan db:seed --force  # الأدوار والصلاحيات + الفرع الرئيسي + حساب المالك من XPOS_OWNER_*
+php artisan db:seed --force  # الأدوار والصلاحيات فقط — الشركة والمالك تُسجَّل من شاشة "تسجيل شركة جديدة" في التطبيق
 php artisan storage:link
 php artisan config:cache && php artisan route:cache
 chown -R www:www storage bootstrap/cache
@@ -55,6 +55,20 @@ chmod -R 775 storage bootstrap/cache
 php artisan license:keygen        # يطبع المفتاح العام PUBLIC KEY: احتفظ به لبناء نسخ العملاء
 php artisan admin:create admin@yourcompany.com --name="XPOS Admin"
 ```
+
+## 4.1 التطبيق (الواجهة)
+```bash
+cd frontend
+npm ci && npm run build          # الناتج: frontend/dist
+```
+- أنشئ موقعاً منفصلاً في aaPanel مثل `app.customer.com`، واجعل مجلده `frontend/dist` مع SSL.
+- قبل البناء ضع في `frontend/.env`:
+  ```
+  VITE_API_URL=https://pos.customer.com/api/v1
+  ```
+- ملف `.htaccess` داخل `dist` يحوّل كل المسارات إلى `index.html`.
+- الـ API يسمح بطلبات من دومين آخر (CORS) على `api/*` افتراضياً.
+- أول فتح للتطبيق على نظام جديد يحوّل تلقائياً لصفحة **تسجيل شركة جديدة**.
 
 ## 5. المهام المجدولة والطوابير (Cron + Queue)
 
