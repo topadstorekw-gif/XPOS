@@ -62,5 +62,11 @@ return [
         'public_key'        => env('XPOS_LICENSE_PUBLIC_KEY'),
         // Disable ONLY for local development / tests. Ignored in encoded builds.
         'enforce'           => (bool) env('XPOS_LICENSE_ENFORCE', true),
+
+        // ---- Central license server mode (License Admin panel + POST /licenses/verify)
+        // Only on the vendor's own installation. The private key never ships to customers.
+        'server_mode'       => (bool) env('XPOS_LICENSE_SERVER_MODE', false),
+        'private_key'       => env('XPOS_LICENSE_PRIVATE_KEY'), // base64 Ed25519 secret key (64 bytes)
+        'answer_valid_hours' => (int) env('XPOS_LICENSE_ANSWER_HOURS', 72),
     ],
 ];

@@ -11,7 +11,7 @@ class Payment extends Model
     public const KNET = 'knet';
 
     protected $fillable = [
-        'branch_id', 'user_id', 'cash_session_id', 'sale_invoice_id', 'customer_receipt_id', 'supplier_payment_id',
+        'branch_id', 'user_id', 'cash_session_id', 'sale_invoice_id', 'customer_receipt_id', 'supplier_payment_id', 'expense_id',
         'customer_id', 'method', 'amount', 'reference',
     ];
 

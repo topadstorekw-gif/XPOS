@@ -108,6 +108,7 @@ export function PosPage() {
   useEffect(() => localStorage.setItem(PENDING_KEY, JSON.stringify(pending)), [pending]);
 
   const refreshHolds = useCallback(async () => {
+    if (!can('sales.hold')) return;
     try { setServerHolds((await posApi.holds()).map(fromDto)); } catch { /* offline: keep last list */ }
   }, []);
 

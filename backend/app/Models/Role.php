@@ -12,6 +12,7 @@ class Role extends Model
     public const COMPANY_MANAGER = 'company_manager';
     public const BRANCH_MANAGER = 'branch_manager';
     public const CASHIER = 'cashier';
+    public const ACCOUNTANT = 'accountant';
 
     protected $fillable = ['slug', 'name', 'level', 'all_branches', 'is_system'];
 

@@ -42,6 +42,9 @@ class CashSessionService
         if ($this->current($user, $branchId)) {
             throw new BusinessException('يوجد صندوق مفتوح بالفعل لهذا المستخدم', 'cash_session_already_open');
         }
+        if (! \App\Models\Branch::query()->whereKey($branchId)->where('is_active', true)->exists()) {
+            throw new BusinessException('الفرع موقوف — لا يمكن فتح وردية جديدة', 'branch_inactive');
+        }
 
         return CashSession::create([
             'branch_id' => $branchId, 'user_id' => $user->id, 'opened_at' => now(),

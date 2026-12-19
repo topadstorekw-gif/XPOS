@@ -2,6 +2,10 @@ import { PurchaseFormPage } from './pages/PurchaseFormPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { SupplierProfilePage } from './pages/SupplierProfilePage';
 import { SuppliersPage } from './pages/SuppliersPage';
+import { BranchesPage } from './pages/BranchesPage';
+import { LicenseAdminPage } from './pages/LicenseAdminPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { UsersPage } from './pages/UsersPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
@@ -31,6 +35,10 @@ export function App() {
         <Route path="/suppliers/:id" element={<RequireAuth permission="suppliers.view"><SupplierProfilePage /></RequireAuth>} />
         <Route path="/purchases" element={<RequireAuth permission="purchases.view"><PurchasesPage /></RequireAuth>} />
         <Route path="/purchases/new" element={<RequireAuth permission="purchases.create"><PurchaseFormPage /></RequireAuth>} />
+        <Route path="/branches" element={<RequireAuth permission="branches.view"><BranchesPage /></RequireAuth>} />
+        <Route path="/users" element={<RequireAuth permission="users.view"><UsersPage /></RequireAuth>} />
+        <Route path="/reports" element={<RequireAuth><ReportsPage /></RequireAuth>} />
+        <Route path="/license-admin" element={<RequireAuth permission="licenses.manage"><LicenseAdminPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to={getSession() ? '/apps' : '/login'} replace />} />
       </Routes>
       <LicenseLockScreen />

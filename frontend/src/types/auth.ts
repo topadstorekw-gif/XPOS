@@ -8,7 +8,7 @@ export interface AuthUser {
 
 export interface AuthRole {
   id: number;
-  slug: 'owner' | 'company_manager' | 'branch_manager' | 'cashier';
+  slug: 'owner' | 'company_manager' | 'branch_manager' | 'cashier' | 'accountant';
   name: string;
   level: number;
   all_branches: boolean;

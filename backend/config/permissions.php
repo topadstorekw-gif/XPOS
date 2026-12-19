@@ -25,6 +25,7 @@ return [
         'products.update'        => ['products', 'تعديل منتج', false],
         'products.delete'        => ['products', 'حذف منتج', true],
         'products.view_cost'     => ['products', 'رؤية سعر الشراء', false],
+        'products.status'        => ['products', 'تشغيل / إيقاف المنتج', false],
         'categories.manage'      => ['products', 'إدارة التصنيفات', false],
 
         // Inventory
@@ -53,6 +54,7 @@ return [
         'sales.update'           => ['sales', 'تعديل الفاتورة بعد إصدارها', true],
         'sales.void'             => ['sales', 'إلغاء / حذف الفاتورة', true],
         'sales.send_whatsapp'    => ['sales', 'إرسال الفاتورة واتساب', false],
+        'sales.hold'             => ['sales', 'تعليق الطلب واسترجاعه', false],
 
         // Cash register
         'cash.open_close'        => ['cash', 'فتح وإغلاق الصندوق', false],
@@ -70,9 +72,12 @@ return [
         'reports.profit'         => ['reports', 'تقارير الأرباح', true],
         'reports.capital'        => ['reports', 'تقارير رأس المال وتقييم المخزون', true],
         'reports.inventory'      => ['reports', 'تقارير حركة المخزون و IMEI', false],
+        'expenses.view'          => ['reports', 'عرض المصاريف', false],
+        'expenses.manage'        => ['reports', 'إضافة / حذف المصاريف', true],
 
         // Settings
         'settings.manage'        => ['settings', 'إعدادات النظام', true],
+        'licenses.manage'        => ['settings', 'لوحة التراخيص والتحكم المركزي (المالك فقط)', true],
     ],
 
     /*
@@ -83,18 +88,28 @@ return [
             'name' => 'المالك', 'level' => 100, 'all_branches' => true, 'permissions' => ['*'],
         ],
         'company_manager' => [
-            'name' => 'مدير الشركة', 'level' => 80, 'all_branches' => true, 'permissions' => ['*'],
+            'name' => 'مدير الشركة', 'level' => 80, 'all_branches' => true, 'permissions' => ['*', '!licenses.manage'],
         ],
         'branch_manager' => [
             'name' => 'رئيس الفرع', 'level' => 60, 'all_branches' => false,
-            'permissions' => ['*', '!branches.manage', '!settings.manage', '!reports.capital'],
+            'permissions' => ['*', '!branches.manage', '!settings.manage', '!reports.capital', '!licenses.manage'],
+        ],
+        'accountant' => [
+            'name' => 'محاسب / مخزون', 'level' => 40, 'all_branches' => false,
+            'permissions' => [
+                'products.view', 'products.view_cost', 'inventory.view', 'inventory.adjust', 'imei.view',
+                'transfers.view', 'transfers.create', 'transfers.process',
+                'suppliers.view', 'suppliers.manage', 'suppliers.payments', 'purchases.view', 'purchases.create',
+                'sales.view', 'customers.view', 'customers.statement',
+                'reports.sales', 'reports.profit', 'reports.inventory', 'expenses.view', 'expenses.manage',
+            ],
         ],
         'cashier' => [
             'name' => 'كاشير / بائع', 'level' => 20, 'all_branches' => false,
             'permissions' => [
                 'products.view', 'inventory.view', 'imei.view',
                 'transfers.view',
-                'sales.view', 'sales.create', 'sales.discount', 'sales.credit', 'sales.send_whatsapp',
+                'sales.view', 'sales.create', 'sales.discount', 'sales.credit', 'sales.send_whatsapp', 'sales.hold',
                 'cash.open_close',
                 'customers.view', 'customers.manage', 'customers.statement', 'receipts.create',
             ],

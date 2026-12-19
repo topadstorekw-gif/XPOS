@@ -81,11 +81,17 @@ $bindings = [
     'app/Http/Controllers/Api/V1/CategoryController.php' => ['inventory', ['index', 'store', 'update', 'destroy']],
     'app/Http/Controllers/Api/V1/ImeiController.php' => ['imei', ['index', 'history', 'updateStatus']],
     'app/Services/CashSessionService.php' => ['cash', ['current', 'sessionFor', 'open', 'summary', 'close']],
-    'app/Services/ReportService.php' => ['reports', ['profit', 'capital', 'paymentMethods', 'stockMovements', 'imeiReport', 'dashboard']],
+    'app/Services/ReportService.php' => ['reports', ['profit', 'capital', 'capitalBreakdown', 'paymentMethods', 'stockMovements', 'imeiReport', 'dashboard']],
     'app/Http/Controllers/Api/V1/AuthController.php' => ['auth', ['login', 'me']],
     'app/Http/Controllers/Api/V1/LicenseController.php' => ['settings', ['refresh']],
     'app/Support/CompanySettings.php' => ['settings', ['put', 'forget']],
     'app/Http/Controllers/Controller.php' => ['api', ['ok']],
+    'app/Http/Controllers/Api/V1/BranchController.php' => ['settings', ['index', 'show', 'store', 'update', 'status', 'main', 'destroy']],
+    'app/Http/Controllers/Api/V1/UserController.php' => ['settings', ['index', 'show', 'store', 'update', 'status', 'resetPassword', 'revokeSessions', 'updatePermissions', 'destroy']],
+    'app/Http/Controllers/Api/V1/RoleController.php' => ['settings', ['index', 'permissions', 'syncPermissions']],
+    'app/Http/Controllers/Api/V1/ExpenseController.php' => ['reports', ['index', 'store', 'destroy']],
+    'app/Services/License/LicenseAdminService.php' => ['settings', ['create', 'update', 'setStatus', 'renew', 'regenerate']],
+    'app/Http/Controllers/Api/V1/LicenseAdminController.php' => ['settings', ['owner']],
 ];
 
 foreach ($bindings as $file => [$module, $methods]) {

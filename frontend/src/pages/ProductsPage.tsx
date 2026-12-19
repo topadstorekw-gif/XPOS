@@ -24,7 +24,7 @@ const num = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 });
 export function ProductsPage() {
   const money = useMoney();
   const canCost = can('products.view_cost');
-  const canToggle = can('products.update');
+  const canToggle = can('products.status');
   const canCreate = can('products.create');
   const canEdit = can('products.update');
   const canImei = can('imei.view');

@@ -33,6 +33,12 @@ class ReportController extends Controller
         return $this->ok($this->reports->capital($this->branchId($request, true)));
     }
 
+    /** GET /reports/capital/breakdown?branch_id=&search= */
+    public function capitalBreakdown(Request $request)
+    {
+        return $this->ok($this->reports->capitalBreakdown($this->branchId($request, true), $request->input('search')));
+    }
+
     public function paymentMethods(Request $request)
     {
         return $this->ok($this->reports->paymentMethods(...$this->filters($request)));

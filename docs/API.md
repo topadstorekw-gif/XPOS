@@ -158,11 +158,19 @@
 | POST | `/branches` | branches.manage | `{ code, name, phone?, address?, is_active? }`. محدود بعدد الأفرع في الترخيص (`license_branch_limit`) |
 | PUT | `/branches/{id}` | branches.manage | |
 | DELETE | `/branches/{id}` | branches.manage | مرفوض إذا كان في الفرع مخزون |
+| PATCH | `/branches/{id}/status` | branches.manage | `{ is_active }`. الفرع الموقوف يمنع البيع وفتح وردية جديدة (`branch_inactive`)، والبيانات تبقى. الفرع الرئيسي لا يمكن إيقافه |
+| PATCH | `/branches/{id}/main` | branches.manage | يعيّن الفرع رئيسيًا (`is_main`) |
+
+> `GET /branches` يرجع أيضًا: `users_count`، `stock_units`، `pending_in`، `pending_out`، `open_shifts`، `is_main`.
+
 | GET | `/users?role=&search=` | users.view | |
 | GET | `/users/{id}` | users.view | مع `permissions` و`overrides` |
-| POST | `/users` | users.manage | `{ name, username, password, role_id, branch_id?, email?, phone?, is_active? }` |
+| POST | `/users` | users.manage | `{ name, username, password, role_id, branch_id?, branch_ids?[], email?, phone?, is_active? }`. `branch_ids` أفرع إضافية يصل لها المستخدم. محدود بـ `max_users` في الترخيص |
 | PUT | `/users/{id}` | users.manage | تعطيل المستخدم يلغي كل توكناته |
 | DELETE | `/users/{id}` | users.manage | |
+| PATCH | `/users/{id}/status` | users.manage | `{ is_active }`. التعطيل يلغي كل الجلسات. لا يمكنك تعطيل نفسك |
+| POST | `/users/{id}/reset-password` | users.manage | `{ password }`. يلغي الجلسات الحالية |
+| POST | `/users/{id}/revoke-sessions` | users.manage | تسجيل خروج من كل الأجهزة |
 | PUT | `/users/{id}/permissions` | users.manage | `{ "overrides": { "sales.discount": false, "reports.sales": true, "x": null } }`. القيمة `null` ترجع الصلاحية لإعداد الدور |
 | GET | `/roles` | users.manage | الأدوار مع صلاحياتها |
 | PUT | `/roles/{id}/permissions` | المالك فقط | `{ "permissions": ["sales.view", ...] }` |
@@ -457,6 +465,40 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | GET | `/reports/payment-methods` | reports.sales | `sales_payments` و`collections` (كاش وكي نت)، `total_cash`، `total_knet`، `deferred_sales`، `deferred_still_due`، `total_collected` |
 | GET | `/reports/stock-movements?product_id=&type=` | reports.inventory | |
 | GET | `/reports/imeis?status=&product_id=` | reports.inventory | أعداد الأجهزة وتكلفتها حسب الحالة، مع القائمة |
+| GET | `/reports/capital/breakdown?branch_id=&search=` | reports.capital🔒 | رأس المال لكل منتج (`qty`، `unit_cost`، `total`، وأجهزة IMEI بتكلفتها الفعلية) مع `by_category` و`by_brand` و`total` |
+
+> `net_profit` في تقرير الأرباح = `gross_profit` − المصاريف المسجلة في الفترة (`expenses`).
+
+## 11.1 المصاريف
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/expenses?from=&to=&branch_id=&category=` | expenses.view | القائمة مع `summary` (`total`، `by_category`) و`categories` |
+| POST | `/expenses` | expenses.manage🔒 | `{ title, category, amount, expense_date, method: cash\|knet\|transfer, branch_id?, notes? }`. الدفع كاش يُخصم من الوردية المفتوحة |
+| DELETE | `/expenses/{id}` | expenses.manage🔒 | حذف ناعم ويعكس حركة الصندوق. مرفوض إذا كانت الوردية مقفلة |
+
+التصنيفات: `rent`، `salaries`، `utilities`، `internet`، `maintenance`، `marketing`، `transport`، `supplies`، `other`.
+
+## 11.2 لوحة التراخيص (المالك فقط)
+
+كلها تحت `permission:licenses.manage`، وهذه الصلاحية لا تُمنح لأي دور غير المالك.
+
+| Method | Endpoint | الوصف |
+|---|---|---|
+| GET | `/license-admin/overview` | ترخيص هذا النظام والإحصائيات (نشط، منتهي، موقوف) |
+| GET | `/license-admin/licenses?search=&status=` | مفاتيح التفعيل |
+| POST | `/license-admin/licenses` | `{ customer_name, contact?, plan: subscription\|one_time, max_branches?, max_users?, starts_at, expires_at?, domain?, notes? }`. يولّد مفتاح `XPOS-XXXXX-…` |
+| PUT | `/license-admin/licenses/{id}` | تعديل البيانات |
+| PATCH | `/license-admin/licenses/{id}/status` | Kill-switch: `{ status: active\|suspended, reason }` (السبب إلزامي للإيقاف). لا يحذف أي بيانات، والنظام المرتبط يرجع 423 عند الفحص التالي |
+| POST | `/license-admin/licenses/{id}/renew` | `{ expires_at }` |
+| POST | `/license-admin/licenses/{id}/regenerate` | مفتاح جديد، والقديم يتوقف |
+| GET | `/license-admin/audit?license_id=` | سجل تدقيق غير قابل للحذف |
+
+### خادم التراخيص المركزي
+
+| Method | Endpoint | الوصف |
+|---|---|---|
+| POST | `/licenses/verify` | `{ key, domain, version? }`. يعمل فقط مع `XPOS_LICENSE_SERVER_MODE=true`. يرجع `{ payload, signature }` موقّع بـ Ed25519. الحالة: `active` أو `suspended` أو `expired` أو `invalid_domain` أو `invalid` |
 
 ## 12. الواتساب (للمطوّر)
 

@@ -42,6 +42,18 @@ class User extends Authenticatable
         return $this->belongsTo(Branch::class);
     }
 
+    /** Extra branches the user may work in (besides the home branch). */
+    public function branches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class);
+    }
+
+    /** @return int[] home branch + extra branches */
+    public function branchIds(): array
+    {
+        return array_values(array_unique(array_filter(array_merge([(int) $this->branch_id], $this->branches()->pluck('branches.id')->map(fn ($i) => (int) $i)->all()))));
+    }
+
     /** Per-user overrides (pivot "allowed") */
     public function permissionOverrides(): BelongsToMany
     {
@@ -70,7 +82,7 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->hasAllBranches() || (int) $this->branch_id === $branchId;
+        return $this->hasAllBranches() || (int) $this->branch_id === $branchId || in_array($branchId, $this->branchIds(), true);
     }
 
     /**

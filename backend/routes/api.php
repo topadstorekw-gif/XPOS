@@ -26,6 +26,8 @@ Route::prefix('v1')->group(function () {
     Route::post('whatsapp/webhook/status', [V1\WhatsappController::class, 'statusCallback'])->middleware('throttle:120,1');
 
     Route::middleware('license')->group(function () {
+        // Central license server answer (vendor installation only, server mode)
+        Route::post('licenses/verify', [V1\LicenseServerController::class, 'verify'])->middleware('throttle:120,1');
         Route::post('auth/login', [V1\AuthController::class, 'login'])->middleware('throttle:login');
 
         Route::middleware(['auth:sanctum', 'active'])->group(function () {
@@ -42,6 +44,8 @@ Route::prefix('v1')->group(function () {
             Route::middleware('permission:branches.manage')->group(function () {
                 Route::post('branches', [V1\BranchController::class, 'store']);
                 Route::put('branches/{branch}', [V1\BranchController::class, 'update']);
+                Route::patch('branches/{branch}/status', [V1\BranchController::class, 'status']);
+                Route::patch('branches/{branch}/main', [V1\BranchController::class, 'main']);
                 Route::delete('branches/{branch}', [V1\BranchController::class, 'destroy']);
             });
 
@@ -53,6 +57,9 @@ Route::prefix('v1')->group(function () {
                 Route::put('users/{user}', [V1\UserController::class, 'update']);
                 Route::delete('users/{user}', [V1\UserController::class, 'destroy']);
                 Route::put('users/{user}/permissions', [V1\UserController::class, 'updatePermissions']);
+                Route::patch('users/{user}/status', [V1\UserController::class, 'status']);
+                Route::post('users/{user}/reset-password', [V1\UserController::class, 'resetPassword']);
+                Route::post('users/{user}/revoke-sessions', [V1\UserController::class, 'revokeSessions']);
                 Route::get('roles', [V1\RoleController::class, 'index']);
                 Route::put('roles/{role}/permissions', [V1\RoleController::class, 'syncPermissions']);
                 Route::get('permissions', [V1\RoleController::class, 'permissions']);
@@ -71,7 +78,7 @@ Route::prefix('v1')->group(function () {
             Route::get('products/summary', [V1\ProductController::class, 'summary'])->middleware('permission:products.view');
             Route::get('brands', [V1\BrandController::class, 'index'])->middleware('permission:products.view');
             Route::post('brands', [V1\BrandController::class, 'store'])->middleware('permission:categories.manage');
-            Route::patch('products/{product}/status', [V1\ProductController::class, 'status'])->middleware('permission:products.update');
+            Route::patch('products/{product}/status', [V1\ProductController::class, 'status'])->middleware('permission:products.status');
             Route::get('products/lookup/{code}', [V1\ProductController::class, 'lookup'])->middleware('permission:products.view');
             Route::get('products/{product}', [V1\ProductController::class, 'show'])->middleware('permission:products.view');
             Route::post('products', [V1\ProductController::class, 'store'])->middleware('permission:products.create');
@@ -132,7 +139,7 @@ Route::prefix('v1')->group(function () {
             Route::post('sales/{sale}/whatsapp', [V1\SaleController::class, 'sendWhatsapp'])->middleware('permission:sales.send_whatsapp');
 
             // Parked (held) orders — shared by all devices of the branch
-            Route::middleware('permission:sales.create')->group(function () {
+            Route::middleware('permission:sales.hold')->group(function () {
                 Route::get('held-orders', [V1\HeldOrderController::class, 'index']);
                 Route::post('held-orders', [V1\HeldOrderController::class, 'store']);
                 Route::post('held-orders/{heldOrder}/resume', [V1\HeldOrderController::class, 'resume']);
@@ -173,9 +180,27 @@ Route::prefix('v1')->group(function () {
                 Route::get('dashboard', [V1\ReportController::class, 'dashboard'])->middleware('permission:reports.sales');
                 Route::get('profit', [V1\ReportController::class, 'profit'])->middleware('permission:reports.profit');
                 Route::get('capital', [V1\ReportController::class, 'capital'])->middleware('permission:reports.capital');
+                Route::get('capital/breakdown', [V1\ReportController::class, 'capitalBreakdown'])->middleware('permission:reports.capital');
                 Route::get('payment-methods', [V1\ReportController::class, 'paymentMethods'])->middleware('permission:reports.sales');
                 Route::get('stock-movements', [V1\ReportController::class, 'stockMovements'])->middleware('permission:reports.inventory');
                 Route::get('imeis', [V1\ReportController::class, 'imeis'])->middleware('permission:reports.inventory');
+            });
+
+            // ---------------------------------------------- expenses
+            Route::get('expenses', [V1\ExpenseController::class, 'index'])->middleware('permission:expenses.view');
+            Route::post('expenses', [V1\ExpenseController::class, 'store'])->middleware('permission:expenses.manage');
+            Route::delete('expenses/{expense}', [V1\ExpenseController::class, 'destroy'])->middleware('permission:expenses.manage');
+
+            // ---------------------------------------------- license admin (owner only)
+            Route::prefix('license-admin')->middleware('permission:licenses.manage')->group(function () {
+                Route::get('overview', [V1\LicenseAdminController::class, 'overview']);
+                Route::get('licenses', [V1\LicenseAdminController::class, 'index']);
+                Route::post('licenses', [V1\LicenseAdminController::class, 'store']);
+                Route::put('licenses/{license}', [V1\LicenseAdminController::class, 'update']);
+                Route::patch('licenses/{license}/status', [V1\LicenseAdminController::class, 'status']);
+                Route::post('licenses/{license}/renew', [V1\LicenseAdminController::class, 'renew']);
+                Route::post('licenses/{license}/regenerate', [V1\LicenseAdminController::class, 'regenerate']);
+                Route::get('audit', [V1\LicenseAdminController::class, 'audit']);
             });
         });
     });

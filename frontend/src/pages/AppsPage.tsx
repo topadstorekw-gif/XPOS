@@ -56,6 +56,14 @@ const PurchasesIcon = (
   </svg>
 );
 
+const svg = (d: React.ReactNode) => (
+  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">{d}</svg>
+);
+const BranchesIcon = svg(<><path d="M6 20 24 8l18 12" /><path d="M10 18v22h28V18" /><path d="M20 40V28h8v12" /></>);
+const UsersIcon = svg(<><circle cx="18" cy="16" r="6" /><path d="M6 38c0-6.6 5.4-11 12-11 3 0 5.8.9 7.9 2.5" /><path d="M36 26l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8v-6z" /></>);
+const ReportsIcon = svg(<><path d="M8 40V8" /><path d="M8 40h32" /><rect x="14" y="24" width="6" height="12" /><rect x="24" y="16" width="6" height="20" /><rect x="34" y="10" width="6" height="26" /></>);
+const LicenseIcon = svg(<><circle cx="16" cy="24" r="8" /><path d="M24 24h18v6M36 24v5" /><path d="M14 22h4" /></>);
+
 /** Apps are added step by step; each tile shows only with its permission. */
 const APPS: AppTile[] = [
   { to: '/pos', label: 'نقطة البيع', permission: 'sales.create', color: '#e47911', icon: PosIcon },
@@ -64,11 +72,15 @@ const APPS: AppTile[] = [
   { to: '/customers', label: 'العملاء', permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon },
   { to: '/suppliers', label: 'الموردين', permission: 'suppliers.view', color: '#8c4b00', icon: SuppliersIcon },
   { to: '/purchases', label: 'المشتريات', permission: 'purchases.view', color: '#b12704', icon: PurchasesIcon },
+  { to: '/branches', label: 'الفروع', permission: 'branches.view', color: '#146eb4', icon: BranchesIcon },
+  { to: '/users', label: 'المستخدمون والصلاحيات', permission: 'users.view', color: '#37475a', icon: UsersIcon },
+  { to: '/reports', label: 'التقارير المالية', permission: 'reports.profit|reports.capital', color: '#1b7f3b', icon: ReportsIcon },
+  { to: '/license-admin', label: 'التراخيص', permission: 'licenses.manage', color: '#232f3e', icon: LicenseIcon },
 ];
 
 export function AppsPage() {
   const session = getSession();
-  const apps = APPS.filter((a) => can(a.permission));
+  const apps = APPS.filter((a) => a.permission.split('|').some((p) => can(p)));
 
   return (
     <div className="app">

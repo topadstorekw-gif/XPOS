@@ -11,8 +11,12 @@ class PermissionSeeder extends Seeder
 {
     public function run(): void
     {
+        $added = [];
         foreach (config('permissions.catalogue') as $key => [$group, $name, $sensitive]) {
-            Permission::updateOrCreate(['key' => $key], ['group' => $group, 'name' => $name, 'is_sensitive' => $sensitive]);
+            $p = Permission::updateOrCreate(['key' => $key], ['group' => $group, 'name' => $name, 'is_sensitive' => $sensitive]);
+            if ($p->wasRecentlyCreated) {
+                $added[] = $key;
+            }
         }
 
         $all = Permission::all();
@@ -41,6 +45,9 @@ class PermissionSeeder extends Seeder
             // Only on first creation, so owner customisations are not overwritten
             if ($role->wasRecentlyCreated || $role->permissions()->doesntExist()) {
                 $role->permissions()->sync($perms->pluck('id'));
+            } elseif ($added) {
+                // Permissions introduced by an update: grant them to the roles whose defaults include them
+                $role->permissions()->syncWithoutDetaching($perms->whereIn('key', $added)->pluck('id'));
             }
         }
     }

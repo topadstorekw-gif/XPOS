@@ -1,4 +1,5 @@
 import type { Money } from '../../auth/company';
+import { can } from '../../auth/RequireAuth';
 import type { CartLine, Customer, OrderType } from '../../types/pos';
 import { formatQty } from './ProductGrid';
 
@@ -126,10 +127,12 @@ export function CartPanel(p: Props) {
           <dt className="totals__grand">الإجمالي</dt><dd className="totals__grand">{p.money.format(p.total)}</dd>
         </dl>
         <div className="quick">
-          <button type="button" className="btn btn--secondary" onClick={p.onHold} disabled={empty}>تعليق</button>
-          <button type="button" className="btn btn--secondary" onClick={p.onHolds} disabled={p.holdsCount === 0}>
-            المعلّقة{p.holdsCount ? ` (${p.holdsCount})` : ''}
-          </button>
+          {can('sales.hold') && <>
+            <button type="button" className="btn btn--secondary" onClick={p.onHold} disabled={empty}>تعليق</button>
+            <button type="button" className="btn btn--secondary" onClick={p.onHolds} disabled={p.holdsCount === 0}>
+              المعلّقة{p.holdsCount ? ` (${p.holdsCount})` : ''}
+            </button>
+          </>}
           <button type="button" className="btn btn--secondary" onClick={p.onDiscount} disabled={empty || !p.canDiscount}
             title={p.canDiscount ? undefined : 'ليس لديك صلاحية منح خصم'}>خصم</button>
         </div>

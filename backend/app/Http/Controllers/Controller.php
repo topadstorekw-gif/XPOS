@@ -52,6 +52,9 @@ abstract class Controller
 
         if (! $user->hasAllBranches()) {
             if ($requested && (int) $requested !== (int) $user->branch_id) {
+                if ($user->canAccessBranch((int) $requested)) {
+                    return (int) $requested; // one of the user's extra branches
+                }
                 throw new BusinessException('لا تملك صلاحية الوصول لهذا الفرع', 'branch_forbidden', 403);
             }
 

@@ -61,9 +61,11 @@ class ReportService
             'gross_profit' => Money::round($rows->sum('gross_profit')),
         ];
         $totals['margin_percent'] = $totals['net_sales'] > 0 ? round($totals['gross_profit'] / $totals['net_sales'] * 100, 2) : 0;
-        // Placeholder for expenses module (net profit = gross profit - expenses)
-        $totals['expenses'] = 0.0;
-        $totals['net_profit'] = $totals['gross_profit'];
+        // Net profit = gross profit (sales after returns − cost of goods sold) − expenses
+        $totals['expenses'] = Money::round((float) \App\Models\Expense::query()
+            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->sum('amount'));
+        $totals['net_profit'] = Money::round($totals['gross_profit'] - $totals['expenses']);
 
         return ['from' => $start->toDateString(), 'to' => $end->toDateString(), 'branches' => $rows->values(), 'totals' => $totals];
     }
@@ -119,6 +121,57 @@ class ReportService
                 'imei_in_transit_cost' => Money::round($inTransit),
             ],
             'receivables' => Money::round(Customer::query()->where('balance', '>', 0)->sum('balance')),
+        ];
+    }
+
+    /**
+     * Capital detail: every product in stock with quantity, unit cost and total
+     * (IMEI devices at their own cost, other items at the branch average cost),
+     * plus the same capital grouped by category and by brand.
+     */
+    public function capitalBreakdown(?int $branchId, ?string $search = null): array
+    {
+        $this->guard->require('reports');
+        $stock = DB::table('branch_stocks')
+            ->join('products', 'products.id', '=', 'branch_stocks.product_id')
+            ->whereNull('products.deleted_at')->where('branch_stocks.quantity', '>', 0)
+            ->when($branchId, fn ($q) => $q->where('branch_stocks.branch_id', $branchId))
+            ->when($search, fn ($q) => $q->where(fn ($w) => $w->where('products.name', 'like', "%{$search}%")->orWhere('products.barcode', $search)))
+            ->groupBy('products.id', 'products.name', 'products.barcode', 'products.tracks_imei', 'products.category_id', 'products.brand_id')
+            ->selectRaw('products.id, products.name, products.barcode, products.tracks_imei, products.category_id, products.brand_id,
+                SUM(branch_stocks.quantity) as quantity, SUM(branch_stocks.quantity * branch_stocks.avg_cost) as avg_value')
+            ->get();
+
+        $imei = ProductImei::query()->where('status', ProductImei::IN_STOCK)->whereIn('product_id', $stock->pluck('id'))
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->selectRaw('product_id, SUM(cost) as cost')->groupBy('product_id')->pluck('cost', 'product_id');
+
+        $categories = DB::table('categories')->pluck('name', 'id');
+        $brands = DB::table('brands')->pluck('name', 'id');
+
+        $products = $stock->map(function ($r) use ($imei, $categories, $brands) {
+            $value = $r->tracks_imei ? (float) ($imei[$r->id] ?? 0) : (float) $r->avg_value;
+            $qty = (float) $r->quantity;
+
+            return [
+                'id' => $r->id, 'name' => $r->name, 'barcode' => $r->barcode, 'tracks_imei' => (bool) $r->tracks_imei,
+                'category_id' => $r->category_id, 'category' => $categories[$r->category_id] ?? null,
+                'brand_id' => $r->brand_id, 'brand' => $brands[$r->brand_id] ?? null,
+                'quantity' => $qty, 'unit_cost' => $qty > 0 ? Money::round($value / $qty) : 0.0, 'total' => Money::round($value),
+            ];
+        })->sortByDesc('total')->values();
+
+        $group = fn (string $key, string $label) => $products->groupBy(fn ($p) => $p[$key] ?? 0)->map(fn ($g) => [
+            'id' => $g->first()[$key], 'name' => $g->first()[$label] ?? 'بدون',
+            'products' => $g->count(), 'quantity' => (float) $g->sum('quantity'), 'total' => Money::round($g->sum('total')),
+        ])->sortByDesc('total')->values();
+
+        return [
+            'total' => Money::round($products->sum('total')),
+            'quantity' => (float) $products->sum('quantity'),
+            'products' => $products,
+            'by_category' => $group('category_id', 'category'),
+            'by_brand' => $group('brand_id', 'brand'),
         ];
     }
 
