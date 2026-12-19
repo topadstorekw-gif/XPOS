@@ -1,6 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
+import { AppsPage } from './pages/AppsPage';
+import { PosPage } from './pages/PosPage';
+import { RequireAuth } from './auth/RequireAuth';
+import { getSession } from './auth/session';
 import { LicenseLockScreen } from './components/license/LicenseLockScreen';
 
 export function App() {
@@ -9,7 +13,9 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/setup" element={<SetupPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="/apps" element={<RequireAuth><AppsPage /></RequireAuth>} />
+        <Route path="/pos" element={<RequireAuth permission="sales.create"><PosPage /></RequireAuth>} />
+        <Route path="*" element={<Navigate to={getSession() ? '/apps' : '/login'} replace />} />
       </Routes>
       <LicenseLockScreen />
     </BrowserRouter>

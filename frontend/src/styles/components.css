@@ -126,3 +126,45 @@
 .lock__title { margin: 0; font-size: 1.5rem; font-weight: 400; color: var(--c-danger); }
 .lock__text { margin: 0; color: var(--c-text); line-height: 1.7; }
 .lock__code { margin: 0; font-size: var(--fs-xs); color: var(--c-text-2); font-family: ui-monospace, monospace; }
+
+/* ---------- Button sizes / link button ---------- */
+.btn--sm { min-height: 32px; padding: 0 var(--space-3); font-size: var(--fs-sm); }
+.btn--lg { min-height: 48px; font-size: var(--fs-lg); font-weight: 700; }
+.linkbtn { padding: 0; border: 0; background: none; color: var(--c-link); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.linkbtn:hover { color: var(--c-link-hover); text-decoration: underline; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: start; }
+
+/* ---------- Segmented control ---------- */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: var(--border-w) solid var(--c-input-border); border-radius: var(--radius); overflow: hidden; }
+.seg__btn { min-height: 40px; padding: 0 var(--space-2); border: 0; border-inline-start: var(--border-w) solid var(--c-border); background: var(--c-surface); color: var(--c-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.seg__btn:first-child { border-inline-start: 0; }
+.seg__btn:hover { background: #f7fafa; }
+.seg__btn[aria-checked="true"] { background: #edfdff; color: #00464f; box-shadow: inset 0 -3px 0 var(--c-link); font-weight: 700; }
+.seg__btn:focus-visible { outline: none; box-shadow: var(--c-focus-ring); position: relative; }
+
+/* ---------- Dialog ---------- */
+.dialog { position: fixed; inset: 0; z-index: 900; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 17, 17, 0.5); }
+.dialog__box { width: 100%; max-height: 92dvh; display: flex; flex-direction: column; background: var(--c-surface); border: var(--border-w) solid var(--c-border); border-radius: var(--radius) var(--radius) 0 0; }
+.dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: var(--border-w) solid var(--c-border); background: #f0f2f2; border-radius: var(--radius) var(--radius) 0 0; }
+.dialog__title { font-size: var(--fs-lg); font-weight: 700; }
+.dialog__close { width: 36px; height: 36px; border: var(--border-w) solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface); font-size: 1rem; cursor: pointer; }
+.dialog__close:hover { background: var(--c-secondary-hover); }
+.dialog__body { padding: var(--space-4); overflow: auto; display: flex; flex-direction: column; gap: var(--space-4); }
+.dialog__foot { padding: var(--space-3) var(--space-4); border-top: var(--border-w) solid var(--c-border); }
+@media (min-width: 640px) {
+  .dialog { align-items: center; padding: var(--space-4); }
+  .dialog__box { max-width: 440px; border-radius: var(--radius); }
+  .dialog__box--wide { max-width: 640px; }
+}
+
+/* ---------- Pick list ---------- */
+.picklist { list-style: none; margin: 0; padding: 0; border: var(--border-w) solid var(--c-border); border-radius: var(--radius); max-height: 320px; overflow: auto; }
+.picklist > li + li { border-top: var(--border-w) solid var(--c-border); }
+.picklist__item { width: 100%; display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 0; background: var(--c-surface); font: inherit; text-align: start; cursor: pointer; }
+.picklist__item:hover { background: #f7fafa; }
+.picklist__item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--c-focus); }
+.picklist__name { font-weight: 600; }
+.picklist__meta { color: var(--c-text-2); font-size: var(--fs-sm); }
+.picklist__empty { padding: var(--space-4); color: var(--c-text-2); text-align: center; }
+.hold { display: flex; align-items: center; padding-inline-end: var(--space-3); }
+.hold .picklist__item { flex-direction: column; gap: 0; }

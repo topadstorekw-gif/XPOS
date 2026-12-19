@@ -288,6 +288,8 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
   "discount": 0,
   "notes": "",
   "send_whatsapp": true,
+  "order_type": "delivery",
+  "delivery_address": "السالمية، قطعة 10، شارع 5",
   "items": [
     { "product_id": 10, "imeis": ["356789012345601"], "unit_price": 380 },
     { "product_id": 11, "quantity": 2, "discount": 0.250 }
@@ -298,6 +300,7 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
   ]
 }
 ```
+- `order_type`: `in_store` (الافتراضي) أو `pickup` (استلام من الفرع) أو `delivery` (توصيل، ويحتاج `delivery_address`).
 
 | الحالة | ماذا ترسل في `payments` |
 |---|---|

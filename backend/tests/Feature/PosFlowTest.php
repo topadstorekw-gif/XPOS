@@ -273,4 +273,21 @@ class PosFlowTest extends TestCase
         $this->getJson("/api/v1/sales?branch_id={$this->b2->id}")->assertForbidden();
         $this->getJson('/api/v1/reports/profit')->assertForbidden(); // cashier has no reports.profit
     }
+
+    public function test_checkout_records_order_type_and_requires_address_for_delivery(): void
+    {
+        $this->purchase();
+        Sanctum::actingAs($this->cashier);
+        $this->postJson('/api/v1/cash-sessions/open', ['opening_cash' => 0])->assertCreated();
+
+        $base = ['items' => [['product_id' => $this->charger->id, 'quantity' => 1]], 'payments' => [['method' => 'cash', 'amount' => 5]]];
+
+        $this->postJson('/api/v1/sales', $base + ['order_type' => 'delivery'])->assertStatus(422);
+
+        $this->postJson('/api/v1/sales', $base + ['order_type' => 'delivery', 'delivery_address' => 'Salmiya, Block 10'])
+            ->assertCreated()->assertJsonPath('data.invoice.order_type', 'delivery')
+            ->assertJsonPath('data.invoice.delivery_address', 'Salmiya, Block 10');
+
+        $this->postJson('/api/v1/sales', $base)->assertCreated()->assertJsonPath('data.invoice.order_type', 'in_store');
+    }
 }

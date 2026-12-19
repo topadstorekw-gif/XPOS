@@ -1,5 +1,5 @@
 import type { ApiFailure, ApiSuccess } from '../types/api';
-import { getToken } from '../auth/session';
+import { clearSession, getToken } from '../auth/session';
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api/v1';
 
@@ -65,6 +65,11 @@ export async function request<T>(path: string, { method = 'GET', body, auth = tr
   }
 
   const error = toApiError(res.status, json as ApiFailure | null);
+  // Expired / revoked token → back to login (never for the login call itself)
+  if (res.status === 401 && token) {
+    clearSession();
+    if (!location.pathname.startsWith('/login')) location.assign('/login');
+  }
   if (error.isLocked) {
     const reason = String((json as { reason?: unknown } | null)?.reason ?? 'license_locked');
     window.dispatchEvent(new CustomEvent<LicenseLockDetail>(LICENSE_LOCK_EVENT, { detail: { reason, message: error.message } }));

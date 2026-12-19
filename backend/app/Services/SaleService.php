@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  * Checkout payload:
  * [
  *   branch_id, customer_id?, discount? (invoice level), notes?, send_whatsapp? (bool),
+ *   order_type? (in_store|pickup|delivery), delivery_address? (required for delivery),
  *   items:    [ { product_id, quantity?, unit_price?, discount?, imeis?: [...] } ],
  *   payments: [ { method: cash|knet, amount, reference? } ]   // empty = fully deferred (credit)
  * ]
@@ -51,6 +52,8 @@ class SaleService
                 'user_id' => $user->id,
                 'status' => SaleInvoice::COMPLETED,
                 'notes' => $data['notes'] ?? null,
+                'order_type' => $data['order_type'] ?? 'in_store',
+                'delivery_address' => ($data['order_type'] ?? null) === 'delivery' ? ($data['delivery_address'] ?? null) : null,
             ]);
 
             $change = $this->apply($invoice, $data, $user);

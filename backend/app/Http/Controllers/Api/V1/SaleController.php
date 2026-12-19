@@ -51,6 +51,7 @@ class SaleController extends Controller
      * POST /sales  (POS checkout)
      * {
      *   "branch_id": 1, "customer_id": 5, "discount": 0, "send_whatsapp": true,
+     *   "order_type": "in_store|pickup|delivery", "delivery_address": "required for delivery",
      *   "items": [
      *     { "product_id": 10, "imeis": ["356789012345678"], "unit_price": 320 },
      *     { "product_id": 11, "quantity": 2, "discount": 0.5 }
@@ -101,6 +102,8 @@ class SaleController extends Controller
             'customer_id' => 'nullable|exists:customers,id',
             'discount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:1000',
+            'order_type' => 'nullable|in:'.implode(',', SaleInvoice::ORDER_TYPES),
+            'delivery_address' => 'required_if:order_type,delivery|nullable|string|max:255',
             'send_whatsapp' => 'nullable|boolean',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',

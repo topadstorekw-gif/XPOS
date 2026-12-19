@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
 import { setupApi } from '../api/setup';
-import { clearSession, getSession, saveSession } from '../auth/session';
+import { getSession, saveSession } from '../auth/session';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
@@ -60,7 +60,7 @@ export function LoginPage() {
       const s = await authApi.login({ username: form.username.trim(), password: form.password, device_name: 'web' });
       saveSession(s);
       setSession(s);
-      setForm({ username: '', password: '' });
+      navigate('/apps', { replace: true });
     } catch (err) {
       const apiErr = err instanceof ApiError ? err : new ApiError('حدث خطأ غير متوقع', 0, 'unknown');
       // Wrong credentials come back as a validation error on "username": show it once, at the top
@@ -74,34 +74,7 @@ export function LoginPage() {
     }
   }
 
-  async function onLogout() {
-    try {
-      await authApi.logout();
-    } catch {
-      /* token may already be invalid */
-    }
-    clearSession();
-    setSession(null);
-    navigate('/login', { replace: true, state: null }); // drop the "account created" notice
-  }
-
-  if (session) {
-    return (
-      <AuthLayout title="تم تسجيل الدخول" subtitle={justSetUp ? 'تم إنشاء حساب الشركة بنجاح.' : undefined}>
-        <section className="stack" aria-label="بيانات الجلسة">
-          <dl className="session">
-            <dt>الاسم</dt>
-            <dd>{session.user.name}</dd>
-            <dt>الدور</dt>
-            <dd>{session.role.name}</dd>
-            <dt>الفرع</dt>
-            <dd>{session.all_branches ? 'كل الأفرع' : (session.branch?.name ?? '—')}</dd>
-          </dl>
-          <Button variant="secondary" block onClick={onLogout}>تسجيل الخروج</Button>
-        </section>
-      </AuthLayout>
-    );
-  }
+  if (session) return <Navigate to="/apps" replace />;
 
   return (
     <AuthLayout
