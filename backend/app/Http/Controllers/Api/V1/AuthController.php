@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class AuthController extends Controller
+{
+    /**
+     * POST /api/v1/auth/login
+     * Returns the token, the user, the branch and the full permissions object
+     * so the cashier / manager apps can show or hide buttons.
+     */
+    public function login(Request $request)
+    {
+        $data = $request->validate([
+            'username' => 'required|string',
+            'password' => 'required|string',
+            'device_name' => 'nullable|string|max:100',
+            'app' => 'nullable|in:cashier,manager',
+        ]);
+
+        $user = User::query()->where('username', $data['username'])->orWhere('email', $data['username'])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages(['username' => ['بيانات الدخول غير صحيحة']]);
+        }
+        if (! $user->is_active) {
+            throw ValidationException::withMessages(['username' => ['الحساب موقوف']]);
+        }
+
+        $user->forceFill(['last_login_at' => now()])->save();
+        $token = $user->createToken(($data['app'] ?? 'app').':'.($data['device_name'] ?? 'device'))->plainTextToken;
+
+        return $this->ok(array_merge(['token' => $token, 'token_type' => 'Bearer'], $this->profile($user)), 'تم تسجيل الدخول');
+    }
+
+    /** GET /api/v1/auth/me */
+    public function me(Request $request)
+    {
+        return $this->ok($this->profile($request->user()));
+    }
+
+    /** POST /api/v1/auth/logout */
+    public function logout(Request $request)
+    {
+        $request->user()->currentAccessToken()?->delete();
+
+        return $this->ok(null, 'تم تسجيل الخروج');
+    }
+
+    /** PUT /api/v1/auth/password */
+    public function changePassword(Request $request)
+    {
+        $data = $request->validate(['current_password' => 'required|current_password', 'password' => 'required|min:8|confirmed']);
+        $request->user()->update(['password' => $data['password']]);
+
+        return $this->ok(null, 'تم تغيير كلمة المرور');
+    }
+
+    protected function profile(User $user): array
+    {
+        $user->load('role:id,slug,name,level,all_branches', 'branch:id,code,name');
+        $map = $user->permissionMap();
+
+        return [
+            'user' => $user->only(['id', 'name', 'username', 'email', 'phone', 'is_active', 'last_login_at']),
+            'role' => $user->role,
+            'branch' => $user->branch,
+            'all_branches' => $user->hasAllBranches(),
+            // Flat map for quick checks: permissions["sales.void"] === true
+            'permissions' => $map,
+            // Grouped for building menus: modules.sales.void === true
+            'modules' => collect($map)->reduce(function ($carry, $allowed, $key) {
+                [$group, $action] = explode('.', $key, 2);
+                $carry[$group][$action] = $allowed;
+
+                return $carry;
+            }, []),
+        ];
+    }
+}

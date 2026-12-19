@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\BusinessException;
+use App\Models\Branch;
+use App\Models\Product;
+use App\Models\ProductImei;
+use App\Models\PurchaseInvoice;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Support\Money;
+use Illuminate\Support\Facades\DB;
+
+class PurchaseService
+{
+    public function __construct(
+        protected InventoryService $inventory,
+        protected ImeiService $imeis,
+        protected NumberGenerator $numbers,
+        protected ActivityLogger $logger,
+    ) {}
+
+    /**
+     * $data = [
+     *   supplier_id, branch_id, invoice_date, supplier_reference?, discount?, paid_amount?, notes?,
+     *   items: [ { product_id, quantity, unit_cost, imeis?: ["35...", ...] } ]
+     * ]
+     */
+    public function create(array $data, User $user): PurchaseInvoice
+    {
+        return DB::transaction(function () use ($data, $user) {
+            $branch = Branch::findOrFail($data['branch_id']);
+            $supplier = Supplier::query()->lockForUpdate()->findOrFail($data['supplier_id']);
+            $products = Product::query()->whereIn('id', collect($data['items'])->pluck('product_id'))->get()->keyBy('id');
+
+            // Validate IMEI items before touching anything
+            $allImeis = [];
+            foreach ($data['items'] as $i => $item) {
+                $product = $products[$item['product_id']] ?? throw new BusinessException('منتج غير موجود', 'product_not_found');
+                if ($product->tracks_imei) {
+                    $list = $item['imeis'] ?? [];
+                    if (count($list) !== (int) $item['quantity'] || (float) $item['quantity'] != (int) $item['quantity']) {
+                        throw new BusinessException("المنتج {$product->name} يتطلب إدخال IMEI لكل قطعة (العدد = الكمية)", 'imei_count_mismatch', 422, ['item' => $i]);
+                    }
+                    $allImeis = array_merge($allImeis, $list);
+                }
+            }
+            $this->imeis->assertNew($allImeis);
+
+            $subtotal = Money::round(collect($data['items'])->sum(fn ($it) => $it['quantity'] * $it['unit_cost']));
+            $discount = Money::round($data['discount'] ?? 0);
+            $total = Money::round($subtotal - $discount);
+            $paid = Money::round(min($data['paid_amount'] ?? $total, $total));
+
+            $invoice = PurchaseInvoice::create([
+                'number' => $this->numbers->next('PUR', $branch),
+                'supplier_id' => $supplier->id, 'branch_id' => $branch->id, 'user_id' => $user->id,
+                'supplier_reference' => $data['supplier_reference'] ?? null,
+                'invoice_date' => $data['invoice_date'] ?? now()->toDateString(),
+                'subtotal' => $subtotal, 'discount' => $discount, 'total' => $total,
+                'paid_amount' => $paid, 'due_amount' => Money::round($total - $paid),
+                'status' => PurchaseInvoice::POSTED, 'notes' => $data['notes'] ?? null,
+            ]);
+
+            // Invoice-level discount is spread over the lines so stock cost is net cost
+            $discountRatio = $subtotal > 0 ? $discount / $subtotal : 0;
+
+            foreach ($data['items'] as $item) {
+                $product = $products[$item['product_id']];
+                $netCost = Money::round($item['unit_cost'] * (1 - $discountRatio));
+
+                $line = $invoice->items()->create([
+                    'product_id' => $product->id, 'quantity' => $item['quantity'], 'unit_cost' => $item['unit_cost'],
+                    'line_total' => Money::round($item['quantity'] * $item['unit_cost']),
+                ]);
+
+                $this->inventory->increase($branch->id, $product, (float) $item['quantity'], $netCost, 'purchase', $invoice, $user);
+                $product->update(['cost_price' => $item['unit_cost']]);
+
+                foreach ($product->tracks_imei ? $item['imeis'] : [] as $raw) {
+                    $imei = ProductImei::create([
+                        'product_id' => $product->id, 'imei' => strtoupper(trim($raw)), 'branch_id' => $branch->id,
+                        'status' => ProductImei::IN_STOCK, 'cost' => $netCost,
+                        'purchase_invoice_id' => $invoice->id, 'purchase_item_id' => $line->id,
+                    ]);
+                    $this->imeis->log($imei, 'purchased', $invoice, $user, ['notes' => "Supplier: {$supplier->name}"]);
+                }
+            }
+
+            $supplier->balance = Money::round((float) $supplier->balance + (float) $invoice->due_amount);
+            $supplier->save();
+
+            return $invoice->load('items.product', 'supplier', 'imeis');
+        });
+    }
+
+    /** Cancel a purchase (sensitive). Only possible while its goods are still in stock. */
+    public function cancel(PurchaseInvoice $invoice, User $user, string $reason): PurchaseInvoice
+    {
+        if ($invoice->status === PurchaseInvoice::CANCELLED) {
+            throw new BusinessException('الفاتورة ملغاة بالفعل', 'already_cancelled');
+        }
+
+        return DB::transaction(function () use ($invoice, $user, $reason) {
+            $imeis = ProductImei::query()->where('purchase_invoice_id', $invoice->id)->lockForUpdate()->get();
+            $moved = $imeis->first(fn ($i) => $i->status !== ProductImei::IN_STOCK || $i->branch_id !== $invoice->branch_id);
+            if ($moved) {
+                throw new BusinessException("لا يمكن الإلغاء: IMEI {$moved->imei} تم بيعه أو نقله", 'imei_already_used');
+            }
+
+            foreach ($invoice->items()->with('product')->get() as $line) {
+                $this->inventory->decrease($invoice->branch_id, $line->product, (float) $line->quantity, 'purchase_cancel', $invoice, $user, $reason, false);
+            }
+
+            // Devices of a cancelled purchase never entered the business: remove them (history cascades)
+            $this->logger->log('purchase.imeis_removed', $invoice, ['imeis' => $imeis->pluck('imei')]);
+            $imeis->each->delete();
+
+            $supplier = Supplier::query()->lockForUpdate()->find($invoice->supplier_id);
+            $supplier->balance = Money::round((float) $supplier->balance - (float) $invoice->due_amount);
+            $supplier->save();
+
+            $invoice->update(['status' => PurchaseInvoice::CANCELLED, 'notes' => trim(($invoice->notes ?? '')."\n[CANCELLED] ".$reason)]);
+            $this->logger->log('purchase.cancelled', $invoice, ['reason' => $reason]);
+
+            return $invoice;
+        });
+    }
+}

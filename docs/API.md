@@ -1,0 +1,360 @@
+# XPOS API v1 — دليل المطوّر
+
+هذا الدليل لمطوري **تطبيق الكاشير** و**تطبيق إدارة المتجر**.
+
+- **Base URL:** `https://pos.example.com/api/v1`
+- **الترويسات (Headers):**
+  ```
+  Accept: application/json
+  Authorization: Bearer {token}
+  ```
+- **التاريخ:** صيغة `Y-m-d`.
+- **المبالغ:** أرقام بثلاث خانات عشرية (KWD).
+
+## 1. شكل الاستجابة
+
+نجاح:
+```json
+{ "success": true, "message": "تم الإنشاء بنجاح", "data": { } }
+```
+
+قائمة مقسمة على صفحات (`?page=2&per_page=50`، والحد الأقصى 200):
+```json
+{ "success": true, "data": [ ], "meta": { "current_page": 1, "per_page": 25, "total": 120, "last_page": 5 } }
+```
+
+خطأ:
+```json
+{ "success": false, "error_code": "insufficient_stock", "message": "الكمية غير كافية...", "context": { } }
+```
+
+| HTTP | المعنى | ماذا يفعل التطبيق |
+|---|---|---|
+| 401 | `unauthenticated` | تسجيل الدخول من جديد |
+| 402 | `license_*` | الترخيص منتهٍ أو موقوف: اعرض شاشة "الاشتراك منتهي" واقفل التطبيق |
+| 403 | `forbidden` / `branch_forbidden` | لا توجد صلاحية |
+| 404 | `not_found` | العنصر غير موجود |
+| 422 | `validation_error` (مع `errors`) أو خطأ منطقي (`error_code`) | اعرض الرسالة للمستخدم |
+| 503 | `integrity_failed` | ملفات النظام عُدِّلت |
+
+### أكواد الأخطاء الشائعة
+- `insufficient_stock`: الكمية غير كافية
+- `imei_unavailable` / `imei_not_found` / `imei_required` / `imei_exists`: مشاكل الـ IMEI
+- `cash_session_required`: يجب فتح الصندوق أولًا
+- `customer_required`: البيع الآجل يحتاج عميلًا
+- `credit_limit_exceeded`: تجاوز الحد الائتماني للعميل
+- `discount_limit` / `below_min_price`: الخصم أو السعر خارج المسموح
+- `license_missing` / `license_suspended` / `license_expired` / `license_unverified` / `license_domain` / `license_branch_limit`: مشاكل الترخيص
+
+### نطاق الفرع (`branch_id`)
+- **المالك ومدير الشركة:** يرسلان `branch_id` لاختيار الفرع، ويحذفانه للحصول على تقارير الشركة كاملة.
+- **رئيس الفرع والكاشير:** يُستخدم فرعهما تلقائيًا. إرسال فرع آخر يرجع `403`.
+
+---
+
+## 2. الترخيص (عام، بدون توكن)
+
+| Method | Endpoint | الوصف |
+|---|---|---|
+| GET | `/license/status` | حالة الترخيص. يرجع 200 إذا كان فعالًا و402 إذا كان موقوفًا. استدعه عند فتح التطبيق |
+| POST | `/license/refresh` | المالك فقط: يجبر النظام على إعادة التحقق من خادم التراخيص |
+
+## 3. المصادقة
+
+### `POST /auth/login`
+```json
+{ "username": "cashier1", "password": "******", "app": "cashier", "device_name": "iPad-1" }
+```
+الاستجابة:
+```json
+{
+  "success": true,
+  "data": {
+    "token": "1|xxxx", "token_type": "Bearer",
+    "user":   { "id": 3, "name": "كاشير 1", "username": "cashier1" },
+    "role":   { "slug": "cashier", "name": "كاشير / بائع", "level": 20, "all_branches": false },
+    "branch": { "id": 1, "code": "B01", "name": "الفرع الرئيسي" },
+    "all_branches": false,
+    "permissions": { "sales.create": true, "sales.void": false, "sales.update": false, "inventory.adjust": false },
+    "modules": {
+      "sales":     { "view": true, "create": true, "void": false, "update": false, "discount": true },
+      "inventory": { "view": true, "adjust": false }
+    }
+  }
+}
+```
+> استخدم `permissions` أو `modules` لإظهار الأزرار والأقسام في التطبيق أو إخفائها. الخادم يتحقق من كل صلاحية مرة ثانية، فإخفاء الزر وحده لا يكفي ولا يُعتمد عليه.
+
+| Method | Endpoint | الوصف |
+|---|---|---|
+| GET | `/auth/me` | نفس بيانات تسجيل الدخول بدون التوكن. استخدمه لتحديث الصلاحيات |
+| POST | `/auth/logout` | إلغاء التوكن الحالي |
+| PUT | `/auth/password` | تغيير كلمة المرور: `{ current_password, password, password_confirmation }` |
+
+## 4. كتالوج الصلاحيات
+
+العلامة 🔒 تعني صلاحية **حساسة** لا تُمنح للكاشير أبدًا.
+
+| المجموعة | المفاتيح |
+|---|---|
+| branches | `branches.view`، `branches.manage`🔒 |
+| users | `users.view`، `users.manage`🔒 |
+| products | `products.view`، `products.create`، `products.update`، `products.delete`🔒، `products.view_cost`، `categories.manage` |
+| inventory | `inventory.view`، `inventory.adjust`🔒، `imei.view`، `transfers.view`، `transfers.create`، `transfers.process` |
+| purchases | `suppliers.view`، `suppliers.manage`، `purchases.view`، `purchases.create`، `purchases.cancel`🔒 |
+| sales | `sales.view`، `sales.create`، `sales.discount`، `sales.below_min_price`🔒، `sales.credit`، `sales.update`🔒، `sales.void`🔒، `sales.send_whatsapp` |
+| cash | `cash.open_close`، `cash.view_all` |
+| customers | `customers.view`، `customers.manage`، `customers.delete`🔒، `customers.statement`، `receipts.create` |
+| reports | `reports.sales`، `reports.profit`🔒، `reports.capital`🔒، `reports.inventory` |
+| settings | `settings.manage`🔒 |
+
+### الأدوار الافتراضية
+- **المالك (owner):** كل الصلاحيات، وكل الأفرع.
+- **مدير الشركة (company_manager):** كل الصلاحيات، وكل الأفرع.
+- **رئيس الفرع (branch_manager):** كل الصلاحيات ما عدا `branches.manage` و`settings.manage` و`reports.capital`، ويرى فرعه فقط.
+- **الكاشير (cashier):** البيع، والعملاء، وسندات القبض، والصندوق، والعرض. **لا يقدر** يحذف الفواتير أو يعدّلها أو يعدّل المخزون.
+
+## 5. الأفرع والمستخدمون
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/branches` | branches.view | قائمة الأفرع |
+| GET | `/branches/{id}` | branches.view | |
+| POST | `/branches` | branches.manage | `{ code, name, phone?, address?, is_active? }`. محدود بعدد الأفرع في الترخيص (`license_branch_limit`) |
+| PUT | `/branches/{id}` | branches.manage | |
+| DELETE | `/branches/{id}` | branches.manage | مرفوض إذا كان في الفرع مخزون |
+| GET | `/users?role=&search=` | users.view | |
+| GET | `/users/{id}` | users.view | مع `permissions` و`overrides` |
+| POST | `/users` | users.manage | `{ name, username, password, role_id, branch_id?, email?, phone?, is_active? }` |
+| PUT | `/users/{id}` | users.manage | تعطيل المستخدم يلغي كل توكناته |
+| DELETE | `/users/{id}` | users.manage | |
+| PUT | `/users/{id}/permissions` | users.manage | `{ "overrides": { "sales.discount": false, "reports.sales": true, "x": null } }`. القيمة `null` ترجع الصلاحية لإعداد الدور |
+| GET | `/roles` | users.manage | الأدوار مع صلاحياتها |
+| PUT | `/roles/{id}/permissions` | المالك فقط | `{ "permissions": ["sales.view", ...] }` |
+| GET | `/permissions` | users.manage | الكتالوج مجمّع حسب المجموعة |
+
+> المدير لا يقدر يدير مستخدمًا بنفس مستواه أو أعلى، ورئيس الفرع يدير مستخدمي فرعه فقط.
+
+## 6. المنتجات والتصنيفات
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/categories?active_only=1` | products.view | |
+| POST | `/categories` | categories.manage | `multipart`: `name`، `parent_id?`، `image?` |
+| POST/PUT | `/categories/{id}` | categories.manage | استخدم POST عند رفع صورة |
+| DELETE | `/categories/{id}` | categories.manage | |
+| GET | `/products` | products.view | فلاتر: `search`، `barcode`، `category_id`، `tracks_imei`، `in_stock=1`، `active_only=1`، `branch_id` |
+| GET | `/products/lookup/{code}` | products.view | **بحث سريع لنقطة البيع:** باركود أو SKU أو IMEI |
+| GET | `/products/{id}` | products.view | مع مخزون كل الأفرع، وملخص الـ IMEI حسب الفرع والحالة |
+| POST | `/products` | products.create | انظر الجسم تحت الجدول |
+| POST/PUT | `/products/{id}` | products.update | لا يمكن تغيير `tracks_imei` لمنتج له مخزون |
+| PUT | `/products/{id}/branch-price` | products.update | سعر خاص بفرع: `{ branch_id, sale_price \| null }` |
+| DELETE | `/products/{id}` | products.delete🔒 | |
+
+جسم `POST /products` (multipart أو JSON):
+```
+name, sale_price, barcode?, sku?, category_id?, cost_price?, min_sale_price?,
+tracks_imei?, alert_quantity?, unit?, description?, image?
+```
+
+كل منتج في القوائم يرجع معه:
+- `quantity`: الكمية في الفرع المطلوب.
+- `price`: سعر البيع الفعلي في الفرع.
+- `cost_price` و`avg_cost`: **لا يظهران** إلا لمن يملك `products.view_cost`.
+
+استجابة `lookup`:
+```json
+{ "type": "imei", "imei": { "id": 7, "imei": "356..." }, "product": { "id": 10, "name": "iPhone 16", "price": 380, "quantity": 4 } }
+```
+
+## 7. المخزون والـ IMEI والنقل
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/inventory?branch_id=&search=&low_stock=1` | inventory.view | الكميات حسب الفرع |
+| GET | `/inventory/movements?product_id=&type=` | inventory.view | سجل الحركة |
+| GET | `/inventory/adjustments` | inventory.view | |
+| POST | `/inventory/adjust` | **inventory.adjust🔒** | `{ branch_id, product_id, new_quantity, reason }`. للمنتجات بدون IMEI فقط |
+| GET | `/imeis?product_id=&status=in_stock&search=` | imei.view | مثلًا لعرض الأجهزة المتاحة للبيع |
+| GET | `/imeis/{imei}/history` | imei.view | **سجل التتبع الكامل**، انظر المثال تحت الجدول |
+| PATCH | `/imeis/{id}/status` | inventory.adjust🔒 | `{ status: in_stock \| defective \| returned, notes }` |
+| GET | `/transfers?direction=incoming\|outgoing&status=pending` | transfers.view | |
+| GET | `/transfers/{id}` | transfers.view | |
+| POST | `/transfers` | transfers.create | انظر المثال تحت الجدول |
+| POST | `/transfers/{id}/receive` | transfers.process | يستدعيه الفرع المستلم: يصير `received` |
+| POST | `/transfers/{id}/reject` | transfers.process | `{ reason }`: يصير `rejected` وترجع البضاعة للفرع المرسل |
+
+مثال `/imeis/{imei}/history`:
+```json
+{
+  "summary": {
+    "purchased_in": { "number": "PUR-B01-2026-000004", "invoice_date": "2026-12-01" },
+    "supplier": { "name": "مورد الأجهزة" },
+    "transfers": [ { "event": "transfer_out", "from": "الرئيسي", "to": "حولي" }, { "event": "transfer_in" } ],
+    "sold_in": { "number": "SAL-B02-2026-000120" },
+    "customer": { "name": "علي", "phone": "9999..." },
+    "current_branch": { "name": "حولي" }, "status": "sold"
+  },
+  "history": [ { "event": "purchased" }, { "event": "transfer_out" }, { "event": "transfer_in" }, { "event": "sold" } ]
+}
+```
+
+جسم `POST /transfers`:
+```json
+{ "from_branch_id": 1, "to_branch_id": 2, "notes": "",
+  "items": [ { "product_id": 3, "quantity": 5 }, { "product_id": 10, "imeis": ["356..."] } ] }
+```
+عند الإنشاء تخرج البضاعة من الفرع المرسل فورًا، وتصير حالة الأجهزة `in_transit` وحالة النقل `pending`.
+
+## 8. الموردون والمشتريات
+
+| Method | Endpoint | الصلاحية |
+|---|---|---|
+| GET/POST | `/suppliers` | suppliers.view / suppliers.manage |
+| GET/PUT/DELETE | `/suppliers/{id}` | |
+| GET | `/purchases?supplier_id=&status=&from=&to=&search=` | purchases.view |
+| GET | `/purchases/{id}` | purchases.view |
+| POST | `/purchases` | purchases.create |
+| POST | `/purchases/{id}/cancel` | purchases.cancel🔒 `{ reason }` |
+
+جسم `POST /purchases`:
+```json
+{
+  "supplier_id": 1, "branch_id": 1, "invoice_date": "2026-12-19", "supplier_reference": "INV-554",
+  "discount": 0, "paid_amount": 500, "notes": "",
+  "items": [
+    { "product_id": 10, "quantity": 2, "unit_cost": 250, "imeis": ["356789012345601", "356789012345602"] },
+    { "product_id": 11, "quantity": 30, "unit_cost": 1.5 }
+  ]
+}
+```
+- منتجات الـ IMEI تحتاج رقم IMEI لكل قطعة، أي أن عدد الأرقام يساوي الكمية.
+- المخزون يزيد تلقائيًا، ومتوسط التكلفة يُحدَّث، ورصيد المورد يزيد بالمتبقي.
+- الإلغاء مرفوض إذا بيع أي جهاز من الفاتورة أو نُقل.
+
+## 9. نقطة البيع والمبيعات
+
+### الصندوق (الوردية)
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| POST | `/cash-sessions/open` | cash.open_close | `{ opening_cash }` |
+| GET | `/cash-sessions/current` | cash.open_close | الصندوق المفتوح مع مجموع كل طريقة دفع و`expected_cash` |
+| GET | `/cash-sessions?status=` | cash.open_close | الكاشير يرى صناديقه فقط إلا إذا كان عنده `cash.view_all` |
+| GET | `/cash-sessions/{id}` | cash.open_close | |
+| POST | `/cash-sessions/{id}/close` | cash.open_close | `{ counted_cash, notes? }`: يحسب الفرق |
+
+> أي دفع **كاش** يحتاج صندوقًا مفتوحًا (`cash_session_required`). يمكن تعطيل هذا بالإعداد `XPOS_REQUIRE_CASH_SESSION=false`.
+
+### إصدار فاتورة: `POST /sales` (sales.create)
+```json
+{
+  "branch_id": 1,
+  "customer_id": 5,
+  "discount": 0,
+  "notes": "",
+  "send_whatsapp": true,
+  "items": [
+    { "product_id": 10, "imeis": ["356789012345601"], "unit_price": 380 },
+    { "product_id": 11, "quantity": 2, "discount": 0.250 }
+  ],
+  "payments": [
+    { "method": "cash", "amount": 100 },
+    { "method": "knet", "amount": 150, "reference": "AUTH-778899" }
+  ]
+}
+```
+
+| الحالة | ماذا ترسل في `payments` |
+|---|---|
+| كاش بالكامل | `[{"method":"cash","amount": TOTAL}]`. إذا دفع العميل أكثر يرجع النظام `change_due` (الباقي له) |
+| كي نت بالكامل | `[{"method":"knet","amount": TOTAL, "reference":"..."}]` |
+| كاش + كي نت | سطران |
+| **آجل بالكامل** | `[]` مع `customer_id`. يحتاج صلاحية `sales.credit` |
+| **جزئي** | المدفوع أقل من الإجمالي، والباقي يضاف على حساب العميل. يحتاج `customer_id` |
+
+- `unit_price` اختياري، والافتراضي سعر الفرع.
+- السعر الأقل من سعر البيع يحتاج صلاحية `sales.discount`.
+- السعر الأقل من `min_sale_price` يحتاج `sales.below_min_price`.
+- نسبة الخصم محدودة بـ `XPOS_MAX_CASHIER_DISCOUNT`%.
+
+الاستجابة `201`:
+```json
+{ "data": {
+    "invoice": { "id": 120, "number": "SAL-B01-2026-000120", "total": 385.5, "paid_amount": 250, "due_amount": 135.5,
+                 "payment_status": "partial", "items": [ ], "payments": [ ], "customer": { "balance": 135.5 } },
+    "change_due": 0,
+    "public_url": "https://pos.example.com/i/8f1c...-uuid"
+} }
+```
+
+### باقي العمليات
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/sales` | sales.view | فلاتر: `customer_id`، `user_id`، `status`، `payment_status`، `from`، `to`، `search`. الكاشير يرى فواتيره فقط |
+| GET | `/sales/{id}` | sales.view | التفاصيل كاملة. `unit_cost` و`cost_total` لا يظهران إلا مع `products.view_cost` |
+| PUT | `/sales/{id}` | **sales.update🔒** | تعديل بعد الإصدار: نفس جسم الإصدار + `edit_reason`. مرفوض إذا كان على الفاتورة سندات قبض |
+| DELETE | `/sales/{id}` | **sales.void🔒** | انظر الشرح تحت الجدول |
+| POST | `/sales/{id}/whatsapp` | sales.send_whatsapp | `{ phone? }`: إرسال الفاتورة أو إعادة إرسالها |
+| GET | `/whatsapp/messages?status=failed` | sales.send_whatsapp | سجل الرسائل |
+| POST | `/whatsapp/messages/{id}/retry` | sales.send_whatsapp | |
+
+`DELETE /sales/{id}` يحتاج `{ reason }`، ويلغي الفاتورة كالتالي:
+- يرجع المخزون والـ IMEI.
+- يُسجَّل استرجاع لما دُفع عند الكاشير.
+- يُعكس دين العميل.
+- الفاتورة تبقى محفوظة للتدقيق بحالة `voided`.
+
+### رابط الفاتورة العام (بدون توكن)
+`GET /public/invoices/{token}`: بيانات الفاتورة بدون أي تكاليف، لعرضها في رابط الواتساب.
+
+## 10. العملاء والذمم
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/customers` | customers.view | `search`، `debt=with_debt` (عليهم ذمم)، `debt=settled` (مسددون بالكامل)، `min_balance`، `branch_id`، `sort=balance_desc` |
+| GET | `/customers/{id}` | customers.view | الملف الكامل: البيانات + إحصائيات + آخر الفواتير |
+| GET | `/customers/{id}/invoices?payment_status=partial` | customers.view | سجل المشتريات |
+| GET | `/customers/{id}/imeis` | customers.view | الأجهزة اللي اشتراها العميل |
+| GET | `/customers/{id}/statement?from=&to=` | customers.statement | **كشف حساب:** `opening_balance`، `entries` (مدين ودائن)، `closing_balance` |
+| POST | `/customers` | customers.manage | `{ name, phone?, email?, civil_id?, address?, credit_limit?, notes? }` |
+| PUT | `/customers/{id}` | customers.manage | |
+| DELETE | `/customers/{id}` | customers.delete🔒 | مرفوض إذا كان على العميل رصيد |
+| POST | `/customers/{id}/receipts` | receipts.create | انظر الشرح تحت الجدول |
+| GET | `/receipts?customer_id=&from=&to=` | customers.view | |
+| GET | `/receipts/{id}` | customers.view | مع توزيع السند على الفواتير |
+
+**سند القبض** `POST /customers/{id}/receipts`:
+- الجسم: `{ amount, method: cash|knet, reference?, notes? }`.
+- يوزّع المبلغ على الفواتير المفتوحة من الأقدم إلى الأحدث.
+- يحدّث `due_amount` في كل فاتورة، ويحدّث رصيد العميل تلقائيًا.
+
+## 11. التقارير
+
+كل التقارير تقبل الفلاتر: `?from=Y-m-d&to=Y-m-d&branch_id=`. حذف `branch_id` يعطي تقرير الشركة كاملة، لمن يملك صلاحية كل الأفرع.
+
+| Method | Endpoint | الصلاحية | المحتوى |
+|---|---|---|---|
+| GET | `/reports/dashboard` | reports.sales | ملخص اليوم والشهر، والأصناف الناقصة، والنقل المعلّق، والذمم |
+| GET | `/reports/profit` | reports.profit🔒 | لكل فرع وللإجمالي: `gross_sales`، `discounts`، `net_sales`، `cogs`، `gross_profit`، `margin_percent`، `net_profit` |
+| GET | `/reports/capital` | reports.capital🔒 | قيمة المخزون لكل فرع وللشركة: `value_at_cost` (بسعر الشراء)، `value_at_retail` (بسعر البيع المتوقع)، `expected_profit`، `imei_in_transit_cost`، `receivables` |
+| GET | `/reports/payment-methods` | reports.sales | `sales_payments` و`collections` (كاش وكي نت)، `total_cash`، `total_knet`، `deferred_sales`، `deferred_still_due`، `total_collected` |
+| GET | `/reports/stock-movements?product_id=&type=` | reports.inventory | |
+| GET | `/reports/imeis?status=&product_id=` | reports.inventory | أعداد الأجهزة وتكلفتها حسب الحالة، مع القائمة |
+
+## 12. الواتساب (للمطوّر)
+
+يُفعَّل من `.env`:
+```
+WHATSAPP_ENABLED=true
+WHATSAPP_DRIVER=webhook|ultramsg|meta|log
+WHATSAPP_AUTO_SEND=true
+```
+
+- بعد كل بيع لعميل عنده رقم هاتف، تُضاف رسالة إلى الـ Queue (جدول `jobs`)، ويحاول النظام إرسالها 3 مرات.
+- **webhook:** النظام يرسل `POST` إلى `WHATSAPP_WEBHOOK_URL` مع الترويسة `Authorization: Bearer WHATSAPP_WEBHOOK_TOKEN`، والجسم:
+  ```json
+  { "event": "invoice.created", "phone": "96599999999", "message": "...",
+    "invoice": { "id": 1, "number": "...", "total": 10.5, "paid": 10.5, "due": 0, "customer_name": "...", "url": "..." } }
+  ```
+- **تحديث حالة الرسالة من البوابة:** `POST /whatsapp/webhook/status` مع الترويسة `X-Webhook-Token`، والجسم `{ message_id, status, response? }`.
+- لإضافة بوابة جديدة: أنشئ كلاسًا يطبّق `App\Services\WhatsApp\WhatsAppGateway` وسجّله في `WhatsAppService::gateway()`.

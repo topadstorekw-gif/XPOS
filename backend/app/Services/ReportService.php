@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\BranchStock;
+use App\Models\Customer;
+use App\Models\Payment;
+use App\Models\ProductImei;
+use App\Models\SaleInvoice;
+use App\Models\StockMovement;
+use App\Support\Money;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * All reports accept: from (Y-m-d), to (Y-m-d), branch_id (null = whole company).
+ */
+class ReportService
+{
+    protected function range(?string $from, ?string $to): array
+    {
+        return [
+            $from ? Carbon::parse($from)->startOfDay() : now()->startOfMonth(),
+            $to ? Carbon::parse($to)->endOfDay() : now()->endOfDay(),
+        ];
+    }
+
+    /** Sales, COGS, gross profit — per branch and total. */
+    public function profit(?string $from, ?string $to, ?int $branchId): array
+    {
+        [$start, $end] = $this->range($from, $to);
+
+        $rows = SaleInvoice::query()
+            ->where('status', SaleInvoice::COMPLETED)
+            ->whereBetween('created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->selectRaw('branch_id, COUNT(*) as invoices, SUM(subtotal) as gross_sales, SUM(discount) as discounts, SUM(total) as net_sales, SUM(cost_total) as cogs, SUM(due_amount) as receivables')
+            ->groupBy('branch_id')->with('branch:id,code,name')->get()
+            ->map(fn ($r) => [
+                'branch' => $r->branch?->only(['id', 'code', 'name']),
+                'invoices' => (int) $r->invoices,
+                'gross_sales' => Money::round($r->gross_sales),
+                'discounts' => Money::round($r->discounts),
+                'net_sales' => Money::round($r->net_sales),
+                'cogs' => Money::round($r->cogs),
+                'gross_profit' => Money::round($r->net_sales - $r->cogs),
+                'margin_percent' => $r->net_sales > 0 ? round((($r->net_sales - $r->cogs) / $r->net_sales) * 100, 2) : 0,
+                'outstanding_receivables' => Money::round($r->receivables),
+            ]);
+
+        $totals = [
+            'invoices' => $rows->sum('invoices'),
+            'gross_sales' => Money::round($rows->sum('gross_sales')),
+            'discounts' => Money::round($rows->sum('discounts')),
+            'net_sales' => Money::round($rows->sum('net_sales')),
+            'cogs' => Money::round($rows->sum('cogs')),
+            'gross_profit' => Money::round($rows->sum('gross_profit')),
+        ];
+        $totals['margin_percent'] = $totals['net_sales'] > 0 ? round($totals['gross_profit'] / $totals['net_sales'] * 100, 2) : 0;
+        // Placeholder for expenses module (net profit = gross profit - expenses)
+        $totals['expenses'] = 0.0;
+        $totals['net_profit'] = $totals['gross_profit'];
+
+        return ['from' => $start->toDateString(), 'to' => $end->toDateString(), 'branches' => $rows->values(), 'totals' => $totals];
+    }
+
+    /** Inventory valuation at cost and at expected selling price. */
+    public function capital(?int $branchId): array
+    {
+        // IMEI items are valued by their own cost, the rest by branch average cost
+        $rows = BranchStock::query()
+            ->join('products', 'products.id', '=', 'branch_stocks.product_id')
+            ->whereNull('products.deleted_at')
+            ->where('branch_stocks.quantity', '>', 0)
+            ->when($branchId, fn ($q) => $q->where('branch_stocks.branch_id', $branchId))
+            ->groupBy('branch_stocks.branch_id')
+            ->selectRaw('branch_stocks.branch_id,
+                COUNT(DISTINCT branch_stocks.product_id) as products,
+                SUM(branch_stocks.quantity) as units,
+                SUM(CASE WHEN products.tracks_imei = 0 THEN branch_stocks.quantity * branch_stocks.avg_cost ELSE 0 END) as cost_value_regular,
+                SUM(branch_stocks.quantity * COALESCE(branch_stocks.sale_price, products.sale_price)) as retail_value')
+            ->get()->keyBy('branch_id');
+
+        $imeiCost = ProductImei::query()->where('status', ProductImei::IN_STOCK)
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->groupBy('branch_id')->selectRaw('branch_id, SUM(cost) as cost, COUNT(*) as devices')->get()->keyBy('branch_id');
+
+        $branches = \App\Models\Branch::query()->when($branchId, fn ($q) => $q->whereKey($branchId))->get(['id', 'code', 'name']);
+
+        $result = $branches->map(function ($b) use ($rows, $imeiCost) {
+            $r = $rows->get($b->id);
+            $cost = (float) ($r->cost_value_regular ?? 0) + (float) ($imeiCost->get($b->id)->cost ?? 0);
+            $retail = (float) ($r->retail_value ?? 0);
+
+            return [
+                'branch' => $b->only(['id', 'code', 'name']),
+                'products' => (int) ($r->products ?? 0),
+                'units' => Money::round($r->units ?? 0),
+                'imei_devices_in_stock' => (int) ($imeiCost->get($b->id)->devices ?? 0),
+                'value_at_cost' => Money::round($cost),
+                'value_at_retail' => Money::round($retail),
+                'expected_profit' => Money::round($retail - $cost),
+            ];
+        });
+
+        $inTransit = ProductImei::query()->where('status', ProductImei::IN_TRANSIT)->sum('cost');
+
+        return [
+            'branches' => $result->values(),
+            'totals' => [
+                'value_at_cost' => Money::round($result->sum('value_at_cost')),
+                'value_at_retail' => Money::round($result->sum('value_at_retail')),
+                'expected_profit' => Money::round($result->sum('expected_profit')),
+                'imei_in_transit_cost' => Money::round($inTransit),
+            ],
+            'receivables' => Money::round(Customer::query()->where('balance', '>', 0)->sum('balance')),
+        ];
+    }
+
+    /** Totals by payment method (cash, knet), deferred, and collections. */
+    public function paymentMethods(?string $from, ?string $to, ?int $branchId): array
+    {
+        [$start, $end] = $this->range($from, $to);
+
+        $base = Payment::query()->whereBetween('created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId));
+
+        $atCounter = (clone $base)->whereNotNull('sale_invoice_id')
+            ->selectRaw('method, SUM(amount) as total')->groupBy('method')->pluck('total', 'method');
+        $collections = (clone $base)->whereNotNull('customer_receipt_id')
+            ->selectRaw('method, SUM(amount) as total')->groupBy('method')->pluck('total', 'method');
+
+        $deferred = SaleInvoice::query()->where('status', SaleInvoice::COMPLETED)
+            ->whereBetween('created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->selectRaw('SUM(total - paid_amount + (SELECT COALESCE(SUM(amount),0) FROM receipt_allocations WHERE receipt_allocations.sale_invoice_id = sale_invoices.id)) as deferred, SUM(due_amount) as still_due')
+            ->first();
+
+        $methods = config('xpos.payment_methods');
+        $fmt = fn ($c) => collect($methods)->mapWithKeys(fn ($m) => [$m => Money::round($c[$m] ?? 0)]);
+
+        return [
+            'from' => $start->toDateString(), 'to' => $end->toDateString(),
+            'sales_payments' => $fmt($atCounter),
+            'collections' => $fmt($collections),
+            'total_cash' => Money::round(($atCounter['cash'] ?? 0) + ($collections['cash'] ?? 0)),
+            'total_knet' => Money::round(($atCounter['knet'] ?? 0) + ($collections['knet'] ?? 0)),
+            'deferred_sales' => Money::round($deferred->deferred ?? 0),
+            'deferred_still_due' => Money::round($deferred->still_due ?? 0),
+            'total_collected' => Money::round($atCounter->sum() + $collections->sum()),
+        ];
+    }
+
+    public function stockMovements(?string $from, ?string $to, ?int $branchId, ?int $productId, ?string $type, int $perPage = 50)
+    {
+        [$start, $end] = $this->range($from, $to);
+
+        return StockMovement::query()
+            ->with('product:id,name,barcode', 'branch:id,code,name', 'user:id,name')
+            ->whereBetween('created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($productId, fn ($q) => $q->where('product_id', $productId))
+            ->when($type, fn ($q) => $q->where('type', $type))
+            ->orderByDesc('id')->paginate($perPage);
+    }
+
+    public function imeiReport(?int $branchId, ?string $status, ?int $productId): array
+    {
+        $base = ProductImei::query()
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($productId, fn ($q) => $q->where('product_id', $productId));
+
+        return [
+            'by_status' => (clone $base)->selectRaw('status, COUNT(*) as count, SUM(cost) as cost')->groupBy('status')->get(),
+            'items' => (clone $base)->when($status, fn ($q) => $q->where('status', $status))
+                ->with('product:id,name', 'branch:id,code,name', 'customer:id,name,phone', 'saleInvoice:id,number')
+                ->orderByDesc('id')->paginate(50),
+        ];
+    }
+
+    /** Quick dashboard for the manager app. */
+    public function dashboard(?int $branchId): array
+    {
+        $today = $this->profit(now()->toDateString(), now()->toDateString(), $branchId)['totals'];
+        $month = $this->profit(now()->startOfMonth()->toDateString(), now()->toDateString(), $branchId)['totals'];
+
+        $lowStock = BranchStock::query()
+            ->join('products', 'products.id', '=', 'branch_stocks.product_id')
+            ->whereColumn('branch_stocks.quantity', '<=', 'products.alert_quantity')
+            ->where('products.alert_quantity', '>', 0)
+            ->when($branchId, fn ($q) => $q->where('branch_stocks.branch_id', $branchId))
+            ->count();
+
+        return [
+            'today' => $today,
+            'month' => $month,
+            'low_stock_items' => $lowStock,
+            'pending_transfers_in' => DB::table('stock_transfers')->where('status', 'pending')
+                ->when($branchId, fn ($q) => $q->where('to_branch_id', $branchId))->count(),
+            'customers_with_debt' => Customer::query()->where('balance', '>', 0)->count(),
+            'total_receivables' => Money::round(Customer::query()->where('balance', '>', 0)->sum('balance')),
+        ];
+    }
+}

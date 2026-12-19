@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Exceptions\BusinessException;
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use Illuminate\Http\Request;
+
+class CategoryController extends Controller
+{
+    public function index(Request $request)
+    {
+        return $this->ok(Category::query()
+            ->when($request->boolean('active_only'), fn ($q) => $q->where('is_active', true))
+            ->withCount('products')->orderBy('sort_order')->orderBy('name')->get());
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validated($request);
+
+        return $this->created(Category::create($data));
+    }
+
+    public function update(Request $request, Category $category)
+    {
+        $category->update($this->validated($request, $category));
+
+        return $this->ok($category, 'تم التحديث');
+    }
+
+    public function destroy(Category $category)
+    {
+        if ($category->products()->exists()) {
+            throw new BusinessException('لا يمكن حذف تصنيف يحتوي على منتجات', 'category_not_empty');
+        }
+        $category->delete();
+
+        return $this->ok(null, 'تم الحذف');
+    }
+
+    protected function validated(Request $request, ?Category $category = null): array
+    {
+        $data = $request->validate([
+            'name' => ($category ? 'sometimes' : 'required').'|string|max:255',
+            'parent_id' => 'nullable|exists:categories,id',
+            'sort_order' => 'integer|min:0',
+            'is_active' => 'boolean',
+            'image' => 'nullable|image|max:2048',
+        ]);
+        if ($request->hasFile('image')) {
+            $data['image_path'] = $request->file('image')->store('categories', 'public');
+        }
+        unset($data['image']);
+
+        return $data;
+    }
+}

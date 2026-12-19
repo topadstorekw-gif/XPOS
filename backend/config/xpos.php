@@ -1,0 +1,54 @@
+<?php
+
+return [
+    'currency' => env('XPOS_CURRENCY', 'KWD'),
+    'decimals' => 3,
+
+    // Maximum discount (%) a user without "sales.below_min_price" may give on a line
+    'max_cashier_discount_percent' => (float) env('XPOS_MAX_CASHIER_DISCOUNT', 10),
+
+    // Require an open cash session before selling
+    'require_cash_session' => (bool) env('XPOS_REQUIRE_CASH_SESSION', true),
+
+    // Allow selling when stock is not enough (non-IMEI products only)
+    'allow_negative_stock' => (bool) env('XPOS_ALLOW_NEGATIVE_STOCK', false),
+
+    'payment_methods' => ['cash', 'knet'],
+
+    'invoice_public_url' => env('XPOS_INVOICE_PUBLIC_URL', env('APP_URL').'/i'),
+
+    'whatsapp' => [
+        'enabled'  => (bool) env('WHATSAPP_ENABLED', false),
+        'driver'   => env('WHATSAPP_DRIVER', 'log'), // log, webhook, ultramsg, meta
+        'auto_send'=> (bool) env('WHATSAPP_AUTO_SEND', true),
+        'country_code' => env('WHATSAPP_COUNTRY_CODE', '965'),
+        'webhook'  => [
+            'url'    => env('WHATSAPP_WEBHOOK_URL'),
+            'token'  => env('WHATSAPP_WEBHOOK_TOKEN'),
+        ],
+        'ultramsg' => [
+            'instance' => env('ULTRAMSG_INSTANCE'),
+            'token'    => env('ULTRAMSG_TOKEN'),
+        ],
+        'meta' => [
+            'phone_number_id' => env('WHATSAPP_META_PHONE_ID'),
+            'token'           => env('WHATSAPP_META_TOKEN'),
+            'template'        => env('WHATSAPP_META_TEMPLATE', 'invoice_link'),
+            'language'        => env('WHATSAPP_META_LANG', 'ar'),
+        ],
+    ],
+
+    'license' => [
+        'key'               => env('XPOS_LICENSE_KEY'),
+        'server_url'        => env('XPOS_LICENSE_SERVER', 'https://license.example.com'),
+        // How often (minutes) to re-validate against the central server
+        'check_interval'    => (int) env('XPOS_LICENSE_CHECK_INTERVAL', 15),
+        // How long (minutes) the system keeps working when the license server is unreachable
+        'grace_minutes'     => (int) env('XPOS_LICENSE_GRACE_MINUTES', 120),
+        'cache_path'        => storage_path('app/private/.license'),
+        // Development only. Customer builds use the key hard-coded in LicenseKeys::PUBLIC_KEY
+        'public_key'        => env('XPOS_LICENSE_PUBLIC_KEY'),
+        // Disable ONLY for local development / tests. Ignored in encoded builds.
+        'enforce'           => (bool) env('XPOS_LICENSE_ENFORCE', true),
+    ],
+];

@@ -1,0 +1,149 @@
+<?php
+
+use App\Http\Controllers\Api\V1;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| XPOS API v1  —  base: /api/v1
+|--------------------------------------------------------------------------
+| Every authenticated route passes through:
+|   license  → central license validation (HTTP 402 when blocked)
+|   auth     → Sanctum bearer token
+|   active   → user / branch not disabled
+|   permission:<key> → fine-grained RBAC (HTTP 403)
+*/
+
+Route::prefix('v1')->group(function () {
+
+    // ---------------------------------------------------------------- public
+    Route::get('license/status', [V1\LicenseController::class, 'status']);
+    Route::get('public/invoices/{token}', [V1\PublicInvoiceController::class, 'show'])->middleware('throttle:60,1');
+    Route::post('whatsapp/webhook/status', [V1\WhatsappController::class, 'statusCallback'])->middleware('throttle:120,1');
+
+    Route::middleware('license')->group(function () {
+        Route::post('auth/login', [V1\AuthController::class, 'login'])->middleware('throttle:login');
+
+        Route::middleware(['auth:sanctum', 'active'])->group(function () {
+
+            // ---------------------------------------------------------- auth
+            Route::get('auth/me', [V1\AuthController::class, 'me']);
+            Route::post('auth/logout', [V1\AuthController::class, 'logout']);
+            Route::put('auth/password', [V1\AuthController::class, 'changePassword']);
+            Route::post('license/refresh', [V1\LicenseController::class, 'refresh']);
+
+            // ------------------------------------------------------ branches
+            Route::get('branches', [V1\BranchController::class, 'index'])->middleware('permission:branches.view');
+            Route::get('branches/{branch}', [V1\BranchController::class, 'show'])->middleware('permission:branches.view');
+            Route::middleware('permission:branches.manage')->group(function () {
+                Route::post('branches', [V1\BranchController::class, 'store']);
+                Route::put('branches/{branch}', [V1\BranchController::class, 'update']);
+                Route::delete('branches/{branch}', [V1\BranchController::class, 'destroy']);
+            });
+
+            // ------------------------------------------------- users & roles
+            Route::get('users', [V1\UserController::class, 'index'])->middleware('permission:users.view');
+            Route::get('users/{user}', [V1\UserController::class, 'show'])->middleware('permission:users.view');
+            Route::middleware('permission:users.manage')->group(function () {
+                Route::post('users', [V1\UserController::class, 'store']);
+                Route::put('users/{user}', [V1\UserController::class, 'update']);
+                Route::delete('users/{user}', [V1\UserController::class, 'destroy']);
+                Route::put('users/{user}/permissions', [V1\UserController::class, 'updatePermissions']);
+                Route::get('roles', [V1\RoleController::class, 'index']);
+                Route::put('roles/{role}/permissions', [V1\RoleController::class, 'syncPermissions']);
+                Route::get('permissions', [V1\RoleController::class, 'permissions']);
+            });
+
+            // ---------------------------------------------- catalogue
+            Route::get('categories', [V1\CategoryController::class, 'index'])->middleware('permission:products.view');
+            Route::middleware('permission:categories.manage')->group(function () {
+                Route::post('categories', [V1\CategoryController::class, 'store']);
+                Route::post('categories/{category}', [V1\CategoryController::class, 'update']); // POST for multipart image
+                Route::put('categories/{category}', [V1\CategoryController::class, 'update']);
+                Route::delete('categories/{category}', [V1\CategoryController::class, 'destroy']);
+            });
+
+            Route::get('products', [V1\ProductController::class, 'index'])->middleware('permission:products.view');
+            Route::get('products/lookup/{code}', [V1\ProductController::class, 'lookup'])->middleware('permission:products.view');
+            Route::get('products/{product}', [V1\ProductController::class, 'show'])->middleware('permission:products.view');
+            Route::post('products', [V1\ProductController::class, 'store'])->middleware('permission:products.create');
+            Route::post('products/{product}', [V1\ProductController::class, 'update'])->middleware('permission:products.update'); // multipart
+            Route::put('products/{product}', [V1\ProductController::class, 'update'])->middleware('permission:products.update');
+            Route::put('products/{product}/branch-price', [V1\ProductController::class, 'branchPrice'])->middleware('permission:products.update');
+            Route::delete('products/{product}', [V1\ProductController::class, 'destroy'])->middleware('permission:products.delete');
+
+            // ---------------------------------------------- inventory & IMEI
+            Route::get('inventory', [V1\InventoryController::class, 'index'])->middleware('permission:inventory.view');
+            Route::get('inventory/movements', [V1\InventoryController::class, 'movements'])->middleware('permission:inventory.view');
+            Route::get('inventory/adjustments', [V1\InventoryController::class, 'adjustments'])->middleware('permission:inventory.view');
+            Route::post('inventory/adjust', [V1\InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust');
+
+            Route::get('imeis', [V1\ImeiController::class, 'index'])->middleware('permission:imei.view');
+            Route::get('imeis/{imei}/history', [V1\ImeiController::class, 'history'])->middleware('permission:imei.view');
+            Route::patch('imeis/{productImei}/status', [V1\ImeiController::class, 'updateStatus'])->middleware('permission:inventory.adjust');
+
+            Route::get('transfers', [V1\StockTransferController::class, 'index'])->middleware('permission:transfers.view');
+            Route::get('transfers/{transfer}', [V1\StockTransferController::class, 'show'])->middleware('permission:transfers.view');
+            Route::post('transfers', [V1\StockTransferController::class, 'store'])->middleware('permission:transfers.create');
+            Route::post('transfers/{transfer}/receive', [V1\StockTransferController::class, 'receive'])->middleware('permission:transfers.process');
+            Route::post('transfers/{transfer}/reject', [V1\StockTransferController::class, 'reject'])->middleware('permission:transfers.process');
+
+            // ---------------------------------------------- purchases
+            Route::get('suppliers', [V1\SupplierController::class, 'index'])->middleware('permission:suppliers.view');
+            Route::get('suppliers/{supplier}', [V1\SupplierController::class, 'show'])->middleware('permission:suppliers.view');
+            Route::middleware('permission:suppliers.manage')->group(function () {
+                Route::post('suppliers', [V1\SupplierController::class, 'store']);
+                Route::put('suppliers/{supplier}', [V1\SupplierController::class, 'update']);
+                Route::delete('suppliers/{supplier}', [V1\SupplierController::class, 'destroy']);
+            });
+
+            Route::get('purchases', [V1\PurchaseController::class, 'index'])->middleware('permission:purchases.view');
+            Route::get('purchases/{purchase}', [V1\PurchaseController::class, 'show'])->middleware('permission:purchases.view');
+            Route::post('purchases', [V1\PurchaseController::class, 'store'])->middleware('permission:purchases.create');
+            Route::post('purchases/{purchase}/cancel', [V1\PurchaseController::class, 'cancel'])->middleware('permission:purchases.cancel');
+
+            // ---------------------------------------------- POS / sales
+            Route::get('sales', [V1\SaleController::class, 'index'])->middleware('permission:sales.view');
+            Route::get('sales/{sale}', [V1\SaleController::class, 'show'])->middleware('permission:sales.view');
+            Route::post('sales', [V1\SaleController::class, 'store'])->middleware('permission:sales.create');
+            Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE
+            Route::delete('sales/{sale}', [V1\SaleController::class, 'destroy'])->middleware('permission:sales.void'); // SENSITIVE
+            Route::post('sales/{sale}/whatsapp', [V1\SaleController::class, 'sendWhatsapp'])->middleware('permission:sales.send_whatsapp');
+
+            Route::middleware('permission:cash.open_close')->group(function () {
+                Route::get('cash-sessions', [V1\CashSessionController::class, 'index']);
+                Route::get('cash-sessions/current', [V1\CashSessionController::class, 'current']);
+                Route::post('cash-sessions/open', [V1\CashSessionController::class, 'open']);
+                Route::get('cash-sessions/{cashSession}', [V1\CashSessionController::class, 'show']);
+                Route::post('cash-sessions/{cashSession}/close', [V1\CashSessionController::class, 'close']);
+            });
+
+            Route::get('whatsapp/messages', [V1\WhatsappController::class, 'index'])->middleware('permission:sales.send_whatsapp');
+            Route::post('whatsapp/messages/{message}/retry', [V1\WhatsappController::class, 'retry'])->middleware('permission:sales.send_whatsapp');
+
+            // ---------------------------------------------- customers & receivables
+            Route::get('customers', [V1\CustomerController::class, 'index'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}', [V1\CustomerController::class, 'show'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}/invoices', [V1\CustomerController::class, 'invoices'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}/imeis', [V1\CustomerController::class, 'imeis'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}/statement', [V1\CustomerController::class, 'statement'])->middleware('permission:customers.statement');
+            Route::post('customers', [V1\CustomerController::class, 'store'])->middleware('permission:customers.manage');
+            Route::put('customers/{customer}', [V1\CustomerController::class, 'update'])->middleware('permission:customers.manage');
+            Route::delete('customers/{customer}', [V1\CustomerController::class, 'destroy'])->middleware('permission:customers.delete');
+
+            Route::post('customers/{customer}/receipts', [V1\CustomerReceiptController::class, 'store'])->middleware('permission:receipts.create');
+            Route::get('receipts', [V1\CustomerReceiptController::class, 'index'])->middleware('permission:customers.view');
+            Route::get('receipts/{receipt}', [V1\CustomerReceiptController::class, 'show'])->middleware('permission:customers.view');
+
+            // ---------------------------------------------- reports
+            Route::prefix('reports')->group(function () {
+                Route::get('dashboard', [V1\ReportController::class, 'dashboard'])->middleware('permission:reports.sales');
+                Route::get('profit', [V1\ReportController::class, 'profit'])->middleware('permission:reports.profit');
+                Route::get('capital', [V1\ReportController::class, 'capital'])->middleware('permission:reports.capital');
+                Route::get('payment-methods', [V1\ReportController::class, 'paymentMethods'])->middleware('permission:reports.sales');
+                Route::get('stock-movements', [V1\ReportController::class, 'stockMovements'])->middleware('permission:reports.inventory');
+                Route::get('imeis', [V1\ReportController::class, 'imeis'])->middleware('permission:reports.inventory');
+            });
+        });
+    });
+});
