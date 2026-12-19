@@ -107,18 +107,13 @@ export function SetupPage() {
     }
   }
 
-  const footer = (
-    <>
-      <span>لديك حساب بالفعل؟</span>
-      <Link to="/login">تسجيل الدخول</Link>
-    </>
-  );
+  const footer = { prompt: 'لديك حساب بالفعل؟', to: '/login', label: 'تسجيل الدخول' };
 
   // ---- loading / status states ------------------------------------------------
   if (statusError) {
     return (
-      <AuthLayout title="تسجيل شركة جديدة" footer={footer}>
-        <div className="card">
+      <AuthLayout title="تسجيل شركة جديدة" switchTo={footer}>
+        <div className="stack">
           <Alert tone="error">{statusError.message}</Alert>
           <Button variant="secondary" block onClick={() => setReload((n) => n + 1)}>إعادة المحاولة</Button>
         </div>
@@ -128,8 +123,8 @@ export function SetupPage() {
 
   if (!status) {
     return (
-      <AuthLayout title="تسجيل شركة جديدة" footer={footer}>
-        <div className="card" aria-busy="true">
+      <AuthLayout title="تسجيل شركة جديدة" switchTo={footer}>
+        <div className="stack" aria-busy="true">
           <p>جارٍ التحقق من حالة النظام…</p>
         </div>
       </AuthLayout>
@@ -138,8 +133,8 @@ export function SetupPage() {
 
   if (!status.setup_required) {
     return (
-      <AuthLayout title="تسجيل شركة جديدة" footer={footer}>
-        <div className="card">
+      <AuthLayout title="تسجيل شركة جديدة" switchTo={footer}>
+        <div className="stack">
           <Alert tone="warning" title="النظام مُهيأ مسبقاً">
             تم تسجيل الشركة على هذا النظام من قبل. يمكنك تسجيل الدخول بحساب المالك.
           </Alert>
@@ -151,7 +146,7 @@ export function SetupPage() {
 
   // ---- form -------------------------------------------------------------------
   return (
-    <AuthLayout title="تسجيل شركة جديدة" subtitle="خطوة واحدة لتجهيز النظام لأول مرة. الحقول المعلّمة بـ * مطلوبة." wide footer={footer}>
+    <AuthLayout title="تسجيل شركة جديدة" subtitle="خطوة واحدة لتجهيز النظام لأول مرة. الحقول المعلّمة بـ * مطلوبة." wide switchTo={footer}>
       <form className="form" onSubmit={onSubmit} noValidate>
         {formError && (
           <Alert tone={formError.isLicense ? 'warning' : 'error'} title={formError.isLicense ? 'مشكلة في الترخيص' : undefined}>
@@ -160,8 +155,8 @@ export function SetupPage() {
           </Alert>
         )}
 
-        <section className="card" aria-labelledby="sec-company">
-          <h2 id="sec-company" className="card__title">بيانات الشركة</h2>
+        <section className="section" aria-labelledby="sec-company">
+          <h2 id="sec-company" className="section__title">بيانات الشركة</h2>
           <div className="grid">
             <TextField id="company_name" label="اسم الشركة" value={form.company_name} onChange={update('company_name')}
               error={errors.company_name} required autoComplete="organization" className="grid__full" />
@@ -175,8 +170,8 @@ export function SetupPage() {
           </div>
         </section>
 
-        <section className="card" aria-labelledby="sec-owner">
-          <h2 id="sec-owner" className="card__title">حساب المالك</h2>
+        <section className="section" aria-labelledby="sec-owner">
+          <h2 id="sec-owner" className="section__title">حساب المالك</h2>
           <div className="grid">
             <TextField id="owner_name" label="اسم المدير / المالك" value={form.owner_name} onChange={update('owner_name')}
               error={errors.owner_name} required autoComplete="name" className="grid__full" />
@@ -187,8 +182,8 @@ export function SetupPage() {
           </div>
         </section>
 
-        <section className="card" aria-labelledby="sec-region">
-          <h2 id="sec-region" className="card__title">التوقيت والعملة</h2>
+        <section className="section" aria-labelledby="sec-region">
+          <h2 id="sec-region" className="section__title">التوقيت والعملة</h2>
           <div className="grid">
             <SelectField id="timezone" label="المنطقة الزمنية" value={form.timezone} onChange={update('timezone')}
               error={errors.timezone} required className="grid__full" hint="تم اختيار توقيت جهازك تلقائياً"
@@ -199,8 +194,8 @@ export function SetupPage() {
         </section>
 
         {requiresKey && (
-          <section className="card" aria-labelledby="sec-license">
-            <h2 id="sec-license" className="card__title">تفعيل الترخيص</h2>
+          <section className="section" aria-labelledby="sec-license">
+            <h2 id="sec-license" className="section__title">تفعيل الترخيص</h2>
             <TextField id="license_key" label="مفتاح الترخيص" value={form.license_key} onChange={update('license_key')}
               error={errors.license_key} required ltr autoCapitalize="characters" spellCheck={false}
               placeholder="XPOS-XXXXX-XXXXX-XXXXX-XXXXX" hint="المفتاح الذي استلمته عند شراء الاشتراك" />

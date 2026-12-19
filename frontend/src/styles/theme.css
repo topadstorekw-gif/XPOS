@@ -2,33 +2,46 @@
 :root {
   --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
-  /* Colours (all text/background pairs meet WCAG AA, most AAA) */
-  --c-bg: #eef1f5;
+  /* Amazon-style form palette */
+  --c-bg: #ffffff;
   --c-surface: #ffffff;
-  --c-text: #0b1220;
-  --c-text-2: #374151;        /* secondary text: 10:1 on white */
-  --c-border: #8a94a6;        /* input / card borders: visible, 3:1 */
-  --c-border-strong: #1f2937;
+  --c-text: #0f1111;
+  --c-text-2: #565959;
+  --c-border: #d5d9d9;        /* cards, dividers */
+  --c-input-border: #888c8c;  /* inputs */
+  --c-border-strong: #0f1111;
 
-  --c-primary: #0b3d91;       /* 10.4:1 with white */
-  --c-primary-hover: #082d6b;
-  --c-primary-text: #ffffff;
+  --c-link: #007185;
+  --c-link-hover: #c7511f;
 
-  --c-danger: #b42318;
-  --c-danger-bg: #fef3f2;
-  --c-success: #067647;
-  --c-success-bg: #ecfdf3;
-  --c-warning: #93370d;
-  --c-warning-bg: #fffaeb;
+  --c-primary: #ffd814;       /* yellow CTA */
+  --c-primary-hover: #f7ca00;
+  --c-primary-border: #fcd200;
+  --c-primary-border-hover: #f2c200;
+  --c-primary-text: #0f1111;
 
-  --c-focus: #f59e0b;         /* amber focus ring, visible on every surface */
-  --c-disabled-bg: #d0d5dd;
-  --c-disabled-text: #344054;
+  --c-secondary: #f0f2f2;
+  --c-secondary-hover: #e3e6e6;
+
+  --c-focus: #e77600;
+  --c-focus-ring: 0 0 0 3px rgba(228, 121, 17, 0.35);
+
+  --c-danger: #b12704;
+  --c-danger-bg: #fff4f2;
+  --c-success: #067d62;
+  --c-success-bg: #f2fbf8;
+  --c-warning: #8c4a00;
+  --c-warning-bg: #fffaf0;
+
+  --c-disabled-bg: #e7e9ec;
+  --c-disabled-border: #d5d9d9;
+  --c-disabled-text: #6f7373;
 
   /* Shape & spacing */
-  --radius: 10px;
-  --radius-sm: 8px;
-  --border-w: 1.5px;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --radius-btn: 8px;
+  --border-w: 1px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -37,11 +50,12 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --control-h: 52px;          /* comfortable touch target */
-  --fs-sm: 0.875rem;
+  --control-h: 44px;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
   --fs-md: 1rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.5rem;
+  --fs-lg: 1.0625rem;
+  --fs-xl: 1.75rem;
 }
 
 *,
@@ -58,7 +72,7 @@ body {
   margin: 0;
   font-family: var(--font);
   font-size: var(--fs-md);
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--c-text);
   background: var(--c-bg);
   -webkit-font-smoothing: antialiased;
@@ -69,17 +83,17 @@ h1, h2, h3, p {
 }
 
 a {
-  color: var(--c-primary);
-  font-weight: 600;
-  text-underline-offset: 3px;
+  color: var(--c-link);
+  text-decoration: none;
 }
 
 a:hover {
-  color: var(--c-primary-hover);
+  color: var(--c-link-hover);
+  text-decoration: underline;
 }
 
 :focus-visible {
-  outline: 3px solid var(--c-focus);
+  outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
 

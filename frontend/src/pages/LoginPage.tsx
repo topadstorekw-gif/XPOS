@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/client';
 import { setupApi } from '../api/setup';
@@ -88,7 +88,7 @@ export function LoginPage() {
   if (session) {
     return (
       <AuthLayout title="تم تسجيل الدخول" subtitle={justSetUp ? 'تم إنشاء حساب الشركة بنجاح.' : undefined}>
-        <section className="card" aria-label="بيانات الجلسة">
+        <section className="stack" aria-label="بيانات الجلسة">
           <dl className="session">
             <dt>الاسم</dt>
             <dd>{session.user.name}</dd>
@@ -107,14 +107,9 @@ export function LoginPage() {
     <AuthLayout
       title="تسجيل الدخول"
       subtitle="أدخل بياناتك للدخول إلى النظام"
-      footer={
-        <>
-          <span>أول مرة تستخدم النظام؟</span>
-          <Link to="/setup">تسجيل شركة جديدة</Link>
-        </>
-      }
+      switchTo={{ prompt: 'أول مرة تستخدم XPOS؟', to: '/setup', label: 'تسجيل شركة جديدة' }}
     >
-      <form className="card form" onSubmit={onSubmit} noValidate>
+      <form className="form" onSubmit={onSubmit} noValidate>
         {justSetUp && <Alert tone="success">تم إنشاء حساب الشركة. سجّل دخولك الآن.</Alert>}
 
         {formError && (
