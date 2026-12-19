@@ -1,51 +1,92 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
-import 'core/license.dart';
+import 'core/api.dart';
 import 'core/session.dart';
+import 'core/session_store.dart';
 import 'core/theme.dart';
-import 'layouts/common.dart';
-import 'layouts/l1_grid.dart';
-import 'layouts/l2_scanner_pos.dart';
-import 'layouts/l3_kpis.dart';
-import 'layouts/l4_tiles_quick.dart';
-import 'layouts/l5_split.dart';
-import 'layouts/l6_alerts.dart';
+import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
+import 'screens/login_screen.dart';
 
-/// Layout preview: ?layout=1..6&role=manager|cashier&lock=1 (web), or the switcher button.
 void main() {
-  final q = Uri.base.queryParameters;
-  final layout = int.tryParse(q['layout'] ?? '') ?? 1;
-  final cashier = q['role'] == 'cashier';
-  if (q['lock'] == '1') license.lock('license_suspended');
-  runApp(XposApp(layout: layout.clamp(1, 6), cashier: cashier, showSwitcher: q['clean'] != '1'));
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const XposApp());
 }
 
-const layoutNames = {
-  1: 'Odoo-Amazon Grid',
-  2: 'Scanner-First POS',
-  3: 'Manager KPIs + RBAC',
-  4: 'Tile Cards + Quick Add',
-  5: 'Split Responsive',
-  6: 'Alerts & Operations',
-};
-
 class XposApp extends StatefulWidget {
-  final int layout;
-  final bool cashier;
-  final bool showSwitcher;
-  const XposApp({super.key, this.layout = 1, this.cashier = false, this.showSwitcher = true});
+  /// Tests start directly with a session (no keychain, no network).
+  final Session? initialSession;
+  final bool skipStartup;
+  const XposApp({super.key, this.initialSession, this.skipStartup = false});
+
   @override
   State<XposApp> createState() => _XposAppState();
 }
 
 class _XposAppState extends State<XposApp> {
-  late int _layout = widget.layout;
-  late bool _cashier = widget.cashier;
+  final _nav = GlobalKey<NavigatorState>();
+  Session? _session;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Api.onUnauthorized = _sessionEnded;
+    if (widget.skipStartup) {
+      _session = widget.initialSession;
+      Api.token = _session?.token;
+      _ready = true;
+    } else {
+      _start();
+    }
+  }
+
+  /// License first (423 = lock screen), then the saved session refreshed from GET /auth/me.
+  Future<void> _start() async {
+    await Api.checkLicense();
+    var s = await SessionStore.load();
+    if (s != null) {
+      Api.token = s.token;
+      try {
+        s = s.refreshed(Map<String, dynamic>.from(await Api.get('/auth/me') as Map));
+        await SessionStore.save(s);
+      } on ApiException catch (e) {
+        if (e.status == 401) s = null; // token revoked or expired; offline / locked keeps the saved session
+      }
+    }
+    if (mounted) {
+      setState(() {
+        _session = s;
+        Api.token = s?.token;
+        _ready = true;
+      });
+    }
+  }
+
+  Future<void> _login(Session s) async {
+    await SessionStore.save(s);
+    Api.token = s.token;
+    setState(() => _session = s);
+  }
+
+  Future<void> _logout() async {
+    try {
+      await Api.post('/auth/logout', {});
+    } catch (_) {}
+    _sessionEnded();
+  }
+
+  void _sessionEnded() {
+    SessionStore.clear();
+    Api.token = null;
+    _nav.currentState?.popUntil((r) => r.isFirst);
+    if (mounted) setState(() => _session = null);
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        navigatorKey: _nav,
         title: 'XPOS',
         debugShowCheckedModeBanner: false,
         theme: XTheme.light(),
@@ -54,68 +95,16 @@ class _XposAppState extends State<XposApp> {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => Directionality(
           textDirection: TextDirection.rtl,
-          child: LicenseGate(onRecheck: () async {}, child: child!),
+          child: LicenseGate(onRecheck: () async => Api.checkLicense(), child: child!),
         ),
-        home: Builder(builder: (context) {
-          final x = LayoutCtx(context, _cashier ? DemoSessions.cashier : DemoSessions.manager);
-          final page = switch (_layout) {
-            2 => ScannerPosLayout(x),
-            3 => KpiLayout(x),
-            4 => TilesQuickLayout(x),
-            5 => SplitLayout(x),
-            6 => AlertsLayout(x),
-            _ => GridLayout(x),
-          };
-          if (!widget.showSwitcher) return page;
-          return Stack(children: [
-            KeyedSubtree(key: ValueKey('$_layout-$_cashier'), child: page),
-            PositionedDirectional(
-              start: 12,
-              bottom: _layout == 2 || _layout == 5 ? 150 : 16,
-              child: FloatingActionButton.small(
-                heroTag: 'switch',
-                backgroundColor: XTheme.orange,
-                foregroundColor: XTheme.ink,
-                onPressed: () => _pick(context),
-                child: const Icon(Icons.dashboard_customize),
-              ),
-            ),
-          ]);
-        }),
-      );
-
-  Future<void> _pick(BuildContext context) => showModalBottomSheet(
-        context: context,
-        builder: (_) => SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SwitchListTile(
-              title: const Text('عرض كاشير'),
-              value: _cashier,
-              onChanged: (v) {
-                setState(() => _cashier = v);
-                Navigator.pop(context);
-              },
-            ),
-            SwitchListTile(
-              title: const Text('محاكاة إيقاف الترخيص (423)'),
-              value: license.locked,
-              onChanged: (v) {
-                v ? license.lock('license_suspended') : license.unlock();
-                Navigator.pop(context);
-              },
-            ),
-            const Divider(),
-            for (final e in layoutNames.entries)
-              ListTile(
-                leading: CircleAvatar(child: Text('${e.key}')),
-                title: Text(e.value),
-                selected: e.key == _layout,
-                onTap: () {
-                  setState(() => _layout = e.key);
-                  Navigator.pop(context);
-                },
-              ),
-          ]),
-        ),
+        home: !_ready
+            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+            : _session == null
+                ? LoginScreen(onLogin: _login)
+                : HomeScreen(
+                    key: ValueKey(_session!.token),
+                    session: _session!,
+                    onLogout: _logout,
+                    onSessionEnded: _sessionEnded),
       );
 }

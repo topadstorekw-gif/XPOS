@@ -1,0 +1,45 @@
+name: iOS IPA (unsigned, for Sideloadly)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/ios-ipa.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build ios --release --no-codesign --dart-define=XPOS_URL=https://xpos.fenesiphone.store
+      - name: Package IPA
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry XPOS.ipa Payload
+          ls -lh XPOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XPOS-ipa
+          path: mobile/XPOS.ipa
+      - name: Publish to ipa-builds branch
+        run: |
+          mkdir -p /tmp/out && cp XPOS.ipa /tmp/out/ && cd /tmp/out
+          git init -q -b ipa-builds
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          echo "Build of ${GITHUB_SHA}" > BUILD.txt
+          git add . && git commit -qm "XPOS.ipa from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ipa-builds

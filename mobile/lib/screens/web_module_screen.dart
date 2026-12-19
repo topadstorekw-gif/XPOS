@@ -1,0 +1,155 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../core/config.dart';
+import '../core/modules.dart';
+import '../core/session.dart';
+import '../core/theme.dart';
+import 'scanner_screen.dart';
+
+/// A module page of the system (same pages, data and permissions as the web app),
+/// opened with the app's session. The camera button types the scanned code into the page.
+class WebModuleScreen extends StatefulWidget {
+  final AppModule module;
+  final Session session;
+  final String? path; // overrides module.route (e.g. a notification link)
+  final String? typeCode; // scanned on the home screen: typed into the page once it is ready
+  final VoidCallback onSessionEnded;
+
+  const WebModuleScreen(
+      {super.key, required this.module, required this.session, required this.onSessionEnded, this.path, this.typeCode});
+
+  static Future<void> open(BuildContext context, AppModule m, Session s, VoidCallback onSessionEnded,
+          {String? path, String? typeCode}) =>
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) =>
+              WebModuleScreen(module: m, session: s, path: path, typeCode: typeCode, onSessionEnded: onSessionEnded)));
+
+  @override
+  State<WebModuleScreen> createState() => _WebModuleScreenState();
+}
+
+class _WebModuleScreenState extends State<WebModuleScreen> {
+  late final WebViewController _web;
+  bool _booted = false;
+  bool _typed = false;
+  int _progress = 0;
+  final _host = Uri.parse(serverUrl).host;
+
+  // The app has its own bar: hide the page header inside the app.
+  static const _css = '''
+    (function(){ if(document.getElementById('xpos-app-css')) return;
+      var s=document.createElement('style'); s.id='xpos-app-css';
+      s.textContent='.appbar{display:none!important}';
+      document.head.appendChild(s); })();''';
+
+  @override
+  void initState() {
+    super.initState();
+    final target = widget.path ?? widget.module.route ?? '/apps';
+    _web = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.white)
+      ..setNavigationDelegate(NavigationDelegate(
+        onProgress: (p) => mounted ? setState(() => _progress = p) : null,
+        onNavigationRequest: (req) {
+          final uri = Uri.tryParse(req.url);
+          if (uri == null ||
+              uri.host == _host ||
+              uri.scheme == 'about' ||
+              uri.scheme == 'blob' ||
+              uri.scheme == 'data') {
+            return NavigationDecision.navigate;
+          }
+          launchUrl(uri, mode: LaunchMode.externalApplication); // WhatsApp, phone, maps…
+          return NavigationDecision.prevent;
+        },
+        onPageFinished: (url) async {
+          if (!_booted) {
+            // First page is a tiny API answer on the same site: put the session where the web app reads it, then go.
+            _booted = true;
+            final session = jsonEncode(widget.session.encode());
+            await _web.runJavaScript(
+                "localStorage.setItem('xpos.session', $session); location.replace(${jsonEncode(target)});");
+            return;
+          }
+          await _web.runJavaScript(_css);
+          _watch(url);
+          final code = widget.typeCode;
+          if (code != null && !_typed) {
+            _typed = true;
+            await Future.delayed(const Duration(milliseconds: 900)); // let the page draw its fields
+            await _type(code);
+          }
+        },
+        onUrlChange: (change) => _watch(change.url),
+      ))
+      ..loadRequest(Uri.parse('$apiUrl/license/status'));
+  }
+
+  /// The page sent the user to login (session ended) or back to the launcher (no permission).
+  void _watch(String? url) {
+    if (!_booted || url == null || !mounted) return;
+    final path = Uri.tryParse(url)?.path ?? '';
+    if (path == '/login') {
+      Navigator.of(context).pop();
+      widget.onSessionEnded();
+    } else if (path == '/apps') {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _scan() async {
+    final code = await ScannerScreen.open(context, ScanMode.sale);
+    if (code != null) await _type(code);
+  }
+
+  Future<void> _type(String code) async {
+    // Type into the focused field, else the first search field of the page, and press Enter.
+    final result = await _web.runJavaScriptReturningResult('''
+      (function(c){
+        var el=document.activeElement;
+        var ok=function(e){return e&&e.tagName==='INPUT'&&!e.disabled&&e.offsetParent!==null&&['text','search','tel','number',''].indexOf(e.type)>=0;};
+        if(!ok(el)){ el=Array.prototype.find.call(document.querySelectorAll('input'), ok); }
+        if(!el) return 'none';
+        el.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,c);
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+        ['keydown','keypress','keyup'].forEach(function(t){el.dispatchEvent(new KeyboardEvent(t,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true}));});
+        return 'ok';
+      })(${jsonEncode(code)})''');
+    if (mounted && '$result'.contains('none')) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('لا يوجد حقل لكتابة الرمز: $code')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Text(widget.module.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          actions: [
+            IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => _web.reload()),
+          ],
+          bottom: _progress < 100
+              ? PreferredSize(
+                  preferredSize: const Size.fromHeight(3),
+                  child: LinearProgressIndicator(value: _progress / 100, minHeight: 3, color: XTheme.orange),
+                )
+              : null,
+        ),
+        body: SafeArea(top: false, child: WebViewWidget(controller: _web)),
+        floatingActionButton: FloatingActionButton(
+          heroTag: 'scan',
+          tooltip: 'مسح باركود / IMEI',
+          backgroundColor: XTheme.orange,
+          foregroundColor: XTheme.ink,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: XTheme.side(XTheme.ink, 2)),
+          onPressed: _scan,
+          child: const Icon(Icons.qr_code_scanner, size: 28),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+      );
+}

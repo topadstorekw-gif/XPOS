@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'config.dart';
 import 'license.dart';
 
 class ApiException implements Exception {
@@ -13,26 +14,26 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Thin client for /api/v1. Every 423 LICENSE_LOCKED flips the app into the lock screen.
+/// Thin client for /api/v1. Every 423 LICENSE_LOCKED switches the app to the lock screen;
+/// a 401 calls [onUnauthorized] (back to login). Nothing local is deleted on a lock.
 class Api {
-  final String baseUrl;
-  String? token;
-  Api(this.baseUrl, {this.token});
+  static String? token;
+  static void Function()? onUnauthorized;
 
-  Map<String, String> _headers({String? idempotencyKey}) => {
+  static Map<String, String> _headers() => {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
+        'X-App-Version': '1.0.0',
         if (token != null) 'Authorization': 'Bearer $token',
-        if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
       };
 
-  Future<dynamic> get(String path) async => _handle(await http.get(Uri.parse('$baseUrl$path'), headers: _headers()));
+  static Future<dynamic> get(String path) => _send(() => http.get(Uri.parse('$apiUrl$path'), headers: _headers()));
 
-  /// Sales, purchases, transfers, returns… send an Idempotency-Key so a retry never doubles them.
-  Future<dynamic> post(String path, Object body, {String? idempotencyKey}) async => _handle(await http
-      .post(Uri.parse('$baseUrl$path'), headers: _headers(idempotencyKey: idempotencyKey), body: jsonEncode(body)));
+  static Future<dynamic> post(String path, Object body) =>
+      _send(() => http.post(Uri.parse('$apiUrl$path'), headers: _headers(), body: jsonEncode(body)));
 
-  Future<bool> checkLicense() async {
+  /// GET /license/status: true when the system may run.
+  static Future<bool> checkLicense() async {
     try {
       await get('/license/status');
       license.unlock();
@@ -42,15 +43,41 @@ class Api {
     }
   }
 
-  dynamic _handle(http.Response r) {
-    final body = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body);
-    if (r.statusCode == 423 && body is Map && body['error_code'] == 'LICENSE_LOCKED') {
-      license.lock(body['reason'] as String?);
+  static Future<dynamic> _send(Future<http.Response> Function() call) async {
+    final http.Response r;
+    try {
+      r = await call().timeout(const Duration(seconds: 25));
+    } catch (_) {
+      throw ApiException(0, 'network', 'تعذر الاتصال بالخادم. تأكد من الإنترنت');
+    }
+    dynamic body;
+    try {
+      body = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body);
+    } catch (_) {
+      body = <String, dynamic>{};
+    }
+    final m = body is Map ? body : const {};
+    if (r.statusCode == 423) {
+      license.lock(m['reason'] as String?);
+    } else if (r.statusCode == 401 && token != null) {
+      onUnauthorized?.call();
     }
     if (r.statusCode >= 400) {
-      final m = body is Map ? body : const {};
-      throw ApiException(r.statusCode, '${m['error_code'] ?? ''}', '${m['message'] ?? 'خطأ'}');
+      throw ApiException(r.statusCode, '${m['error_code'] ?? ''}', _message(r.statusCode, m));
     }
-    return body is Map ? body['data'] : body;
+    return m['data'];
+  }
+
+  static String _message(int status, Map m) {
+    final text = m['message'];
+    if (text is String && text.isNotEmpty) return text;
+    return switch (status) {
+      401 => 'انتهت الجلسة، سجّل الدخول من جديد',
+      403 => 'ليس لديك صلاحية لهذه العملية',
+      409 => 'تعارض: البيانات تغيّرت أو العملية تمت مسبقاً',
+      423 => 'النظام متوقف: الترخيص غير فعّال',
+      429 => 'طلبات كثيرة، حاول بعد دقيقة',
+      _ => 'حدث خطأ ($status)',
+    };
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/demo_data.dart';
 import '../core/theme.dart';
 
 const _alertStyle = <String, (IconData, Color)>{
@@ -11,18 +10,21 @@ const _alertStyle = <String, (IconData, Color)>{
   'shifts': (Icons.lock_clock, Color(0xFF0F6E6E)),
 };
 
-/// Alerts feed rows (GET /notifications). Each row opens its module.
+/// One row of GET /notifications (title, body, severity, link).
 class AlertRow extends StatelessWidget {
-  final DemoAlert alert;
+  final Map<String, dynamic> item;
   final VoidCallback? onTap;
-  const AlertRow(this.alert, {super.key, this.onTap});
+  const AlertRow(this.item, {super.key, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = _alertStyle[alert.key] ?? (Icons.notifications_none, XTheme.ink);
+    final (icon, color) = _alertStyle[item['type']] ?? (Icons.notifications_none, XTheme.ink);
+    final danger = item['severity'] == 'danger';
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: XTheme.side(XTheme.ink)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: XTheme.side(danger ? XTheme.danger : XTheme.ink, danger ? 2 : 1.5)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
@@ -38,17 +40,13 @@ class AlertRow extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(alert.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(alert.detail, style: const TextStyle(fontSize: 12, color: Color(0xFF565959))),
+                Text('${item['title'] ?? ''}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('${item['body'] ?? ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFF565959))),
               ]),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text('${alert.count}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
             ),
             const Icon(Icons.chevron_left),
           ]),
