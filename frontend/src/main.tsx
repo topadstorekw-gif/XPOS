@@ -8,6 +8,7 @@ import './styles/app.css';
 import './styles/sales.css';
 import './styles/customers.css';
 import './styles/products.css';
+import './styles/suppliers.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

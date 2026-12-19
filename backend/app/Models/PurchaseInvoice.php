@@ -17,10 +17,31 @@ class PurchaseInvoice extends Model
     protected $fillable = [
         'number', 'supplier_id', 'branch_id', 'user_id', 'supplier_reference', 'invoice_date',
         'subtotal', 'discount', 'total', 'paid_amount', 'due_amount', 'status', 'notes',
+        'due_date', 'payment_method', 'attachment_path', 'attachment_name',
     ];
 
+    protected $hidden = ['attachment_path'];
+
+    protected $appends = ['payment_status', 'has_attachment'];
+
+    /** paid | partial | credit (آجل) */
+    public function getPaymentStatusAttribute(): string
+    {
+        if ((float) $this->due_amount <= 0.0005) {
+            return 'paid';
+        }
+
+        return (float) $this->paid_amount > 0 ? 'partial' : 'credit';
+    }
+
+    public function getHasAttachmentAttribute(): bool
+    {
+        return (bool) $this->attachment_path;
+    }
+
     protected $casts = [
-        'invoice_date' => 'date',
+        'invoice_date' => 'date:Y-m-d',
+        'due_date' => 'date:Y-m-d',
         'subtotal' => 'float', 'discount' => 'float', 'total' => 'float',
         'paid_amount' => 'float', 'due_amount' => 'float',
     ];

@@ -253,29 +253,73 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 
 ## 8. الموردون والمشتريات
 
+رصيد المورد `balance`: القيمة الموجبة تعني أننا مدينون له (`payable`)، والقيمة السالبة تعني أنه مدين لنا (`receivable`).
+
 | Method | Endpoint | الصلاحية |
 |---|---|---|
-| GET/POST | `/suppliers` | suppliers.view / suppliers.manage |
-| GET/PUT/DELETE | `/suppliers/{id}` | |
-| GET | `/purchases?supplier_id=&status=&from=&to=&search=` | purchases.view |
+| GET | `/suppliers?search=&status=active\|inactive&balance=payable\|receivable\|balanced` | suppliers.view |
+| GET | `/suppliers/summary` | suppliers.view |
+| GET | `/suppliers/{id}` | suppliers.view |
+| GET | `/suppliers/{id}/statement?from=&to=` | suppliers.view |
+| GET | `/suppliers/{id}/invoices` | suppliers.view |
+| GET | `/suppliers/{id}/products?search=` | suppliers.view |
+| GET | `/suppliers/{id}/devices?search=IMEI` | suppliers.view |
+| POST | `/suppliers` | suppliers.manage |
+| PUT | `/suppliers/{id}` | suppliers.manage |
+| PATCH | `/suppliers/{id}/status` `{is_active}` | suppliers.manage |
+| DELETE | `/suppliers/{id}` | suppliers.delete🔒 |
+| POST | `/suppliers/{id}/payments` | suppliers.payments🔒 |
+| GET | `/purchases?supplier_id=&status=&payment_status=paid\|partial\|credit&from=&to=&search=` | purchases.view |
 | GET | `/purchases/{id}` | purchases.view |
+| GET | `/purchases/{id}/attachment` | purchases.view |
 | POST | `/purchases` | purchases.create |
-| POST | `/purchases/{id}/cancel` | purchases.cancel🔒 `{ reason }` |
+| POST | `/purchases/{id}/cancel` `{ reason }` | purchases.cancel🔒 |
 
-جسم `POST /purchases`:
+**قائمة الموردين وإضافتهم**
+- `search` يبحث بالاسم والجوال والهاتف ورقم IMEI.
+  - عند البحث برقم IMEI يرجع الرد أيضًا `imei_match`، وفيه الفاتورة والمورد الذي اشترينا منه الجهاز.
+- عند الإنشاء: `opening_balance` اختياري، والقيمة الموجبة تعني أننا مدينون له. يُسجَّل في كشف الحساب.
+
+**حذف المورد**
+- مرفوض (`supplier_has_invoices` أو `supplier_has_movements`) إذا كان له أي فاتورة أو حركة مالية. البديل هو الإيقاف.
+- المورد الموقوف لا يمكن الشراء منه (`supplier_inactive`).
+
+**سندات الدفع: `POST /suppliers/{id}/payments`**
+- الجسم: `{direction: pay|receive, amount, method: cash|knet|transfer, reference?, notes?}`.
+- `pay` (سند صرف): يوزَّع المبلغ على الفواتير المفتوحة من الأقدم.
+- `receive` (سند قبض): استرداد من المورد إذا كان مدينًا لنا.
+- الدفع النقدي يُسجَّل على الصندوق المفتوح إن وُجد. الصرف يُسجَّل بقيمة سالبة.
+
+**كشف الحساب**
+- حركاته: `opening` و`purchase` (له)، و`purchase_payment` و`payment` و`purchase_cancel` (عليه)، و`refund`.
+- كل حركة معها الرصيد الجاري `balance_after`.
+
+**إنشاء فاتورة: `POST /purchases`**
+- الطلب يكون `multipart/form-data` لرفع الملف، أو JSON.
+- `items` ممكن أن يُرسل كنص JSON.
 ```json
 {
-  "supplier_id": 1, "branch_id": 1, "invoice_date": "2026-12-19", "supplier_reference": "INV-554",
-  "discount": 0, "paid_amount": 500, "notes": "",
+  "supplier_id": 1, "branch_id": 1, "invoice_date": "2026-12-19", "due_date": "2027-01-15", "supplier_reference": "INV-554",
+  "discount": 0, "paid_amount": 200, "payment_method": "knet", "notes": "",
   "items": [
     { "product_id": 10, "quantity": 2, "unit_cost": 250, "imeis": ["356789012345601", "356789012345602"] },
     { "product_id": 11, "quantity": 30, "unit_cost": 1.5 }
-  ]
+  ],
+  "attachment": "<file jpg|png|webp|pdf ≤ 8MB>"
 }
 ```
+- عند الحفظ والاعتماد:
+  - يزيد المخزون.
+  - تُثبَّت أرقام IMEI وتُربط بالفاتورة والسطر.
+  - يُحدَّث متوسط التكلفة المرجّح: `(oldQty×oldCost + newQty×newCost) ÷ (oldQty+newQty)`، ويصبح هو `cost_price` الجديد للمنتج.
+  - يُسجَّل في كشف حساب المورد الإجمالي (له) والمدفوع (عليه).
+- يرجع الرد `payment_status` (`paid` أو `partial` أو `credit`) و`has_attachment`.
 - منتجات الـ IMEI تحتاج رقم IMEI لكل قطعة، أي أن عدد الأرقام يساوي الكمية.
-- المخزون يزيد تلقائيًا، ومتوسط التكلفة يُحدَّث، ورصيد المورد يزيد بالمتبقي.
-- الإلغاء مرفوض إذا بيع أي جهاز من الفاتورة أو نُقل.
+- الملف المرفق يُحفظ على قرص خاص غير عام، ولا يُقرأ إلا عبر `/purchases/{id}/attachment`. أضف `?download=1` لتحميله.
+
+**الإلغاء (إرجاع الفاتورة للمورد)**
+- مرفوض إذا بيع أي جهاز من الفاتورة أو نُقل.
+- يعكس كامل قيمة الفاتورة في كشف الحساب. ما دُفع منها يصبح رصيدًا لنا عند المورد.
 
 ## 9. نقطة البيع والمبيعات
 

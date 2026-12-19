@@ -1,3 +1,7 @@
+import { PurchaseFormPage } from './pages/PurchaseFormPage';
+import { PurchasesPage } from './pages/PurchasesPage';
+import { SupplierProfilePage } from './pages/SupplierProfilePage';
+import { SuppliersPage } from './pages/SuppliersPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
@@ -23,6 +27,10 @@ export function App() {
         <Route path="/customers" element={<RequireAuth permission="customers.view"><CustomersPage /></RequireAuth>} />
         <Route path="/customers/:id" element={<RequireAuth permission="customers.view"><CustomerProfilePage /></RequireAuth>} />
         <Route path="/products" element={<RequireAuth permission="products.view"><ProductsPage /></RequireAuth>} />
+        <Route path="/suppliers" element={<RequireAuth permission="suppliers.view"><SuppliersPage /></RequireAuth>} />
+        <Route path="/suppliers/:id" element={<RequireAuth permission="suppliers.view"><SupplierProfilePage /></RequireAuth>} />
+        <Route path="/purchases" element={<RequireAuth permission="purchases.view"><PurchasesPage /></RequireAuth>} />
+        <Route path="/purchases/new" element={<RequireAuth permission="purchases.create"><PurchaseFormPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to={getSession() ? '/apps' : '/login'} replace />} />
       </Routes>
       <LicenseLockScreen />

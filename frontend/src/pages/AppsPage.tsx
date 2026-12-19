@@ -41,12 +41,29 @@ const ProductsIcon = (
   </svg>
 );
 
+const SuppliersIcon = (
+  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M4 12h24v20H4zM28 19h8l7 7v6H28z" />
+    <circle cx="12" cy="36" r="4" /><circle cx="35" cy="36" r="4" />
+  </svg>
+);
+
+const PurchasesIcon = (
+  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+    <path d="M5 8h6l5 22h22l4-15H14" />
+    <circle cx="19" cy="38" r="3" /><circle cx="35" cy="38" r="3" />
+    <path d="M27 14v10M22 19l5 5 5-5" />
+  </svg>
+);
+
 /** Apps are added step by step; each tile shows only with its permission. */
 const APPS: AppTile[] = [
   { to: '/pos', label: 'نقطة البيع', permission: 'sales.create', color: '#e47911', icon: PosIcon },
   { to: '/sales', label: 'المبيعات', permission: 'sales.view', color: '#007185', icon: SalesIcon },
   { to: '/products', label: 'المنتجات', permission: 'products.view', color: '#067d62', icon: ProductsIcon },
   { to: '/customers', label: 'العملاء', permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon },
+  { to: '/suppliers', label: 'الموردين', permission: 'suppliers.view', color: '#8c4b00', icon: SuppliersIcon },
+  { to: '/purchases', label: 'المشتريات', permission: 'purchases.view', color: '#b12704', icon: PurchasesIcon },
 ];
 
 export function AppsPage() {

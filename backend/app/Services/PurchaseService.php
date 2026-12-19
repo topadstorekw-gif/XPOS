@@ -21,6 +21,7 @@ class PurchaseService
         protected ImeiService $imeis,
         protected NumberGenerator $numbers,
         protected ActivityLogger $logger,
+        protected SupplierAccountService $accounts,
     ) {}
 
     /**
@@ -35,6 +36,9 @@ class PurchaseService
         return DB::transaction(function () use ($data, $user) {
             $branch = Branch::findOrFail($data['branch_id']);
             $supplier = Supplier::query()->lockForUpdate()->findOrFail($data['supplier_id']);
+            if (! $supplier->is_active) {
+                throw new BusinessException('المورد موقوف — فعّله أولاً', 'supplier_inactive');
+            }
             $products = Product::query()->whereIn('id', collect($data['items'])->pluck('product_id'))->get()->keyBy('id');
 
             // Validate IMEI items before touching anything
@@ -64,6 +68,10 @@ class PurchaseService
                 'subtotal' => $subtotal, 'discount' => $discount, 'total' => $total,
                 'paid_amount' => $paid, 'due_amount' => Money::round($total - $paid),
                 'status' => PurchaseInvoice::POSTED, 'notes' => $data['notes'] ?? null,
+                'due_date' => $data['due_date'] ?? null,
+                'payment_method' => $paid > 0 ? ($data['payment_method'] ?? 'cash') : null,
+                'attachment_path' => $data['attachment_path'] ?? null,
+                'attachment_name' => $data['attachment_name'] ?? null,
             ]);
 
             // Invoice-level discount is spread over the lines so stock cost is net cost
@@ -78,8 +86,9 @@ class PurchaseService
                     'line_total' => Money::round($item['quantity'] * $item['unit_cost']),
                 ]);
 
-                $this->inventory->increase($branch->id, $product, (float) $item['quantity'], $netCost, 'purchase', $invoice, $user);
-                $product->update(['cost_price' => $item['unit_cost']]);
+                // Weighted average: (oldQty×oldCost + newQty×newCost) / (oldQty+newQty) → product cost price
+                $stock = $this->inventory->increase($branch->id, $product, (float) $item['quantity'], $netCost, 'purchase', $invoice, $user);
+                $product->update(['cost_price' => (float) $stock->avg_cost]);
 
                 foreach ($product->tracks_imei ? $item['imeis'] : [] as $raw) {
                     $imei = ProductImei::create([
@@ -91,8 +100,10 @@ class PurchaseService
                 }
             }
 
-            $supplier->balance = Money::round((float) $supplier->balance + (float) $invoice->due_amount);
-            $supplier->save();
+            $this->accounts->credit($supplier, (float) $invoice->total, 'purchase', $invoice, $user, $branch->id, $invoice->number);
+            if ($paid > 0) {
+                $this->accounts->debit($supplier, $paid, 'purchase_payment', $invoice, $user, $branch->id, $invoice->number);
+            }
 
             return $invoice->load('items.product', 'supplier', 'imeis');
         });
@@ -121,9 +132,9 @@ class PurchaseService
             $this->logger->log('purchase.imeis_removed', $invoice, ['imeis' => $imeis->pluck('imei')]);
             $imeis->each->delete();
 
-            $supplier = Supplier::query()->lockForUpdate()->find($invoice->supplier_id);
-            $supplier->balance = Money::round((float) $supplier->balance - (float) $invoice->due_amount);
-            $supplier->save();
+            // Reverse what is still owed; amounts already paid stay as a credit with the supplier
+            $supplier = Supplier::query()->findOrFail($invoice->supplier_id);
+            $this->accounts->debit($supplier, (float) $invoice->total, 'purchase_cancel', $invoice, $user, $invoice->branch_id, $reason);
 
             $invoice->update(['status' => PurchaseInvoice::CANCELLED, 'notes' => trim(($invoice->notes ?? '')."\n[CANCELLED] ".$reason)]);
             $this->logger->log('purchase.cancelled', $invoice, ['reason' => $reason]);

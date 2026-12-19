@@ -97,16 +97,26 @@ Route::prefix('v1')->group(function () {
             Route::post('transfers/{transfer}/reject', [V1\StockTransferController::class, 'reject'])->middleware('permission:transfers.process');
 
             // ---------------------------------------------- purchases
-            Route::get('suppliers', [V1\SupplierController::class, 'index'])->middleware('permission:suppliers.view');
-            Route::get('suppliers/{supplier}', [V1\SupplierController::class, 'show'])->middleware('permission:suppliers.view');
+            Route::middleware('permission:suppliers.view')->group(function () {
+                Route::get('suppliers', [V1\SupplierController::class, 'index']);
+                Route::get('suppliers/summary', [V1\SupplierController::class, 'summary']);
+                Route::get('suppliers/{supplier}', [V1\SupplierController::class, 'show']);
+                Route::get('suppliers/{supplier}/statement', [V1\SupplierController::class, 'statement']);
+                Route::get('suppliers/{supplier}/invoices', [V1\SupplierController::class, 'invoices']);
+                Route::get('suppliers/{supplier}/products', [V1\SupplierController::class, 'products']);
+                Route::get('suppliers/{supplier}/devices', [V1\SupplierController::class, 'devices']);
+            });
             Route::middleware('permission:suppliers.manage')->group(function () {
                 Route::post('suppliers', [V1\SupplierController::class, 'store']);
                 Route::put('suppliers/{supplier}', [V1\SupplierController::class, 'update']);
-                Route::delete('suppliers/{supplier}', [V1\SupplierController::class, 'destroy']);
+                Route::patch('suppliers/{supplier}/status', [V1\SupplierController::class, 'status']);
             });
+            Route::delete('suppliers/{supplier}', [V1\SupplierController::class, 'destroy'])->middleware('permission:suppliers.delete');
+            Route::post('suppliers/{supplier}/payments', [V1\SupplierController::class, 'payment'])->middleware('permission:suppliers.payments');
 
             Route::get('purchases', [V1\PurchaseController::class, 'index'])->middleware('permission:purchases.view');
             Route::get('purchases/{purchase}', [V1\PurchaseController::class, 'show'])->middleware('permission:purchases.view');
+            Route::get('purchases/{purchase}/attachment', [V1\PurchaseController::class, 'attachment'])->middleware('permission:purchases.view');
             Route::post('purchases', [V1\PurchaseController::class, 'store'])->middleware('permission:purchases.create');
             Route::post('purchases/{purchase}/cancel', [V1\PurchaseController::class, 'cancel'])->middleware('permission:purchases.cancel');
 

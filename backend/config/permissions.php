@@ -38,6 +38,8 @@ return [
         // Purchases
         'suppliers.view'         => ['purchases', 'عرض الموردين', false],
         'suppliers.manage'       => ['purchases', 'إدارة الموردين', false],
+        'suppliers.delete'       => ['purchases', 'حذف مورد', true],
+        'suppliers.payments'     => ['purchases', 'سندات صرف/قبض الموردين', true],
         'purchases.view'         => ['purchases', 'عرض فواتير المشتريات', false],
         'purchases.create'       => ['purchases', 'إنشاء فاتورة مشتريات', false],
         'purchases.cancel'       => ['purchases', 'إلغاء فاتورة مشتريات', true],

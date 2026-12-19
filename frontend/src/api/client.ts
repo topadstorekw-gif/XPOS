@@ -103,6 +103,24 @@ export async function requestHtml(path: string): Promise<string> {
   throw error;
 }
 
+/** Authenticated GET of a file (invoice attachment) → Blob. */
+export async function requestBlob(path: string): Promise<Blob> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: '*/*', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  } catch {
+    throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+  }
+  if (res.ok) return res.blob();
+  const json = (await res.json().catch(() => null)) as ApiFailure | null;
+  const error = toApiError(res.status, json);
+  if (error.isLocked) {
+    window.dispatchEvent(new CustomEvent<LicenseLockDetail>(LICENSE_LOCK_EVENT, { detail: { reason: String((json as { reason?: unknown } | null)?.reason ?? 'license_locked'), message: error.message } }));
+  }
+  throw error;
+}
+
 function toApiError(status: number, json: ApiFailure | null): ApiError {
   // Laravel validation: { errors: { field: ["msg"] } } → first message per field
   const fieldErrors: Record<string, string> = {};

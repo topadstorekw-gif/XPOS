@@ -1,0 +1,310 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { requestEnvelope, type ApiError } from '../api/client';
+import { purchasesApi, suppliersApi } from '../api/suppliers';
+import { round, useMoney } from '../auth/company';
+import { can } from '../auth/RequireAuth';
+import { getSession } from '../auth/session';
+import { AppHeader } from '../components/layout/AppHeader';
+import { SupplierFormDialog } from '../components/suppliers/SupplierFormDialog';
+import { Alert } from '../components/ui/Alert';
+import { Button } from '../components/ui/Button';
+import type { CatalogProduct } from '../types/products';
+import type { PayMethod, PurchasePayStatus, SupplierRow } from '../types/suppliers';
+import { duplicates, parseCodes } from '../utils/barcode';
+import { isoDate } from '../utils/print';
+
+interface Line { key: number; product: CatalogProduct; qty: string; cost: string; imeis: string }
+
+/** Weighted average cost = (oldQty×oldCost + newQty×newCost) / (oldQty+newQty). */
+export function wac(oldQty: number, oldCost: number, qty: number, cost: number): number {
+  const base = Math.max(oldQty, 0);
+  return base + qty > 0 ? (base * oldCost + qty * cost) / (base + qty) : cost;
+}
+
+export function PurchaseFormPage() {
+  const money = useMoney();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const me = getSession();
+  const seeCost = can('products.view_cost');
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>(me?.branch ? [me.branch] : []);
+  const [branchId, setBranchId] = useState(String(me?.branch?.id ?? ''));
+  const [suppliers, setSuppliers] = useState<SupplierRow[]>([]);
+  const [supplierId, setSupplierId] = useState(params.get('supplier') ?? '');
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  const [invoiceDate, setInvoiceDate] = useState(isoDate(new Date()));
+  const [dueDate, setDueDate] = useState('');
+  const [ref, setRef] = useState('');
+  const [notes, setNotes] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [pay, setPay] = useState<PurchasePayStatus>('paid');
+  const [paid, setPaid] = useState('');
+  const [method, setMethod] = useState<PayMethod>('cash');
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<CatalogProduct[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const keyRef = useRef(1);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    suppliersApi.all().then(setSuppliers).catch(() => {});
+    if (can('branches.view')) purchasesApi.branches().then((b) => { setBranches(b); if (!branchId && b[0]) setBranchId(String(b[0].id)); }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // product search by name / barcode (debounced)
+  useEffect(() => {
+    const term = q.trim();
+    if (!term) { setHits([]); return; }
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      requestEnvelope<CatalogProduct[]>(`/products?search=${encodeURIComponent(term)}&per_page=8${branchId ? `&branch_id=${branchId}` : ''}`, { signal: ac.signal })
+        .then((r) => setHits(r.data)).catch(() => {});
+    }, 200);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [q, branchId]);
+
+  useEffect(() => {
+    if (!file || !file.type.startsWith('image/')) { setPreview(null); return; }
+    const u = URL.createObjectURL(file);
+    setPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+
+  function add(p: CatalogProduct) {
+    setLines((ls) => {
+      const found = ls.find((l) => l.product.id === p.id);
+      if (found && !p.tracks_imei) return ls.map((l) => (l === found ? { ...l, qty: String(Number(l.qty || 0) + 1) } : l));
+      if (found) return ls;
+      return [...ls, { key: keyRef.current++, product: p, qty: p.tracks_imei ? '0' : '1', cost: p.cost_price != null ? String(p.cost_price) : '', imeis: '' }];
+    });
+    setQ('');
+    setHits([]);
+    searchRef.current?.focus();
+  }
+  const upd = (key: number, patch: Partial<Line>) => {
+    setLines((ls) => ls.map((l) => {
+      if (l.key !== key) return l;
+      const n = { ...l, ...patch };
+      if (patch.imeis !== undefined && l.product.tracks_imei) n.qty = String(parseCodes(patch.imeis).length);
+      return n;
+    }));
+    setErrors({});
+  };
+
+  const subtotal = useMemo(() => round(lines.reduce((s, l) => s + Number(l.qty || 0) * Number(l.cost || 0), 0), money.decimals), [lines, money.decimals]);
+  const disc = Number(discount || 0);
+  const total = round(Math.max(subtotal - disc, 0), money.decimals);
+  const paidAmount = pay === 'paid' ? total : pay === 'credit' ? 0 : Number(paid || 0);
+  const due = round(total - paidAmount, money.decimals);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!supplierId) errs.supplier = 'اختر المورد';
+    if (!branchId) errs.branch = 'اختر الفرع';
+    if (!lines.length) errs.lines = 'أضف منتجاً واحداً على الأقل';
+    lines.forEach((l) => {
+      const codes = parseCodes(l.imeis);
+      if (!(Number(l.qty) > 0)) errs[`q${l.key}`] = l.product.tracks_imei ? 'أدخل أرقام IMEI (الكمية = عدد الأرقام)' : 'الكمية غير صحيحة';
+      if (!(Number(l.cost) >= 0) || l.cost === '') errs[`c${l.key}`] = 'أدخل سعر الشراء';
+      if (l.product.tracks_imei && duplicates(codes).length) errs[`q${l.key}`] = `أرقام مكررة: ${duplicates(codes).join('، ')}`;
+    });
+    if (disc < 0 || disc > subtotal) errs.discount = 'الخصم غير صحيح';
+    if (pay === 'partial' && !(paidAmount > 0 && paidAmount < total)) errs.paid = 'أدخل المبلغ المدفوع (أقل من الإجمالي)';
+    if (pay !== 'paid' && !dueDate) errs.due = 'حدد تاريخ الاستحقاق';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    const form = new FormData();
+    form.append('supplier_id', supplierId);
+    form.append('branch_id', branchId);
+    form.append('invoice_date', invoiceDate);
+    if (dueDate) form.append('due_date', dueDate);
+    if (ref.trim()) form.append('supplier_reference', ref.trim());
+    if (notes.trim()) form.append('notes', notes.trim());
+    form.append('discount', String(disc));
+    form.append('paid_amount', String(paidAmount));
+    if (paidAmount > 0) form.append('payment_method', method);
+    form.append('items', JSON.stringify(lines.map((l) => ({
+      product_id: l.product.id, quantity: Number(l.qty), unit_cost: Number(l.cost),
+      ...(l.product.tracks_imei ? { imeis: parseCodes(l.imeis) } : {}),
+    }))));
+    if (file) form.append('attachment', file);
+
+    setBusy(true);
+    setApiError(null);
+    try {
+      const r = await purchasesApi.create(form);
+      navigate(`/purchases?created=${encodeURIComponent(r.number)}`);
+    } catch (err) {
+      const a = err as ApiError;
+      setApiError(a.message + (Object.keys(a.fieldErrors).length ? ' — ' + Object.values(a.fieldErrors).join('، ') : ''));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="app">
+      <AppHeader title="فاتورة مشتريات جديدة" back={<Link to="/purchases" className="appbar__back" aria-label="رجوع للمشتريات">→</Link>} />
+      <main className="sales">
+        <form className="pform" onSubmit={submit} noValidate>
+          {apiError && <Alert tone="error">{apiError}</Alert>}
+
+          <section className="pbox">
+            <h2 className="pbox__title">بيانات الفاتورة</h2>
+            <div className="pgrid">
+              <div className="field">
+                <label className="field__label" htmlFor="pf_sup">المورد<span className="field__req">*</span></label>
+                <div className="inline">
+                  <select id="pf_sup" className="input" value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setErrors({}); }} aria-invalid={!!errors.supplier}>
+                    <option value="">— اختر المورد —</option>
+                    {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}{s.phone ? ` · ${s.phone}` : ''}</option>)}
+                  </select>
+                  {can('suppliers.manage') && <button type="button" className="btn btn--secondary" onClick={() => setAddingSupplier(true)}>+ جديد</button>}
+                </div>
+                {errors.supplier && <span className="field__error">{errors.supplier}</span>}
+              </div>
+              {branches.length > 1 && (
+                <div className="field">
+                  <label className="field__label" htmlFor="pf_br">الفرع المستلم<span className="field__req">*</span></label>
+                  <select id="pf_br" className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+                    {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                </div>
+              )}
+              <div className="field"><label className="field__label" htmlFor="pf_date">تاريخ الفاتورة</label><input id="pf_date" type="date" className="input" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></div>
+              <div className="field"><label className="field__label" htmlFor="pf_ref">رقم فاتورة المورد <span className="field__opt">(اختياري)</span></label><input id="pf_ref" className="input input--ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
+            </div>
+          </section>
+
+          <section className="pbox">
+            <h2 className="pbox__title">المنتجات <span>{lines.length}</span></h2>
+            <div className="psearch">
+              <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو امسح الباركود ثم Enter"
+                aria-label="بحث عن منتج" autoComplete="off"
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const exact = hits.find((h) => h.barcode === q.trim()) ?? (hits.length === 1 ? hits[0] : undefined); if (exact) add(exact); } }} />
+              {hits.length > 0 && (
+                <ul className="psearch__hits" role="listbox">
+                  {hits.map((h) => (
+                    <li key={h.id}><button type="button" onClick={() => add(h)}>
+                      <b>{h.name}</b><small dir="ltr" className="mono">{h.barcode ?? ''}</small>
+                      <small>متوفر: {h.quantity}{h.tracks_imei ? ' · IMEI' : ''}{!h.is_active ? ' · موقوف' : ''}</small>
+                    </button></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {errors.lines && <span className="field__error">{errors.lines}</span>}
+
+            {lines.length > 0 && (
+              <ul className="plines">
+                {lines.map((l) => {
+                  const qty = Number(l.qty || 0);
+                  const cost = Number(l.cost || 0);
+                  const oldCost = l.product.cost_price ?? 0;
+                  const avg = wac(l.product.quantity, oldCost, qty, cost);
+                  const codes = parseCodes(l.imeis);
+                  return (
+                    <li key={l.key} className="pline">
+                      <div className="pline__head">
+                        <div><b>{l.product.name}</b>{l.product.barcode && <small className="mono" dir="ltr">{l.product.barcode}</small>}</div>
+                        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={`حذف ${l.product.name}`}>✕ حذف</button>
+                      </div>
+                      <div className="pline__grid">
+                        <div className="field">
+                          <label className="field__label" htmlFor={`q${l.key}`}>الكمية</label>
+                          <input id={`q${l.key}`} className="input input--ltr" inputMode="decimal" value={l.qty} readOnly={l.product.tracks_imei}
+                            onChange={(e) => upd(l.key, { qty: e.target.value })} aria-invalid={!!errors[`q${l.key}`]} />
+                        </div>
+                        <div className="field">
+                          <label className="field__label" htmlFor={`c${l.key}`}>سعر الشراء للوحدة</label>
+                          <input id={`c${l.key}`} className="input input--ltr" inputMode="decimal" value={l.cost} onChange={(e) => upd(l.key, { cost: e.target.value })} aria-invalid={!!errors[`c${l.key}`]} />
+                          {errors[`c${l.key}`] && <span className="field__error">{errors[`c${l.key}`]}</span>}
+                        </div>
+                        <div className="pline__tot"><span>الإجمالي</span><b>{money.format(round(qty * cost, money.decimals))}</b></div>
+                      </div>
+                      {seeCost && qty > 0 && (
+                        <p className="wac">
+                          متوسط التكلفة الجديد: <b>{money.format(round(avg, money.decimals))}</b>
+                          <small> = ({l.product.quantity} × {oldCost} + {qty} × {cost}) ÷ {Math.max(l.product.quantity, 0) + qty}</small>
+                        </p>
+                      )}
+                      {l.product.tracks_imei && (
+                        <div className="field">
+                          <label className="field__label" htmlFor={`i${l.key}`}>أرقام IMEI / Serial (رقم في كل سطر) — العدد: <b>{codes.length}</b></label>
+                          <textarea id={`i${l.key}`} className="input textarea mono" dir="ltr" rows={3} value={l.imeis} onChange={(e) => upd(l.key, { imeis: e.target.value })} />
+                        </div>
+                      )}
+                      {errors[`q${l.key}`] && <span className="field__error">{errors[`q${l.key}`]}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <div className="pform__cols">
+            <section className="pbox">
+              <h2 className="pbox__title">الدفع والاستحقاق</h2>
+              <div className="seg" role="radiogroup" aria-label="حالة الدفع">
+                {([['paid', 'مدفوعة'], ['partial', 'جزئي'], ['credit', 'آجل']] as [PurchasePayStatus, string][]).map(([k, l]) => (
+                  <button key={k} type="button" role="radio" aria-checked={pay === k} className="seg__btn" onClick={() => { setPay(k); setErrors({}); }}>{l}</button>
+                ))}
+              </div>
+              {pay === 'partial' && (
+                <div className="field"><label className="field__label" htmlFor="pf_paid">المبلغ المدفوع</label>
+                  <input id="pf_paid" className="input input--ltr" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} aria-invalid={!!errors.paid} />
+                  {errors.paid && <span className="field__error">{errors.paid}</span>}</div>
+              )}
+              {paidAmount > 0 && (
+                <div className="seg" role="radiogroup" aria-label="طريقة الدفع">
+                  {([['cash', 'كاش'], ['knet', 'كي نت'], ['transfer', 'تحويل']] as [PayMethod, string][]).map(([k, l]) => (
+                    <button key={k} type="button" role="radio" aria-checked={method === k} className="seg__btn" onClick={() => setMethod(k)}>{l}</button>
+                  ))}
+                </div>
+              )}
+              <div className="field"><label className="field__label" htmlFor="pf_due">تاريخ الاستحقاق{pay !== 'paid' && <span className="field__req">*</span>}</label>
+                <input id="pf_due" type="date" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-invalid={!!errors.due} />
+                {errors.due && <span className="field__error">{errors.due}</span>}</div>
+              <div className="field"><label className="field__label" htmlFor="pf_disc">خصم على الفاتورة <span className="field__opt">(اختياري)</span></label>
+                <input id="pf_disc" className="input input--ltr" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+                {errors.discount && <span className="field__error">{errors.discount}</span>}</div>
+              <div className="field"><label className="field__label" htmlFor="pf_notes">ملاحظات <span className="field__opt">(اختياري)</span></label>
+                <textarea id="pf_notes" className="input textarea" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+            </section>
+
+            <section className="pbox">
+              <h2 className="pbox__title">صورة / ملف الفاتورة</h2>
+              <label className="attach">
+                <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+                <span className="btn btn--secondary">{file ? 'تغيير الملف' : 'رفع صورة أو PDF'}</span>
+                <span className="muted">{file ? file.name : 'JPG / PNG / PDF حتى 8MB'}</span>
+              </label>
+              {preview && <img className="attach__img" src={preview} alt="معاينة فاتورة المورد" />}
+              {file && !preview && <p className="attach__pdfname">📄 {file.name}</p>}
+              {file && <button type="button" className="link-btn" onClick={() => setFile(null)}>إزالة الملف</button>}
+
+              <dl className="totals">
+                <dt>المجموع</dt><dd>{money.format(subtotal)}</dd>
+                {disc > 0 && <><dt>الخصم</dt><dd>− {money.format(disc)}</dd></>}
+                <dt className="totals__grand">الإجمالي</dt><dd className="totals__grand">{money.format(total)}</dd>
+                <dt>المدفوع</dt><dd>{money.format(paidAmount)}</dd>
+                <dt>المتبقي (يضاف لرصيد المورد)</dt><dd className={due > 0 ? 'due' : ''}>{money.format(due)}</dd>
+              </dl>
+              <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ والاعتماد…">حفظ واعتماد</Button>
+              <small className="muted">عند الاعتماد: يُضاف المخزون، تُثبّت أرقام IMEI، يُحدَّث متوسط التكلفة ورصيد المورد.</small>
+            </section>
+          </div>
+        </form>
+      </main>
+      {addingSupplier && <SupplierFormDialog onClose={() => setAddingSupplier(false)} onSaved={(s) => { setSuppliers((x) => [...x, s]); setSupplierId(String(s.id)); setAddingSupplier(false); }} />}
+    </div>
+  );
+}
