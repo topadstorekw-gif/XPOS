@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -8,7 +9,6 @@ import '../core/config.dart';
 import '../core/modules.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
-import 'print_preview_screen.dart';
 import 'scanner_screen.dart';
 
 /// A module page of the system (same pages, data and permissions as the web app),
@@ -52,6 +52,8 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
   void initState() {
     super.initState();
     final target = widget.path ?? widget.module.route ?? '/apps';
+    // a new URL each time, so the WebView never serves an old copy of the web app after a system update
+    final fresh = '$target${target.contains('?') ? '&' : '?'}app=${DateTime.now().millisecondsSinceEpoch}';
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.white)
@@ -77,7 +79,7 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
             _booted = true;
             final session = jsonEncode(widget.session.encode());
             await _web.runJavaScript(
-                "localStorage.setItem('xpos.session', $session); location.replace(${jsonEncode(target)});");
+                "localStorage.setItem('xpos.session', $session); location.replace(${jsonEncode(fresh)});");
             return;
           }
           await _web.runJavaScript(_css);
@@ -99,18 +101,27 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     });
   }
 
-  void _onNative(String message) {
+  static const _print = MethodChannel('xpos/print');
+
+  /// window.XposNative.postMessage(JSON) from the web app. "print": the iOS print sheet
+  /// (page preview, AirPrint, Share → PDF / WhatsApp) for invoices A4 / 80mm and reports.
+  Future<void> _onNative(String message) async {
     Map<String, dynamic> m;
     try {
       m = jsonDecode(message) as Map<String, dynamic>;
     } catch (_) {
       return;
     }
-    if (m['type'] == 'print' && m['html'] is String && mounted) {
-      PrintPreviewScreen.open(context,
-          html: m['html'] as String,
-          title: m['title'] as String? ?? widget.module.label,
-          format: m['format'] as String?);
+    if (m['type'] != 'print' || m['html'] is! String) return;
+    try {
+      await _print.invokeMethod('printHtml', {
+        'html': m['html'],
+        'title': m['title'] ?? widget.module.label,
+        'baseUrl': '$serverUrl/',
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّرت الطباعة: $e')));
     }
   }
 
