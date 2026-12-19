@@ -66,6 +66,9 @@ class SystemUpdateTest extends TestCase
         $sha ??= hash_file('sha256', $this->zip);
         $body = file_get_contents($this->zip);
         Http::fake([
+            'github.com/acme/xpos/releases/latest/download/latest.json' => Http::response(['version' => '1.0.7', 'notes' => 'إصلاحات',
+                'published_at' => '2026-12-19T00:00:00Z', 'zip' => 'xpos-1.0.7-install.zip', 'sha256' => $sha, 'size' => strlen($body)]),
+            'github.com/acme/xpos/releases/download/v1.0.7/xpos-1.0.7-install.zip' => Http::response($body),
             'api.github.com/repos/acme/xpos/releases/latest' => Http::response(['tag_name' => 'v1.0.7', 'body' => 'إصلاحات', 'published_at' => '2026-12-19T00:00:00Z', 'assets' => [
                 ['name' => 'xpos-1.0.7-install.zip', 'size' => strlen($body), 'url' => 'https://api.github.com/repos/acme/xpos/releases/assets/1'],
                 ['name' => 'xpos-1.0.7-install.zip.sha256', 'size' => 80, 'url' => 'https://api.github.com/repos/acme/xpos/releases/assets/2'],
@@ -99,6 +102,16 @@ class SystemUpdateTest extends TestCase
         $this->postJson('/api/v1/system/update/finish')->assertOk()->assertJsonPath('data.version', '1.0.7');
         $this->getJson('/api/v1/system/update')->assertJsonPath('data.pending_finish', false);
         $this->postJson('/api/v1/system/update', ['confirm' => 'UPDATE'])->assertStatus(409)->assertJsonPath('error_code', 'already_latest');
+    }
+
+    public function test_private_repository_uses_the_api_with_token(): void
+    {
+        config(['xpos.update.token' => 'ghp_test']);
+        $this->fakeGithub();
+        Sanctum::actingAs($this->owner);
+        $this->postJson('/api/v1/system/update', ['confirm' => 'UPDATE'])->assertOk()->assertJsonPath('data.to', '1.0.7');
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'api.github.com') && $r->hasHeader('Authorization', 'Bearer ghp_test'));
+        $this->assertSame("1.0.7\n", file_get_contents($this->root.'/VERSION'));
     }
 
     public function test_corrupt_package_changes_nothing(): void

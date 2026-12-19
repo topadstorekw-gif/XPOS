@@ -80,7 +80,7 @@ class UpdateService
 
         try {
             $this->download($latest['zip_url'], $zipPath);
-            $sum = trim(strtok($this->http()->get($latest['sha_url'])->throw()->body(), " \n"));
+            $sum = $latest['sha256'] ?? trim((string) strtok($this->http()->get($latest['sha_url'])->throw()->body(), " \n"));
             if (! hash_equals(strtolower($sum), hash_file('sha256', $zipPath))) {
                 throw new BusinessException('ملف التحديث تالف (البصمة غير مطابقة)', 'update_corrupt', 422);
             }
@@ -133,9 +133,38 @@ class UpdateService
 
     // ---------------------------------------------------------------------------------------------
 
+    /**
+     * Public repository: releases/latest/download/latest.json (plain download, no API rate limit).
+     * Private repository (XPOS_UPDATE_TOKEN set): the GitHub releases API.
+     */
     protected function latest(): array
     {
         $repo = config('xpos.update.repo');
+        if (! config('xpos.update.token')) {
+            try {
+                $r = $this->http()->get("https://github.com/{$repo}/releases/latest/download/latest.json");
+            } catch (\Throwable) {
+                throw new BusinessException('تعذّر الاتصال بخادم التحديثات', 'update_unreachable', 503);
+            }
+            if ($r->status() === 404) {
+                throw new BusinessException('لا توجد نسخة منشورة بعد', 'update_none', 404);
+            }
+            $j = $r->successful() ? $r->json() : null;
+            if (! is_array($j) || empty($j['version']) || empty($j['zip']) || empty($j['sha256'])) {
+                throw new BusinessException('تعذّر قراءة آخر نسخة من خادم التحديثات', 'update_unreachable', 503);
+            }
+            $v = ltrim((string) $j['version'], 'v');
+
+            return [
+                'version' => $v,
+                'notes' => (string) ($j['notes'] ?? ''),
+                'published_at' => $j['published_at'] ?? null,
+                'size' => $j['size'] ?? null,
+                'zip_url' => "https://github.com/{$repo}/releases/download/v{$v}/".basename((string) $j['zip']),
+                'sha256' => strtolower((string) $j['sha256']),
+            ];
+        }
+
         try {
             $r = $this->http()->get("https://api.github.com/repos/{$repo}/releases/latest");
         } catch (\Throwable) {
@@ -160,7 +189,7 @@ class UpdateService
             'notes' => (string) ($j['body'] ?? ''),
             'published_at' => $j['published_at'] ?? null,
             'size' => $zip['size'] ?? null,
-            // API asset URLs work for public and private repositories
+            // API asset URLs work for private repositories
             'zip_url' => $zip['url'],
             'sha_url' => $sha['url'],
         ];

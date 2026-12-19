@@ -53,5 +53,15 @@ jobs:
           PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
           if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="-10"; fi
           git log $RANGE --no-merges --pretty='- %s' > notes.txt
-          gh release create "v$VERSION" dist/xpos-$VERSION-install.zip dist/xpos-$VERSION-install.zip.sha256 \
+          ZIP="xpos-$VERSION-install.zip"
+          python3 - "$VERSION" "$ZIP" <<'PY'
+          import json, os, sys, hashlib, datetime
+          v, z = sys.argv[1], sys.argv[2]
+          p = os.path.join('dist', z)
+          json.dump({'version': v, 'zip': z, 'sha256': hashlib.sha256(open(p, 'rb').read()).hexdigest(), 'size': os.path.getsize(p),
+                     'notes': open('notes.txt', encoding='utf-8').read().strip(),
+                     'published_at': datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')},
+                    open('dist/latest.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          PY
+          gh release create "v$VERSION" "dist/$ZIP" "dist/$ZIP.sha256" dist/latest.json \
             --title "XPOS $VERSION" --notes-file notes.txt --latest
