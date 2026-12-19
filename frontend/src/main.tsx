@@ -5,6 +5,7 @@ import './styles/theme.css';
 import './styles/components.css';
 import './styles/auth.css';
 import './styles/app.css';
+import './styles/sales.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

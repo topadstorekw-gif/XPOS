@@ -108,6 +108,8 @@ Route::prefix('v1')->group(function () {
 
             // ---------------------------------------------- POS / sales
             Route::get('sales', [V1\SaleController::class, 'index'])->middleware('permission:sales.view');
+            Route::get('sales/counts', [V1\SaleController::class, 'counts'])->middleware('permission:sales.view');
+            Route::get('sales/sellers', [V1\SaleController::class, 'sellers'])->middleware('permission:sales.view');
             Route::get('sales/{sale}', [V1\SaleController::class, 'show'])->middleware('permission:sales.view');
             Route::post('sales', [V1\SaleController::class, 'store'])->middleware('permission:sales.create');
             Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE

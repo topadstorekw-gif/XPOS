@@ -6,10 +6,11 @@ interface Props {
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  xl?: boolean;
 }
 
 /** Bordered modal sheet (bottom sheet on phones). Esc / backdrop closes. */
-export function Dialog({ title, onClose, children, footer, wide }: Props) {
+export function Dialog({ title, onClose, children, footer, wide, xl }: Props) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -23,7 +24,7 @@ export function Dialog({ title, onClose, children, footer, wide }: Props) {
 
   return (
     <div className="dialog" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={`dialog__box${wide ? ' dialog__box--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div ref={ref} className={`dialog__box${wide ? ' dialog__box--wide' : ''}${xl ? ' dialog__box--xl' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="dialog__head">
           <h2 id={id} className="dialog__title">{title}</h2>
           <button type="button" className="dialog__close" onClick={onClose} aria-label="إغلاق">✕</button>

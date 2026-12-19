@@ -6,26 +6,13 @@ import type { CheckoutResult, InvoiceFormat } from '../../types/pos';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { printHtml } from '../../utils/print';
 
 const FORMATS: { value: InvoiceFormat; label: string; hint: string }[] = [
   { value: '80mm', label: 'حراري 80mm', hint: 'طابعة الإيصالات' },
   { value: 'a4', label: 'A4', hint: 'طباعة قياسية' },
 ];
 const ORDER_TYPES = { in_store: 'داخل المحل', pickup: 'استلام من الفرع', delivery: 'توصيل' } as const;
-
-/** Prints server-rendered HTML through a hidden iframe (no pop-up blockers). */
-function printHtml(html: string) {
-  const frame = document.createElement('iframe');
-  frame.setAttribute('aria-hidden', 'true');
-  frame.style.cssText = 'position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;';
-  frame.onload = () => {
-    frame.contentWindow?.focus();
-    frame.contentWindow?.print();
-    setTimeout(() => frame.remove(), 60_000);
-  };
-  frame.srcdoc = html;
-  document.body.appendChild(frame);
-}
 
 interface Props {
   money: Money;

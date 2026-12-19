@@ -43,7 +43,12 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function request<T>(path: string, { method = 'GET', body, auth = true, signal }: RequestOptions = {}): Promise<T> {
+export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  return (await requestEnvelope<T>(path, opts)).data;
+}
+
+/** Same as request() but returns the whole success envelope (paginated lists carry `meta`). */
+export async function requestEnvelope<T>(path: string, { method = 'GET', body, auth = true, signal }: RequestOptions = {}): Promise<ApiSuccess<T> & { meta?: unknown }> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -61,7 +66,7 @@ export async function request<T>(path: string, { method = 'GET', body, auth = tr
   const json = (await res.json().catch(() => null)) as ApiSuccess<T> | ApiFailure | null;
 
   if (res.ok && json && json.success) {
-    return json.data;
+    return json as ApiSuccess<T> & { meta?: unknown };
   }
 
   const error = toApiError(res.status, json as ApiFailure | null);

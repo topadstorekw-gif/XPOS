@@ -22,10 +22,11 @@ class SaleInvoice extends Model
     protected $fillable = [
         'number', 'branch_id', 'user_id', 'customer_id', 'cash_session_id', 'subtotal', 'discount', 'total',
         'cost_total', 'paid_amount', 'due_amount', 'payment_status', 'status', 'voided_at', 'voided_by',
-        'void_reason', 'edited_at', 'edited_by', 'notes', 'public_token', 'order_type', 'delivery_address',
+        'void_reason', 'edited_at', 'edited_by', 'notes', 'public_token', 'order_type', 'delivery_address', 'source',
     ];
 
     public const ORDER_TYPES = ['in_store', 'pickup', 'delivery'];
+    public const SOURCES = ['pos', 'app'];
 
     protected $casts = [
         'subtotal' => 'float', 'discount' => 'float', 'total' => 'float', 'cost_total' => 'float',

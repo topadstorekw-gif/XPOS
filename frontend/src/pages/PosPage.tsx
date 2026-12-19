@@ -273,6 +273,7 @@ export function PosPage() {
     const result = await posApi.checkout({
       customer_id: customer?.id,
       send_whatsapp: false, // sent from the receipt modal on demand
+      source: 'pos',
       order_type: orderType,
       delivery_address: orderType === 'delivery' ? deliveryAddress.trim() : undefined,
       discount: appliedDiscount || undefined,

@@ -34,6 +34,7 @@ export interface CartLine {
 export interface CheckoutPayload {
   customer_id?: number;
   send_whatsapp?: boolean;
+  source?: 'pos' | 'app';
   order_type: OrderType;
   delivery_address?: string;
   discount?: number;

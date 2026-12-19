@@ -53,6 +53,7 @@ class SaleService
                 'status' => SaleInvoice::COMPLETED,
                 'notes' => $data['notes'] ?? null,
                 'order_type' => $data['order_type'] ?? 'in_store',
+                'source' => $data['source'] ?? 'pos',
                 'delivery_address' => ($data['order_type'] ?? null) === 'delivery' ? ($data['delivery_address'] ?? null) : null,
             ]);
 

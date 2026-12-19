@@ -290,6 +290,7 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
   "send_whatsapp": true,
   "order_type": "delivery",
   "delivery_address": "السالمية، قطعة 10، شارع 5",
+  "source": "pos",
   "items": [
     { "product_id": 10, "imeis": ["356789012345601"], "unit_price": 380 },
     { "product_id": 11, "quantity": 2, "discount": 0.250 }
@@ -328,7 +329,9 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
 ### باقي العمليات
 | Method | Endpoint | الصلاحية | الوصف |
 |---|---|---|---|
-| GET | `/sales` | sales.view | فلاتر: `customer_id`، `user_id`، `status`، `payment_status`، `from`، `to`، `search`. الكاشير يرى فواتيره فقط |
+| GET | `/sales` | sales.view | فلاتر: `search` (رقم الفاتورة أو اسم/هاتف العميل)، `payment_status` (paid\|unpaid\|partial، للفواتير المكتملة فقط)، `status` (completed\|voided)، `source` (pos\|app)، `user_id` (يُتجاهل للكاشير)، `customer_id`، `from`، `to` (YYYY-MM-DD)، `page`، `per_page`. الكاشير يرى فواتيره فقط |
+| GET | `/sales/counts` | sales.view | نفس الفلاتر. `{ all, paid, unpaid, partial, voided, totals: { total, paid, due } }` لبطاقات التبويب. الأعداد والمجاميع للفواتير المكتملة |
+| GET | `/sales/sellers` | sales.view | الكاشيرية/البائعون الذين لهم فواتير (لفلتر البائع). الكاشير يرى نفسه فقط |
 | GET | `/sales/{id}` | sales.view | التفاصيل كاملة. `unit_cost` و`cost_total` لا يظهران إلا مع `products.view_cost` |
 | PUT | `/sales/{id}` | **sales.update🔒** | تعديل بعد الإصدار: نفس جسم الإصدار + `edit_reason`. مرفوض إذا كان على الفاتورة سندات قبض |
 | DELETE | `/sales/{id}` | **sales.void🔒** | انظر الشرح تحت الجدول |
@@ -354,6 +357,11 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
 - يُسجَّل استرجاع لما دُفع عند الكاشير.
 - يُعكس دين العميل.
 - الفاتورة تبقى محفوظة للتدقيق بحالة `voided`.
+
+### قوالب الفاتورة (80mm و A4)
+- **A4**: ترويسة (الشعار/الاسم، الفرع، الهاتف، العنوان)، رقم الفاتورة مع باركود Code128 و QR لرابط الفاتورة العام، بيانات العميل والفاتورة (نوع الطلب، التاريخ والوقت، الكاشير، مصدر البيع)، جدول الأصناف مع IMEI، الملخص المالي وطريقة الدفع، وشروط الاستبدال والاسترجاع.
+- **80mm**: عرض 80mm بالضبط، فواصل واضحة، الإجمالي وطريقة الدفع والـ IMEI بارزة، وباركود رقم الفاتورة في الأسفل.
+- نص الشروط: من إعداد الشركة `invoice.terms`، وإلا من `XPOS_INVOICE_TERMS` في `.env`.
 
 ### رابط الفاتورة العام (بدون توكن)
 `GET /public/invoices/{token}`: بيانات الفاتورة بدون أي تكاليف، لعرضها في رابط الواتساب.

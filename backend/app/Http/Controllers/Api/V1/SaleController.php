@@ -13,30 +13,89 @@ use Illuminate\Http\Request;
 
 class SaleController extends Controller
 {
-    /** GET /sales?branch_id=&customer_id=&user_id=&status=&payment_status=&from=&to=&search= */
+    /**
+     * GET /sales?branch_id=&payment_status=paid|unpaid|partial&status=&user_id=&source=pos|app&from=&to=&search=&customer_id=
+     * search: invoice number, customer name or customer phone.
+     * payment_status filters completed invoices only (voided ones appear under "all").
+     */
     public function index(Request $request)
     {
+        app(LicenseGuard::class)->require('sales');
+
+        return $this->ok($this->filtered($request)
+            ->with('customer:id,name,phone', 'user:id,name', 'branch:id,code,name')
+            ->when($request->filled('payment_status'), fn ($q) => $q->where('status', SaleInvoice::COMPLETED)->where('payment_status', $request->payment_status))
+            ->orderByDesc('id')->paginate($this->perPage($request)));
+    }
+
+    /** GET /sales/counts — same filters (without payment_status): counts + totals for the status tabs */
+    public function counts(Request $request)
+    {
+        app(LicenseGuard::class)->require('sales');
+        $completed = fn () => $this->filtered($request)->where('status', SaleInvoice::COMPLETED);
+
+        return $this->ok([
+            'all' => $this->filtered($request)->count(),
+            'paid' => $completed()->where('payment_status', SaleInvoice::PAID)->count(),
+            'unpaid' => $completed()->where('payment_status', SaleInvoice::UNPAID)->count(),
+            'partial' => $completed()->where('payment_status', SaleInvoice::PARTIAL)->count(),
+            'voided' => $this->filtered($request)->where('status', SaleInvoice::VOIDED)->count(),
+            'totals' => [
+                'total' => (float) $completed()->sum('total'),
+                'paid' => (float) $completed()->sum('paid_amount'),
+                'due' => (float) $completed()->sum('due_amount'),
+            ],
+        ]);
+    }
+
+    /** GET /sales/sellers — cashiers / sellers that have invoices in the accessible branch (for the filter) */
+    public function sellers(Request $request)
+    {
+        app(LicenseGuard::class)->require('sales');
         $branchId = $this->branchId($request, true);
         $user = $request->user();
 
-        return $this->ok(SaleInvoice::query()
-            ->with('customer:id,name,phone', 'user:id,name', 'branch:id,code,name')
+        $ids = SaleInvoice::query()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($user->isCashier(), fn ($q) => $q->where('user_id', $user->id))
+            ->distinct()->pluck('user_id');
+
+        return $this->ok(\App\Models\User::query()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name']));
+    }
+
+    /** Shared filters. Cashiers only ever see their own invoices. */
+    protected function filtered(Request $request)
+    {
+        $request->validate([
+            'payment_status' => 'nullable|in:paid,unpaid,partial',
+            'status' => 'nullable|in:completed,voided',
+            'source' => 'nullable|in:'.implode(',', SaleInvoice::SOURCES),
+            'from' => 'nullable|date', 'to' => 'nullable|date',
+        ]);
+        $branchId = $this->branchId($request, true);
+        $user = $request->user();
+        $search = trim((string) $request->input('search'));
+
+        return SaleInvoice::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            // Cashiers only see their own invoices
             ->when($user->isCashier(), fn ($q) => $q->where('user_id', $user->id))
             ->when($request->filled('customer_id'), fn ($q) => $q->where('customer_id', $request->customer_id))
             ->when($request->filled('user_id') && ! $user->isCashier(), fn ($q) => $q->where('user_id', $request->user_id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
-            ->when($request->filled('payment_status'), fn ($q) => $q->where('payment_status', $request->payment_status))
+            ->when($request->filled('source'), fn ($q) => $q->where('source', $request->source))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->from))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->to))
-            ->when($request->filled('search'), fn ($q) => $q->where('number', 'like', "%{$request->search}%"))
-            ->orderByDesc('id')->paginate($this->perPage($request)));
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('number', 'like', "%{$search}%")
+                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"))));
     }
 
     public function show(Request $request, SaleInvoice $sale)
     {
+        app(LicenseGuard::class)->require('sales');
         $this->authorizeBranch($request, $sale->branch_id);
+        if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
+            throw new BusinessException('لا يمكنك عرض فاتورة كاشير آخر', 'forbidden', 403);
+        }
         $sale->load('customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name,phone,address',
             'items.product:id,name,barcode', 'items.imei:id,imei,imei2', 'payments', 'voidedBy:id,name');
 
@@ -122,6 +181,7 @@ class SaleController extends Controller
             'discount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string|max:1000',
             'order_type' => 'nullable|in:'.implode(',', SaleInvoice::ORDER_TYPES),
+            'source' => 'nullable|in:'.implode(',', SaleInvoice::SOURCES),
             'delivery_address' => 'required_if:order_type,delivery|nullable|string|max:255',
             'send_whatsapp' => 'nullable|boolean',
             'items' => 'required|array|min:1',

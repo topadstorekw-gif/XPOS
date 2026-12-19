@@ -1,152 +1,263 @@
-@php($thermal = $format === '80mm')
+@php
+  $thermal = $format === '80mm';
+  $voided = $invoice->status === 'voided';
+  $hasDiscount = (float) $invoice->discount > 0;
+  $hasLineDiscount = $invoice->items->contains(fn ($i) => (float) $i->discount > 0);
+@endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فاتورة {{ $invoice->number }}</title>
+<title>فاتورة {{ $invoice->number }} — {{ $company['name'] }}</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #000; background: #fff; }
-  .num { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif; color: #0f1111; background: #fff; }
+  h1, h2, h3, p { margin: 0; }
   table { width: 100%; border-collapse: collapse; }
-  h1, h2, p { margin: 0; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  .nowrap { white-space: nowrap; }
+  .barcode svg, .qr svg { display: block; width: 100%; height: auto; }
+  .qr svg rect, .qr svg path { fill: #000; }
 @if ($thermal)
+  /* ---------------- 80mm thermal receipt (72mm printable) ---------------- */
   @page { size: 80mm auto; margin: 0; }
-  body { width: 80mm; padding: 4mm 3mm 8mm; font-size: 12px; line-height: 1.45; }
-  .head { text-align: center; padding-bottom: 6px; border-bottom: 1px dashed #000; }
-  .head h1 { font-size: 16px; font-weight: 800; }
-  .meta { padding: 6px 0; border-bottom: 1px dashed #000; }
-  .meta div { display: flex; justify-content: space-between; gap: 6px; }
-  .items td { padding: 3px 0; vertical-align: top; }
-  .items tr.item td { border-top: 1px dotted #888; }
-  .items .name { font-weight: 600; }
-  .items .sub { font-size: 11px; color: #222; }
-  .items .total { text-align: left; }
-  .totals { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #000; }
-  .totals div { display: flex; justify-content: space-between; }
-  .grand { font-size: 15px; font-weight: 800; padding: 4px 0; border-top: 1px solid #000; border-bottom: 1px solid #000; margin: 4px 0; }
-  .foot { margin-top: 8px; text-align: center; font-size: 11px; }
-  .foot .url { font-size: 9px; word-break: break-all; white-space: normal; }
+  body { width: 80mm; padding: 4mm 4mm 6mm; font-size: 12.5px; line-height: 1.45; font-weight: 500; }
+  @media screen { body { margin: 12px auto; outline: 1px solid #d5d9d9; } }
+  .r-head { text-align: center; }
+  .r-name { font-size: 18px; font-weight: 800; line-height: 1.25; }
+  .r-sub { font-size: 12px; }
+  .sep { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  .sep--solid { border-top: 2px solid #000; }
+  .r-title { margin: 4px 0; padding: 3px 0; border: 1.5px solid #000; text-align: center; font-weight: 800; font-size: 13px; letter-spacing: .3px; }
+  .kv { display: flex; justify-content: space-between; gap: 8px; }
+  .kv > :first-child { color: #333; }
+  .kv > :last-child { font-weight: 700; text-align: left; }
+  .item { padding: 5px 0; border-bottom: 1px dotted #555; }
+  .item:last-child { border-bottom: 0; }
+  .item-name { font-weight: 800; font-size: 13px; }
+  .item-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .item-row b { font-size: 13px; }
+  .imei { display: inline-block; margin-top: 3px; padding: 1px 6px; border: 1.5px solid #000; border-radius: 3px; font-size: 11.5px; font-weight: 800; letter-spacing: .4px; }
+  .grand { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; padding: 6px 8px; background: #000; color: #fff; font-size: 17px; font-weight: 900; }
+  .pay { margin-top: 4px; padding: 5px 8px; border: 1.5px solid #000; }
+  .pay .kv > :first-child { color: #000; font-weight: 700; }
+  .due { margin-top: 6px; padding: 5px 8px; border: 2px dashed #000; font-weight: 900; }
+  .r-foot { margin-top: 8px; text-align: center; font-size: 11px; }
+  .r-terms { margin-top: 6px; font-size: 10px; line-height: 1.45; text-align: center; color: #222; }
+  .r-code { margin: 8px auto 0; width: 62mm; }
+  .r-code .num { text-align: center; font-weight: 800; font-size: 12px; letter-spacing: 1px; margin-top: 2px; }
+  .voided { margin: 6px 0; padding: 4px; border: 2px solid #000; text-align: center; font-weight: 900; font-size: 15px; }
 @else
-  @page { size: A4; margin: 14mm; }
-  body { max-width: 210mm; margin: 0 auto; padding: 14mm; font-size: 13px; line-height: 1.5; }
-  @media print { body { padding: 0; } }
-  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 12px; border-bottom: 3px solid #131921; }
-  .top h1 { font-size: 22px; font-weight: 800; }
-  .doc { text-align: left; }
-  .doc h2 { font-size: 20px; font-weight: 800; color: #131921; }
+  /* ---------------- A4 ---------------- */
+  @page { size: A4; margin: 12mm; }
+  body { font-size: 12.5px; line-height: 1.5; }
+  .page { width: 186mm; margin: 0 auto; }
+  @media screen { body { background: #eaeded; padding: 16px 0; } .page { background: #fff; padding: 12mm; width: 210mm; border: 1px solid #d5d9d9; } }
+  .hdr { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; padding-bottom: 12px; border-bottom: 3px solid #131921; }
+  .brand { display: flex; gap: 12px; align-items: center; }
+  .logo { flex: none; width: 54px; height: 54px; display: grid; place-items: center; border-radius: 8px; background: #131921; color: #ff9900; font-size: 26px; font-weight: 900; }
+  .brand h1 { font-size: 21px; font-weight: 800; line-height: 1.2; }
+  .brand p { color: #444; font-size: 12px; }
+  .doc { display: flex; gap: 12px; align-items: flex-start; }
+  .doc-info { text-align: left; }
+  .doc-title { display: inline-block; padding: 3px 12px; background: #131921; color: #fff; font-size: 15px; font-weight: 800; border-radius: 4px; }
+  .doc-no { margin-top: 6px; font-size: 15px; font-weight: 800; }
+  .doc .barcode { width: 210px; margin-top: 6px; }
+  .qr { width: 86px; padding: 4px; border: 1px solid #d5d9d9; border-radius: 6px; }
+  .status { display: inline-block; margin-top: 6px; padding: 1px 10px; border: 1.5px solid; border-radius: 12px; font-size: 11.5px; font-weight: 800; }
+  .status--paid { color: #067d62; border-color: #067d62; background: #f2fbf8; }
+  .status--partial { color: #8c4a00; border-color: #c45500; background: #fffaf0; }
+  .status--unpaid { color: #b12704; border-color: #b12704; background: #fff4f2; }
   .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
-  .box { border: 1px solid #888c8c; border-radius: 6px; padding: 10px 12px; }
-  .box h3 { margin: 0 0 4px; font-size: 12px; color: #565959; font-weight: 700; }
-  .lines th, .lines td { border: 1px solid #888c8c; padding: 7px 8px; text-align: start; }
-  .lines th { background: #f0f2f2; font-weight: 700; }
-  .lines td.n, .lines th.n { text-align: left; }
-  .sum { display: flex; justify-content: flex-end; margin-top: 12px; }
-  .sum table { width: 280px; }
-  .sum td { padding: 5px 8px; border-bottom: 1px solid #d5d9d9; }
-  .sum td + td { text-align: left; }
-  .sum .grand td { font-size: 16px; font-weight: 800; border-top: 2px solid #131921; border-bottom: 2px solid #131921; }
-  .foot { margin-top: 24px; padding-top: 10px; border-top: 1px solid #d5d9d9; color: #565959; font-size: 12px; text-align: center; }
+  .box { border: 1px solid #888c8c; border-radius: 6px; overflow: hidden; }
+  .box h3 { padding: 5px 12px; background: #f0f2f2; border-bottom: 1px solid #d5d9d9; font-size: 12px; font-weight: 800; color: #0f1111; }
+  .box dl { margin: 0; padding: 8px 12px; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
+  .box dt { color: #565959; }
+  .box dd { margin: 0; font-weight: 700; }
+  .lines thead th { background: #131921; color: #fff; font-weight: 700; padding: 7px 8px; border: 1px solid #131921; text-align: start; }
+  .lines td { padding: 7px 8px; border: 1px solid #c4c9c9; vertical-align: top; }
+  .lines tbody tr:nth-child(even) td { background: #f7fafa; }
+  .lines .n { text-align: left; white-space: nowrap; }
+  .lines .c { text-align: center; width: 34px; }
+  .prod { font-weight: 700; }
+  .meta { color: #565959; font-size: 11px; }
+  .imei { display: inline-block; margin-top: 3px; padding: 0 6px; border: 1px solid #565959; border-radius: 3px; font-size: 11px; font-weight: 700; color: #0f1111; background: #fff; }
+  .bottom { display: grid; grid-template-columns: 1fr 300px; gap: 16px; margin-top: 14px; align-items: start; }
+  .paybox { border: 1px solid #888c8c; border-radius: 6px; padding: 10px 12px; }
+  .paybox h3 { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+  .paybox .row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dotted #c4c9c9; }
+  .paybox .row:last-child { border-bottom: 0; }
+  .sum { border: 1px solid #888c8c; border-radius: 6px; overflow: hidden; }
+  .sum .row { display: flex; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid #e3e6e6; }
+  .sum .grand { background: #131921; color: #fff; font-size: 16px; font-weight: 900; border-bottom: 0; }
+  .sum .due { color: #b12704; font-weight: 800; }
+  .ftr { margin-top: 22px; padding-top: 10px; border-top: 2px solid #131921; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; }
+  .ftr h4 { margin: 0 0 3px; font-size: 12px; }
+  .ftr p { color: #333; font-size: 11px; }
+  .thanks { font-weight: 800; font-size: 13px; color: #0f1111 !important; margin-bottom: 4px; }
+  .sign { width: 170px; text-align: center; color: #565959; font-size: 11px; }
+  .sign span { display: block; border-top: 1px solid #888c8c; padding-top: 4px; margin-top: 34px; }
+  .voided { margin: 10px 0 0; padding: 6px; border: 2px solid #b12704; color: #b12704; font-weight: 900; text-align: center; font-size: 15px; }
 @endif
-  .voided { margin: 8px 0; padding: 6px; border: 2px solid #b12704; color: #b12704; font-weight: 800; text-align: center; }
 </style>
 </head>
 <body>
 @if ($thermal)
-  <div class="head">
-    <h1>{{ $company['name'] }}</h1>
-    <p>{{ $invoice->branch->name }}</p>
-    @if ($invoice->branch->phone ?? $company['phone'])<p class="num">{{ $invoice->branch->phone ?? $company['phone'] }}</p>@endif
-    @if ($invoice->branch->address ?? $company['address'])<p>{{ $invoice->branch->address ?? $company['address'] }}</p>@endif
+  <div class="r-head">
+    <p class="r-name">{{ $company['name'] }}</p>
+    <p class="r-sub">{{ $invoice->branch->name }}</p>
+    @if ($company['address'])<p class="r-sub">{{ $company['address'] }}</p>@endif
+    @if ($company['phone'])<p class="r-sub ltr">{{ $company['phone'] }}</p>@endif
   </div>
-  @if ($invoice->status === 'voided')<div class="voided">فاتورة ملغاة</div>@endif
-  <div class="meta">
-    <div><span>رقم الفاتورة</span><span class="num">{{ $invoice->number }}</span></div>
-    <div><span>التاريخ</span><span class="num">{{ $invoice->created_at->format('Y-m-d H:i') }}</span></div>
-    <div><span>الكاشير</span><span>{{ $invoice->user?->name }}</span></div>
-    <div><span>نوع الطلب</span><span>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</span></div>
-    @if ($invoice->customer)<div><span>العميل</span><span>{{ $invoice->customer->name }}</span></div>@endif
-    @if ($invoice->delivery_address)<div><span>العنوان</span><span>{{ $invoice->delivery_address }}</span></div>@endif
+  <p class="r-title">فاتورة مبيعات</p>
+  @if ($voided)<p class="voided">*** فاتورة ملغاة ***</p>@endif
+
+  <div class="kv"><span>رقم الفاتورة</span><span class="ltr">{{ $invoice->number }}</span></div>
+  <div class="kv"><span>التاريخ</span><span class="ltr">{{ $invoice->created_at->format('Y-m-d  H:i') }}</span></div>
+  <div class="kv"><span>الكاشير</span><span>{{ $invoice->user?->name }}</span></div>
+  <div class="kv"><span>نوع الطلب</span><span>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</span></div>
+  @if ($invoice->customer)
+    <div class="kv"><span>العميل</span><span>{{ $invoice->customer->name }}</span></div>
+    @if ($invoice->customer->phone)<div class="kv"><span>الهاتف</span><span class="ltr">{{ $invoice->customer->phone }}</span></div>@endif
+  @endif
+  @if ($invoice->delivery_address)<div class="kv"><span>العنوان</span><span>{{ $invoice->delivery_address }}</span></div>@endif
+
+  <hr class="sep sep--solid">
+  @foreach ($invoice->items as $item)
+    <div class="item">
+      <div class="item-name">{{ $item->product->name }}</div>
+      <div class="item-row">
+        <span class="ltr">{{ (float) $item->quantity }} × {{ $money($item->unit_price) }}</span>
+        <b class="ltr">{{ $money($item->line_total) }}</b>
+      </div>
+      @if ((float) $item->discount > 0)<div class="item-row"><span>خصم</span><span class="ltr">-{{ $money($item->discount) }}</span></div>@endif
+      @if ($item->imei)<span class="imei ltr">IMEI {{ $item->imei->imei }}</span>@endif
+    </div>
+  @endforeach
+  <hr class="sep sep--solid">
+
+  <div class="kv"><span>المجموع</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
+  @if ($hasDiscount)<div class="kv"><span>الخصم</span><span class="ltr">-{{ $money($invoice->discount) }}</span></div>@endif
+  <div class="grand"><span>الإجمالي {{ $currency }}</span><span class="ltr">{{ $money($invoice->total) }}</span></div>
+
+  <div class="pay">
+    @forelse ($payments as $p)
+      <div class="kv"><span>{{ $methods[$p->method] ?? $p->method }}</span><span class="ltr">{{ $money($p->amount) }}</span></div>
+    @empty
+      <div class="kv"><span>الدفع</span><span>آجل</span></div>
+    @endforelse
+    <div class="kv"><span>المدفوع</span><span class="ltr">{{ $money($invoice->paid_amount) }}</span></div>
   </div>
-  <table class="items">
-    @foreach ($invoice->items as $item)
-      <tr class="item">
-        <td>
-          <div class="name">{{ $item->product->name }}</div>
-          <div class="sub"><span class="num">{{ (float) $item->quantity }} × {{ $money($item->unit_price) }}</span>@if ((float) $item->discount > 0) — خصم <span class="num">{{ $money($item->discount) }}</span>@endif</div>
-          @if ($item->imei)<div class="sub num">IMEI {{ $item->imei->imei }}</div>@endif
-        </td>
-        <td class="total num">{{ $money($item->line_total) }}</td>
-      </tr>
-    @endforeach
-  </table>
-  <div class="totals">
-    <div><span>المجموع</span><span class="num">{{ $money($invoice->subtotal) }}</span></div>
-    @if ((float) $invoice->discount > 0)<div><span>الخصم</span><span class="num">- {{ $money($invoice->discount) }}</span></div>@endif
-    <div class="grand"><span>الإجمالي</span><span class="num">{{ $money($invoice->total) }}</span></div>
-    @foreach ($payments as $p)<div><span>{{ $methods[$p->method] ?? $p->method }}</span><span class="num">{{ $money($p->amount) }}</span></div>@endforeach
-    @if ((float) $invoice->due_amount > 0)<div><strong>المتبقي (آجل)</strong><strong class="num">{{ $money($invoice->due_amount) }}</strong></div>@endif
+  @if ((float) $invoice->due_amount > 0)
+    <div class="due kv"><span>المتبقي (آجل)</span><span class="ltr">{{ $money($invoice->due_amount) }} {{ $currency }}</span></div>
+  @endif
+
+  <div class="r-foot">
+    <p><b>شكراً لتسوقكم معنا</b></p>
+    <p class="r-terms">{{ $terms }}</p>
   </div>
-  <div class="foot">
-    <p>شكراً لتسوقكم معنا</p>
-    <p class="num url">{{ $publicUrl }}</p>
+  <div class="r-code">
+    <div class="barcode">{!! $barcode !!}</div>
+    <p class="num ltr">{{ $invoice->number }}</p>
   </div>
 @else
-  <div class="top">
-    <div>
-      <h1>{{ $company['name'] }}</h1>
-      <p>{{ $invoice->branch->name }}</p>
-      @if ($invoice->branch->address ?? $company['address'])<p>{{ $invoice->branch->address ?? $company['address'] }}</p>@endif
-      @if ($invoice->branch->phone ?? $company['phone'])<p class="num">{{ $invoice->branch->phone ?? $company['phone'] }}</p>@endif
-    </div>
-    <div class="doc">
-      <h2>فاتورة مبيعات</h2>
-      <p class="num">{{ $invoice->number }}</p>
-      <p class="num">{{ $invoice->created_at->format('Y-m-d H:i') }}</p>
-    </div>
-  </div>
-  @if ($invoice->status === 'voided')<div class="voided">فاتورة ملغاة</div>@endif
-  <div class="boxes">
-    <div class="box">
-      <h3>العميل</h3>
-      <p><strong>{{ $invoice->customer?->name ?? 'عميل نقدي' }}</strong></p>
-      @if ($invoice->customer?->phone)<p class="num">{{ $invoice->customer->phone }}</p>@endif
-      @if ($invoice->delivery_address)<p>{{ $invoice->delivery_address }}</p>@endif
-    </div>
-    <div class="box">
-      <h3>تفاصيل الطلب</h3>
-      <p>نوع الطلب: {{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</p>
-      <p>الكاشير: {{ $invoice->user?->name }}</p>
-    </div>
-  </div>
-  <table class="lines">
-    <thead><tr><th>#</th><th>الصنف</th><th class="n">الكمية</th><th class="n">السعر</th><th class="n">الخصم</th><th class="n">الإجمالي</th></tr></thead>
-    <tbody>
-    @foreach ($invoice->items as $i => $item)
-      <tr>
-        <td>{{ $i + 1 }}</td>
-        <td>{{ $item->product->name }}@if ($item->imei)<br><small class="num">IMEI {{ $item->imei->imei }}</small>@endif</td>
-        <td class="n num">{{ (float) $item->quantity }}</td>
-        <td class="n num">{{ $money($item->unit_price) }}</td>
-        <td class="n num">{{ (float) $item->discount > 0 ? $money($item->discount) : '—' }}</td>
-        <td class="n num">{{ $money($item->line_total) }}</td>
-      </tr>
-    @endforeach
-    </tbody>
-  </table>
-  <div class="sum">
-    <table>
-      <tr><td>المجموع</td><td class="num">{{ $money($invoice->subtotal) }}</td></tr>
-      @if ((float) $invoice->discount > 0)<tr><td>الخصم</td><td class="num">- {{ $money($invoice->discount) }}</td></tr>@endif
-      <tr class="grand"><td>الإجمالي</td><td class="num">{{ $money($invoice->total) }}</td></tr>
-      @foreach ($payments as $p)<tr><td>{{ $methods[$p->method] ?? $p->method }}</td><td class="num">{{ $money($p->amount) }}</td></tr>@endforeach
-      @if ((float) $invoice->due_amount > 0)<tr><td><strong>المتبقي (آجل)</strong></td><td class="num"><strong>{{ $money($invoice->due_amount) }}</strong></td></tr>@endif
+  <div class="page">
+    <header class="hdr">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">{{ mb_substr($company['name'], 0, 1) }}</div>
+        <div>
+          <h1>{{ $company['name'] }}</h1>
+          <p>{{ $invoice->branch->name }}@if ($company['address']) — {{ $company['address'] }}@endif</p>
+          <p>@if ($company['phone'])<span class="ltr">{{ $company['phone'] }}</span>@endif @if ($company['email']) · <span class="ltr">{{ $company['email'] }}</span>@endif</p>
+        </div>
+      </div>
+      <div class="doc">
+        <div class="doc-info">
+          <span class="doc-title">فاتورة مبيعات</span>
+          <p class="doc-no ltr">{{ $invoice->number }}</p>
+          <div class="barcode">{!! $barcode !!}</div>
+          @unless ($voided)<span class="status status--{{ $invoice->payment_status }}">{{ $statuses[$invoice->payment_status] ?? '' }}</span>@endunless
+        </div>
+        <div class="qr" title="رابط الفاتورة">{!! $qr !!}</div>
+      </div>
+    </header>
+    @if ($voided)<p class="voided">فاتورة ملغاة @if ($invoice->void_reason) — {{ $invoice->void_reason }}@endif</p>@endif
+
+    <section class="boxes">
+      <div class="box">
+        <h3>بيانات العميل</h3>
+        <dl>
+          <dt>الاسم</dt><dd>{{ $invoice->customer?->name ?? 'عميل نقدي' }}</dd>
+          <dt>الهاتف</dt><dd class="ltr" style="text-align:right">{{ $invoice->customer?->phone ?? '—' }}</dd>
+          <dt>نوع الطلب</dt><dd>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</dd>
+          @if ($invoice->delivery_address)<dt>العنوان</dt><dd>{{ $invoice->delivery_address }}</dd>@endif
+        </dl>
+      </div>
+      <div class="box">
+        <h3>بيانات الفاتورة</h3>
+        <dl>
+          <dt>التاريخ</dt><dd class="ltr" style="text-align:right">{{ $invoice->created_at->format('Y-m-d') }}</dd>
+          <dt>الوقت</dt><dd class="ltr" style="text-align:right">{{ $invoice->created_at->format('H:i') }}</dd>
+          <dt>الكاشير</dt><dd>{{ $invoice->user?->name }}</dd>
+          <dt>مصدر البيع</dt><dd>{{ $sources[$invoice->source] ?? $invoice->source }}</dd>
+        </dl>
+      </div>
+    </section>
+
+    <table class="lines">
+      <thead>
+        <tr>
+          <th class="c">#</th><th>المنتج</th><th class="n">الكمية</th><th class="n">سعر الوحدة</th>
+          @if ($hasLineDiscount)<th class="n">الخصم</th>@endif
+          <th class="n">الإجمالي ({{ $currency }})</th>
+        </tr>
+      </thead>
+      <tbody>
+      @foreach ($invoice->items as $i => $item)
+        <tr>
+          <td class="c">{{ $i + 1 }}</td>
+          <td>
+            <div class="prod">{{ $item->product->name }}</div>
+            @if ($item->product->barcode || $item->product->sku)<div class="meta ltr" style="text-align:right">{{ $item->product->sku ?: $item->product->barcode }}</div>@endif
+            @if ($item->imei)<span class="imei ltr">IMEI {{ $item->imei->imei }}@if ($item->imei->imei2) / {{ $item->imei->imei2 }}@endif</span>@endif
+          </td>
+          <td class="n ltr">{{ (float) $item->quantity }}</td>
+          <td class="n ltr">{{ $money($item->unit_price) }}</td>
+          @if ($hasLineDiscount)<td class="n ltr">{{ (float) $item->discount > 0 ? '-'.$money($item->discount) : '—' }}</td>@endif
+          <td class="n ltr"><b>{{ $money($item->line_total) }}</b></td>
+        </tr>
+      @endforeach
+      </tbody>
     </table>
-  </div>
-  <div class="foot">
-    <p>شكراً لتعاملكم معنا — {{ $company['name'] }}</p>
-    <p class="num">{{ $publicUrl }}</p>
+
+    <section class="bottom">
+      <div class="paybox">
+        <h3>طريقة الدفع</h3>
+        @forelse ($payments as $p)
+          <div class="row"><span>{{ $methods[$p->method] ?? $p->method }}@if ($p->reference) <span class="meta ltr">({{ $p->reference }})</span>@endif</span><span class="ltr">{{ $money($p->amount) }} {{ $currency }}</span></div>
+        @empty
+          <div class="row"><span>آجل على حساب العميل</span><span></span></div>
+        @endforelse
+      </div>
+      <div class="sum">
+        <div class="row"><span>المجموع الفرعي</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
+        <div class="row"><span>الخصم</span><span class="ltr">{{ $hasDiscount ? '-'.$money($invoice->discount) : $money(0) }}</span></div>
+        <div class="row grand"><span>الإجمالي النهائي</span><span class="ltr">{{ $money($invoice->total) }} {{ $currency }}</span></div>
+        <div class="row"><span>المبلغ المدفوع</span><span class="ltr">{{ $money($invoice->paid_amount) }}</span></div>
+        <div class="row {{ (float) $invoice->due_amount > 0 ? 'due' : '' }}"><span>المتبقي / المستحق</span><span class="ltr">{{ $money($invoice->due_amount) }}</span></div>
+      </div>
+    </section>
+
+    <footer class="ftr">
+      <div>
+        <p class="thanks">شكراً لتعاملكم مع {{ $company['name'] }}</p>
+        <h4>سياسة الاستبدال والاسترجاع</h4>
+        <p>{{ $terms }}</p>
+      </div>
+      <div class="sign">توقيع المستلم<span></span></div>
+    </footer>
   </div>
 @endif
 </body>
