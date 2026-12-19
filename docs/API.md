@@ -332,8 +332,21 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
 | GET | `/sales/{id}` | sales.view | التفاصيل كاملة. `unit_cost` و`cost_total` لا يظهران إلا مع `products.view_cost` |
 | PUT | `/sales/{id}` | **sales.update🔒** | تعديل بعد الإصدار: نفس جسم الإصدار + `edit_reason`. مرفوض إذا كان على الفاتورة سندات قبض |
 | DELETE | `/sales/{id}` | **sales.void🔒** | انظر الشرح تحت الجدول |
-| POST | `/sales/{id}/whatsapp` | sales.send_whatsapp | `{ phone? }`: إرسال الفاتورة أو إعادة إرسالها |
+| GET | `/sales/{id}/print?format=80mm\|a4` | sales.view | HTML جاهز للطباعة: إيصال حراري 80mm أو A4. الكاشير يطبع فواتيره فقط |
+| POST | `/sales/{id}/whatsapp` | sales.send_whatsapp | `{ phone?, format?: "80mm"\|"a4" }`: إرسال الفاتورة أو إعادة إرسالها. الرابط في الرسالة يفتح الصيغة المختارة: `/i/{token}?f=80mm` |
+| GET | `/i/{token}?f=80mm\|a4` (web، عام) | — | صفحة الفاتورة للعميل من رابط واتساب. ترجع 423 إذا كان الترخيص موقوفاً |
 | GET | `/whatsapp/messages?status=failed` | sales.send_whatsapp | سجل الرسائل |
+
+### الطلبات المعلّقة (Hold) — مشتركة بين أجهزة الفرع
+| الطريقة | المسار | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/held-orders?cash_session_id=` | sales.create | الطلبات المعلّقة المفتوحة في الفرع (من كل الأجهزة)، مع بيانات المنتج وسعر ومخزون الفرع الحالي |
+| POST | `/held-orders` | sales.create | `{ uuid, customer_id?, order_type?, delivery_address?, discount?, note?, held_at?, items: [{ product_id, quantity?, imeis? }] }`. تُربط بالفرع والوردية (الصندوق المفتوح). **Idempotent على `uuid`**: إعادة الإرسال من جهاز كان بدون إنترنت لا تُنشئ نسخة ثانية |
+| POST | `/held-orders/{id}/resume` | sales.create | استرجاع الطلب لاستكماله. مرة واحدة فقط: إذا استرجعه جهاز آخر يرجع `409 hold_unavailable` |
+| POST | `/held-orders/{id}/cancel` | sales.create | إلغاء الطلب. **لا يُحذف**، تتغير الحالة إلى `cancelled` ويبقى للسجل |
+
+- التعليق لا يحجز المخزون. عند الاسترجاع تُعاد الأسعار والكميات المتوفرة الحالية.
+- الواجهة تحفظ الطلب محلياً فقط عند انقطاع الإنترنت، وتزامنه تلقائياً عند عودة الاتصال (نفس `uuid`).
 | POST | `/whatsapp/messages/{id}/retry` | sales.send_whatsapp | |
 
 `DELETE /sales/{id}` يحتاج `{ reason }`، ويلغي الفاتورة كالتالي:

@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\SaleInvoice;
+use App\Exceptions\BusinessException;
+use App\Services\InvoiceDocumentService;
+use App\Services\License\LicenseGuard;
 use App\Services\SaleService;
 use App\Services\WhatsApp\WhatsAppService;
 use Illuminate\Http\Request;
@@ -86,13 +89,29 @@ class SaleController extends Controller
         return $this->ok($service->void($sale, $request->user(), $data['reason']), 'تم إلغاء الفاتورة');
     }
 
-    /** POST /sales/{sale}/whatsapp { phone? } */
+    /** POST /sales/{sale}/whatsapp { phone?, format?: 80mm|a4 } */
     public function sendWhatsapp(Request $request, SaleInvoice $sale, WhatsAppService $whatsapp)
     {
         $this->authorizeBranch($request, $sale->branch_id);
-        $data = $request->validate(['phone' => 'nullable|string|max:30']);
+        $data = $request->validate([
+            'phone' => 'nullable|string|max:30',
+            'format' => 'nullable|in:'.implode(',', InvoiceDocumentService::FORMATS),
+        ]);
 
-        return $this->ok($whatsapp->queueInvoice($sale, $data['phone'] ?? null), 'تمت إضافة الرسالة لقائمة الإرسال');
+        return $this->ok($whatsapp->queueInvoice($sale, $data['phone'] ?? null, $data['format'] ?? null), 'تمت إضافة الرسالة لقائمة الإرسال');
+    }
+
+    /** GET /sales/{sale}/print?format=80mm|a4 — printable HTML (thermal receipt or A4) */
+    public function print(Request $request, SaleInvoice $sale, InvoiceDocumentService $documents)
+    {
+        app(LicenseGuard::class)->require('sales');
+        $this->authorizeBranch($request, $sale->branch_id);
+        if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
+            throw new BusinessException('لا يمكنك طباعة فاتورة كاشير آخر', 'forbidden', 403);
+        }
+        $format = $request->validate(['format' => 'required|in:'.implode(',', InvoiceDocumentService::FORMATS)])['format'];
+
+        return response($documents->render($sale, $format), 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']);
     }
 
     protected function validatePayload(Request $request, bool $edit = false): array

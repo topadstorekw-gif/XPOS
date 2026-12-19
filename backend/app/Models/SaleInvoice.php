@@ -42,9 +42,12 @@ class SaleInvoice extends Model
         });
     }
 
-    public function publicUrl(): string
+    /** Public link sent to the customer; $format = 80mm | a4 (printable layout). */
+    public function publicUrl(?string $format = null): string
     {
-        return rtrim(config('xpos.invoice_public_url'), '/').'/'.$this->public_token;
+        $url = rtrim(config('xpos.invoice_public_url'), '/').'/'.$this->public_token;
+
+        return $format ? $url.'?f='.$format : $url;
     }
 
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }

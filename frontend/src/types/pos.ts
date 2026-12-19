@@ -33,6 +33,7 @@ export interface CartLine {
 /** POST /sales */
 export interface CheckoutPayload {
   customer_id?: number;
+  send_whatsapp?: boolean;
   order_type: OrderType;
   delivery_address?: string;
   discount?: number;
@@ -44,6 +45,12 @@ export interface CheckoutResult {
   invoice: {
     id: number;
     number: string;
+    created_at: string;
+    discount: number;
+    subtotal: number;
+    delivery_address: string | null;
+    customer: { id: number; name: string; phone: string | null } | null;
+    items: { id: number; quantity: number; line_total: number; product: { id: number; name: string } }[];
     total: number;
     paid_amount: number;
     due_amount: number;
@@ -60,13 +67,46 @@ export interface CashSessionSummary {
   expected_cash: number;
 }
 
-/** A parked cart (Hold), kept on this device only. */
+export type InvoiceFormat = '80mm' | 'a4';
+
+/** A parked cart (Hold) as the POS shows it. Server holds have `serverId`; offline ones wait in the local queue. */
 export interface HeldOrder {
-  id: string;
+  id: string; // uuid (same on server and device → idempotent sync)
+  serverId?: number;
+  pending?: boolean; // saved locally, not yet synced
+  syncError?: string; // the server refused it: kept on the device, never dropped
   at: string;
+  user?: string;
   lines: CartLine[];
   customer: Customer | null;
   orderType: OrderType;
   deliveryAddress: string;
   discount: number;
+  total: number;
+}
+
+/** GET /held-orders item */
+export interface HeldOrderDto {
+  id: number;
+  uuid: string;
+  cash_session_id: number | null;
+  order_type: OrderType;
+  delivery_address: string | null;
+  discount: number;
+  total: number;
+  held_at: string;
+  user: { id: number; name: string } | null;
+  customer: Customer | null;
+  items: { product_id: number; quantity: number; imeis: string[]; product: Product | null }[];
+}
+
+/** POST /held-orders */
+export interface HoldPayload {
+  uuid: string;
+  customer_id?: number;
+  order_type: OrderType;
+  delivery_address?: string;
+  discount?: number;
+  held_at: string;
+  items: { product_id: number; quantity?: number; imeis?: string[] }[];
 }

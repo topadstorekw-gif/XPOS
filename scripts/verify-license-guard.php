@@ -62,6 +62,8 @@ $methodBody = function (string $src, string $name): ?string {
 // ---------------------------------------------------------------- 1. guard calls in every core module
 $bindings = [
     'app/Services/SaleService.php' => ['sales', ['checkout', 'update', 'void']],
+    'app/Services/HeldOrderService.php' => ['sales', ['hold', 'resume', 'cancel']],
+    'app/Http/Controllers/Api/V1/SaleController.php' => ['sales', ['print']],
     'app/Services/PurchaseService.php' => ['purchases', ['create', 'cancel']],
     'app/Services/InventoryService.php' => ['inventory', ['lockStock', 'increase', 'decrease', 'adjust']],
     'app/Services/ImeiService.php' => ['imei', ['assertNew', 'lockAvailable', 'log', 'trace']],

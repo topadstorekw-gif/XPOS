@@ -16,7 +16,8 @@ export function Dialog({ title, onClose, children, footer, wide }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
-    ref.current?.querySelector<HTMLElement>('input, select, button:not(.dialog__close)')?.focus();
+    const box = ref.current;
+    (box?.querySelector<HTMLElement>('[data-autofocus]') ?? box?.querySelector<HTMLElement>('input, select, button:not(.dialog__close)'))?.focus({ preventScroll: true });
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 

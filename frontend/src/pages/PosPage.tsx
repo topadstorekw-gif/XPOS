@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { posApi } from '../api/pos';
@@ -12,17 +12,50 @@ import { DiscountDialog } from '../components/pos/DiscountDialog';
 import { HoldsDialog } from '../components/pos/HoldsDialog';
 import { ImeiDialog } from '../components/pos/ImeiDialog';
 import { PaymentDialog } from '../components/pos/PaymentDialog';
+import { ReceiptDialog } from '../components/pos/ReceiptDialog';
 import { ProductGrid } from '../components/pos/ProductGrid';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
-import type { CartLine, CashSessionSummary, CheckoutPayload, Customer, HeldOrder, OrderType, Product } from '../types/pos';
+import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, OrderType, Product } from '../types/pos';
 
 type DialogName = 'customer' | 'discount' | 'pay' | 'holds' | 'cash' | { imei: number } | null;
 
-const HOLDS_KEY = 'xpos.pos.holds';
-const loadHolds = (): HeldOrder[] => {
-  try { return JSON.parse(localStorage.getItem(HOLDS_KEY) ?? '[]') as HeldOrder[]; } catch { return []; }
+/** Offline fallback only: holds that could not reach the server yet. Synced automatically, then removed. */
+const PENDING_KEY = 'xpos.pos.holds.pending';
+const loadPending = (): HeldOrder[] => {
+  try { return JSON.parse(localStorage.getItem(PENDING_KEY) ?? '[]') as HeldOrder[]; } catch { return []; }
 };
+
+/** crypto.randomUUID needs a secure context (HTTPS / localhost); fall back for plain HTTP inside the shop LAN. */
+const uuid = (): string =>
+  typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16));
+
+const fromDto = (d: HeldOrderDto): HeldOrder => ({
+  id: d.uuid,
+  serverId: d.id,
+  at: d.held_at,
+  user: d.user?.name,
+  lines: d.items.filter((i) => i.product).map((i) => ({ product: i.product!, quantity: Number(i.quantity), imeis: i.imeis ?? [] })),
+  customer: d.customer,
+  orderType: d.order_type,
+  deliveryAddress: d.delivery_address ?? '',
+  discount: Number(d.discount),
+  total: Number(d.total),
+});
+
+const toPayload = (h: HeldOrder): HoldPayload => ({
+  uuid: h.id,
+  customer_id: h.customer?.id,
+  order_type: h.orderType,
+  delivery_address: h.orderType === 'delivery' && h.deliveryAddress ? h.deliveryAddress : undefined,
+  discount: h.discount || undefined,
+  held_at: h.at,
+  items: h.lines.map((l) => (l.product.tracks_imei ? { product_id: l.product.id, imeis: l.imeis } : { product_id: l.product.id, quantity: l.quantity })),
+});
+
+type Notice = { tone: 'success' | 'warning' | 'error'; text: string } | null;
 
 export function PosPage() {
   const money = useMoney();
@@ -41,11 +74,14 @@ export function PosPage() {
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [addressError, setAddressError] = useState<string>();
   const [discount, setDiscount] = useState(0);
-  const [holds, setHolds] = useState<HeldOrder[]>(loadHolds);
+  const [serverHolds, setServerHolds] = useState<HeldOrder[]>([]);
+  const [pending, setPending] = useState<HeldOrder[]>(loadPending);
+  const holds = useMemo(() => [...pending, ...serverHolds], [pending, serverHolds]);
+  const [receipt, setReceipt] = useState<CheckoutResult | null>(null);
 
   // ui
   const [dialog, setDialog] = useState<DialogName>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice>(null);
   const [cash, setCash] = useState<CashSessionSummary | null | undefined>(undefined);
   const [view, setView] = useState<'products' | 'cart'>('products'); // phones only
 
@@ -68,7 +104,43 @@ export function PosPage() {
   }, []);
   useEffect(refreshCash, [refreshCash]);
 
-  useEffect(() => localStorage.setItem(HOLDS_KEY, JSON.stringify(holds)), [holds]);
+  // ---- held orders: server first, local queue as offline fallback --------
+  useEffect(() => localStorage.setItem(PENDING_KEY, JSON.stringify(pending)), [pending]);
+
+  const refreshHolds = useCallback(async () => {
+    try { setServerHolds((await posApi.holds()).map(fromDto)); } catch { /* offline: keep last list */ }
+  }, []);
+
+  const syncing = useRef(false);
+  const syncPending = useCallback(async () => {
+    const queue = loadPending().filter((h) => !h.syncError);
+    if (syncing.current || !queue.length || !navigator.onLine) return;
+    syncing.current = true;
+    try {
+      for (const h of queue) {
+        try {
+          await posApi.hold(toPayload(h)); // idempotent on uuid
+          setPending((p) => p.filter((x) => x.id !== h.id));
+        } catch (e) {
+          const err = e as ApiError;
+          if (err.isNetwork || err.isLocked) break;               // try again later
+          setPending((p) => p.map((x) => (x.id === h.id ? { ...x, syncError: err.message } : x))); // keep it, never drop
+        }
+      }
+    } finally {
+      syncing.current = false;
+      refreshHolds();
+    }
+  }, [refreshHolds]);
+
+  useEffect(() => {
+    refreshHolds();
+    syncPending();
+    const onOnline = () => syncPending();
+    window.addEventListener('online', onOnline);
+    const timer = setInterval(() => { syncPending(); refreshHolds(); }, 30_000);
+    return () => { window.removeEventListener('online', onOnline); clearInterval(timer); };
+  }, [refreshHolds, syncPending]);
 
   // ---- totals ------------------------------------------------------------
   const subtotal = useMemo(() => round(lines.reduce((s, l) => s + l.product.price * l.quantity, 0), money.decimals), [lines, money.decimals]);
@@ -124,18 +196,67 @@ export function PosPage() {
     setLines([]); setCustomer(null); setOrderType('in_store'); setDeliveryAddress(''); setDiscount(0); setAddressError(undefined);
   }
 
-  function hold() {
-    setHolds((h) => [{ id: crypto.randomUUID(), at: new Date().toISOString(), lines, customer, orderType, deliveryAddress, discount }, ...h]);
-    reset();
-    setNotice('تم تعليق الطلب. يمكنك استرجاعه من «المعلّقة».');
+  function restore(h: HeldOrder) {
+    setLines(h.lines); setCustomer(h.customer); setOrderType(h.orderType); setDeliveryAddress(h.deliveryAddress); setDiscount(h.discount);
   }
 
-  function resume(h: HeldOrder) {
-    if (lines.length) hold();
-    setLines(h.lines); setCustomer(h.customer); setOrderType(h.orderType); setDeliveryAddress(h.deliveryAddress); setDiscount(h.discount);
-    setHolds((all) => all.filter((x) => x.id !== h.id));
+  async function hold(): Promise<void> {
+    const h: HeldOrder = { id: uuid(), at: new Date().toISOString(), lines, customer, orderType, deliveryAddress, discount: appliedDiscount, total };
+    reset();
+    try {
+      const dto = await posApi.hold(toPayload(h));
+      setServerHolds((s) => [fromDto(dto), ...s.filter((x) => x.id !== dto.uuid)]);
+      setNotice({ tone: 'success', text: 'تم تعليق الطلب. يظهر الآن في كل أجهزة الفرع.' });
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.isNetwork) {
+        setPending((p) => [{ ...h, pending: true }, ...p]);
+        setNotice({ tone: 'warning', text: 'لا يوجد اتصال: حُفظ الطلب على هذا الجهاز مؤقتاً وسيتزامن تلقائياً عند عودة الإنترنت.' });
+      } else {
+        restore(h); // keep the cart, nothing lost
+        setNotice({ tone: 'error', text: err.message });
+      }
+    }
+  }
+
+  async function resume(h: HeldOrder) {
     setDialog(null);
-    setNotice(null);
+    let order = h;
+    if (h.pending) {
+      setPending((p) => p.filter((x) => x.id !== h.id));
+    } else {
+      try {
+        order = fromDto(await posApi.resumeHold(h.serverId!)); // fresh prices + stock; only one device can take it
+        setServerHolds((s) => s.filter((x) => x.id !== h.id));
+      } catch (e) {
+        setNotice({ tone: 'error', text: (e as ApiError).message });
+        refreshHolds();
+        return;
+      }
+    }
+    if (lines.length) await hold();
+
+    let clamped = false;
+    const fitted = order.lines.flatMap((l) => {
+      if (l.product.tracks_imei) return [l];
+      const q = Math.min(l.quantity, l.product.quantity);
+      if (q !== l.quantity) clamped = true;
+      return q > 0 ? [{ ...l, quantity: q }] : [];
+    });
+    restore({ ...order, lines: fitted });
+    setNotice(clamped ? { tone: 'warning', text: 'تم تعديل بعض الكميات حسب المخزون الحالي.' } : null);
+    setView('cart');
+  }
+
+  async function cancelHold(h: HeldOrder) {
+    if (h.pending) return setPending((p) => p.filter((x) => x.id !== h.id));
+    try {
+      await posApi.cancelHold(h.serverId!);
+      setServerHolds((s) => s.filter((x) => x.id !== h.id));
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as ApiError).message });
+      refreshHolds();
+    }
   }
 
   function openPay() {
@@ -151,6 +272,7 @@ export function PosPage() {
   async function checkout(payments: CheckoutPayload['payments']) {
     const result = await posApi.checkout({
       customer_id: customer?.id,
+      send_whatsapp: false, // sent from the receipt modal on demand
       order_type: orderType,
       delivery_address: orderType === 'delivery' ? deliveryAddress.trim() : undefined,
       discount: appliedDiscount || undefined,
@@ -196,7 +318,7 @@ export function PosPage() {
 
         {/* Part 2: cart + checkout */}
         <div className="pos__cart">
-          {notice && <div className="pos__notice"><Alert tone="success">{notice}</Alert></div>}
+          {notice && <div className="pos__notice"><Alert tone={notice.tone}>{notice.text}</Alert></div>}
           <CartPanel
             money={money} lines={lines} customer={customer} orderType={orderType} deliveryAddress={deliveryAddress}
             addressError={addressError} subtotal={subtotal} discount={appliedDiscount} total={total}
@@ -206,7 +328,7 @@ export function PosPage() {
             onAddress={(v) => { setDeliveryAddress(v); setAddressError(undefined); }}
             onQty={setQty} onRemove={(id) => setLines((ls) => ls.filter((l) => l.product.id !== id))}
             onImei={(id) => setDialog({ imei: id })} onRemoveImei={removeImei}
-            onHold={hold} onHolds={() => setDialog('holds')} onDiscount={() => setDialog('discount')} onPay={openPay}
+            onHold={hold} onHolds={() => { refreshHolds(); setDialog('holds'); }} onDiscount={() => setDialog('discount')} onPay={openPay}
           />
         </div>
       </div>
@@ -226,10 +348,10 @@ export function PosPage() {
         <DiscountDialog money={money} base={subtotal} current={appliedDiscount} onApply={(a) => { setDiscount(a); setDialog(null); }} onClose={() => setDialog(null)} />
       )}
       {dialog === 'holds' && (
-        <HoldsDialog money={money} holds={holds} onResume={resume} onDelete={(id) => setHolds((h) => h.filter((x) => x.id !== id))} onClose={() => setDialog(null)} />
+        <HoldsDialog money={money} holds={holds} onResume={resume} onDelete={cancelHold} onClose={() => setDialog(null)} />
       )}
       {dialog === 'cash' && (
-        <CashOpenDialog money={money} onOpened={() => { refreshCash(); setDialog(null); setNotice('تم فتح الصندوق.'); }} onClose={() => setDialog(null)} />
+        <CashOpenDialog money={money} onOpened={() => { refreshCash(); setDialog(null); setNotice({ tone: 'success', text: 'تم فتح الصندوق.' }); }} onClose={() => setDialog(null)} />
       )}
       {imeiProduct && (
         <ImeiDialog productName={imeiProduct.name} taken={lines.find((l) => l.product.id === imeiProduct.id)?.imeis ?? []}
@@ -238,7 +360,11 @@ export function PosPage() {
       {dialog === 'pay' && (
         <PaymentDialog money={money} total={total} customer={customer} canCredit={can('sales.credit')} cashOpen={!!cash}
           onOpenCash={() => setDialog('cash')} onSubmit={checkout} onClose={() => setDialog(null)}
-          onDone={() => { reset(); setDialog(null); setView('products'); setReload((n) => n + 1); }} />
+          onPaid={(r) => { reset(); setDialog(null); setReceipt(r); setReload((n) => n + 1); }} />
+      )}
+      {receipt && (
+        <ReceiptDialog money={money} result={receipt} canWhatsapp={can('sales.send_whatsapp')}
+          onClose={() => { setReceipt(null); setNotice(null); setView('products'); }} />
       )}
     </div>
   );

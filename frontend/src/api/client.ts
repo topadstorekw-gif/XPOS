@@ -77,6 +77,26 @@ export async function request<T>(path: string, { method = 'GET', body, auth = tr
   throw error;
 }
 
+/** Authenticated GET that returns an HTML document (printable invoices). Errors are parsed like request(). */
+export async function requestHtml(path: string): Promise<string> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: 'text/html', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+  } catch {
+    throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+  }
+  if (res.ok) return res.text();
+
+  const json = (await res.json().catch(() => null)) as ApiFailure | null;
+  const error = toApiError(res.status, json);
+  if (error.isLocked) {
+    const reason = String((json as { reason?: unknown } | null)?.reason ?? 'license_locked');
+    window.dispatchEvent(new CustomEvent<LicenseLockDetail>(LICENSE_LOCK_EVENT, { detail: { reason, message: error.message } }));
+  }
+  throw error;
+}
+
 function toApiError(status: number, json: ApiFailure | null): ApiError {
   // Laravel validation: { errors: { field: ["msg"] } } → first message per field
   const fieldErrors: Record<string, string> = {};

@@ -112,7 +112,16 @@ Route::prefix('v1')->group(function () {
             Route::post('sales', [V1\SaleController::class, 'store'])->middleware('permission:sales.create');
             Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE
             Route::delete('sales/{sale}', [V1\SaleController::class, 'destroy'])->middleware('permission:sales.void'); // SENSITIVE
+            Route::get('sales/{sale}/print', [V1\SaleController::class, 'print'])->middleware('permission:sales.view');
             Route::post('sales/{sale}/whatsapp', [V1\SaleController::class, 'sendWhatsapp'])->middleware('permission:sales.send_whatsapp');
+
+            // Parked (held) orders — shared by all devices of the branch
+            Route::middleware('permission:sales.create')->group(function () {
+                Route::get('held-orders', [V1\HeldOrderController::class, 'index']);
+                Route::post('held-orders', [V1\HeldOrderController::class, 'store']);
+                Route::post('held-orders/{heldOrder}/resume', [V1\HeldOrderController::class, 'resume']);
+                Route::post('held-orders/{heldOrder}/cancel', [V1\HeldOrderController::class, 'cancel']);
+            });
 
             Route::middleware('permission:cash.open_close')->group(function () {
                 Route::get('cash-sessions', [V1\CashSessionController::class, 'index']);

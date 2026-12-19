@@ -39,7 +39,7 @@ class WhatsAppService
         return $digits;
     }
 
-    public function invoiceMessage(SaleInvoice $invoice): string
+    public function invoiceMessage(SaleInvoice $invoice, ?string $format = null): string
     {
         $invoice->loadMissing('items.product:id,name', 'branch:id,name', 'customer:id,name');
         $cur = config('xpos.currency');
@@ -56,11 +56,12 @@ class WhatsAppService
             $msg .= 'المتبقي (آجل): '.number_format((float) $invoice->due_amount, 3)." {$cur}\n";
         }
 
-        return $msg.'رابط الفاتورة: '.$invoice->publicUrl();
+        return $msg.'رابط الفاتورة: '.$invoice->publicUrl($format);
     }
 
     /** Queue an invoice for sending. */
-    public function queueInvoice(SaleInvoice $invoice, ?string $phone = null): WhatsappMessage
+    /** @param string|null $format 80mm | a4 — layout of the invoice link in the message */
+    public function queueInvoice(SaleInvoice $invoice, ?string $phone = null, ?string $format = null): WhatsappMessage
     {
         $phone ??= $invoice->customer?->phone;
         if (! $phone) {
@@ -71,7 +72,7 @@ class WhatsAppService
             'sale_invoice_id' => $invoice->id,
             'customer_id' => $invoice->customer_id,
             'phone' => $this->normalizePhone($phone),
-            'message' => $this->invoiceMessage($invoice),
+            'message' => $this->invoiceMessage($invoice, $format),
             'provider' => $this->gateway()->name(),
             'status' => 'queued',
         ]);

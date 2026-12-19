@@ -129,11 +129,13 @@ class LicenseGuardTest extends TestCase
         $this->answer = ['status' => 'suspended'];
         $this->refreshLicense();
 
-        foreach ([['postJson', '/api/v1/sales'], ['getJson', '/api/v1/sales'], ['getJson', '/api/v1/customers'], ['postJson', '/api/v1/auth/login'], ['getJson', '/api/v1/reports/capital']] as [$m, $url]) {
+        foreach ([['postJson', '/api/v1/sales'], ['getJson', '/api/v1/sales'], ['getJson', '/api/v1/customers'], ['postJson', '/api/v1/auth/login'], ['getJson', '/api/v1/reports/capital'], ['getJson', '/api/v1/held-orders'], ['postJson', '/api/v1/held-orders'], ['getJson', '/api/v1/sales/1/print?format=80mm']] as [$m, $url]) {
             $this->refreshLicense();
             $this->{$m}($url, [])->assertStatus(423)->assertJsonPath('error_code', 'LICENSE_LOCKED')->assertJsonPath('reason', 'license_suspended');
         }
         $this->getJson('/api/v1/license/status')->assertStatus(423)->assertJsonPath('reason', 'license_suspended');
+        $this->refreshLicense();
+        $this->get('/i/'.SaleInvoice::first()->public_token)->assertStatus(423); // public invoice page too
 
         // Kill-switch only: nothing deleted or changed
         $this->assertSame($before, [SaleInvoice::count(), Customer::count(), Product::count(), \App\Models\BranchStock::sum('quantity')]);

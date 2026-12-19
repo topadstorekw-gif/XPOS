@@ -17,14 +17,14 @@ interface Props {
   cashOpen: boolean;
   onOpenCash: () => void;
   onSubmit: (payments: CheckoutPayload['payments']) => Promise<CheckoutResult>;
-  onDone: () => void;
+  onPaid: (result: CheckoutResult) => void;
   onClose: () => void;
 }
 
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v));
 
 /** Cash / KNET / Partial (remainder goes on the customer's account, server-validated). */
-export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onOpenCash, onSubmit, onDone, onClose }: Props) {
+export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onOpenCash, onSubmit, onPaid, onClose }: Props) {
   const [mode, setMode] = useState<Mode>('cash');
   const [received, setReceived] = useState(total.toFixed(money.decimals));
   const [knetRef, setKnetRef] = useState('');
@@ -33,7 +33,6 @@ export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onO
   const [error, setError] = useState<string>();
   const [apiError, setApiError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<CheckoutResult | null>(null);
 
   const change = round(num(received) - total, money.decimals);
   const partialPaid = round(num(pCash) + num(pKnet), money.decimals);
@@ -63,31 +62,12 @@ export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onO
 
     setBusy(true);
     try {
-      setResult(await onSubmit(payments));
+      onPaid(await onSubmit(payments));
     } catch (err) {
       setApiError(err as ApiError);
     } finally {
       setBusy(false);
     }
-  }
-
-  if (result) {
-    const inv = result.invoice;
-    return (
-      <Dialog title="تم إصدار الفاتورة" onClose={onDone}
-        footer={<Button block onClick={onDone}>طلب جديد</Button>}>
-        <div className="done">
-          <span className="done__icon" aria-hidden="true">✓</span>
-          <dl className="session">
-            <dt>رقم الفاتورة</dt><dd dir="ltr">{inv.number}</dd>
-            <dt>الإجمالي</dt><dd>{money.format(inv.total)}</dd>
-            <dt>المدفوع</dt><dd>{money.format(inv.paid_amount)}</dd>
-            {inv.due_amount > 0 && <><dt>على حساب العميل</dt><dd className="totals__disc">{money.format(inv.due_amount)}</dd></>}
-            {result.change_due > 0 && <><dt>الباقي للعميل</dt><dd className="done__change">{money.format(result.change_due)}</dd></>}
-          </dl>
-        </div>
-      </Dialog>
-    );
   }
 
   return (
