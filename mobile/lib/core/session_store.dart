@@ -14,7 +14,8 @@ class SessionStore {
     final q = kIsWeb ? Uri.base.queryParameters['session'] : null;
     if (q != null) {
       try {
-        return Session.fromJson(jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(q)))) as Map<String, dynamic>);
+        return Session.fromJson(
+            jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(q)))) as Map<String, dynamic>);
       } catch (_) {}
     }
     try {

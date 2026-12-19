@@ -36,6 +36,7 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
   late final WebViewController _web;
   bool _booted = false;
   bool _typed = false;
+  bool _shown = false; // the web view is covered until the real page is drawn (no flash of the boot JSON / web header)
   int _progress = 0;
   final _host = Uri.parse(serverUrl).host;
 
@@ -77,6 +78,7 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
             return;
           }
           await _web.runJavaScript(_css);
+          if (!_shown && mounted) setState(() => _shown = true);
           _watch(url);
           final code = widget.typeCode;
           if (code != null && !_typed) {
@@ -88,6 +90,10 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
         onUrlChange: (change) => _watch(change.url),
       ))
       ..loadRequest(Uri.parse('$apiUrl/license/status'));
+    // never leave the cover up if the page cannot load (offline, server error)
+    Future.delayed(const Duration(seconds: 10), () {
+      if (mounted && !_shown) setState(() => _shown = true);
+    });
   }
 
   /// The page sent the user to login (session ended) or back to the launcher (no permission).
@@ -140,7 +146,17 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
                 )
               : null,
         ),
-        body: SafeArea(top: false, child: WebViewWidget(controller: _web)),
+        body: SafeArea(
+          top: false,
+          child: Stack(children: [
+            Positioned.fill(child: WebViewWidget(controller: _web)),
+            if (!_shown)
+              const Positioned.fill(
+                child:
+                    ColoredBox(color: XTheme.bg, child: Center(child: CircularProgressIndicator(color: XTheme.orange))),
+              ),
+          ]),
+        ),
         floatingActionButton: FloatingActionButton(
           heroTag: 'scan',
           tooltip: 'مسح باركود / IMEI',
