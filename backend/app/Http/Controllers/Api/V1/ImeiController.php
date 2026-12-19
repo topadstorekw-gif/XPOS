@@ -39,15 +39,27 @@ class ImeiController extends Controller
         return $this->ok($trace);
     }
 
-    /** PATCH /imeis/{productImei}/status { status: defective|in_stock, notes } — SENSITIVE (inventory.adjust) */
+    /** GET /imeis/statuses — the lifecycle: labels + allowed transitions (for apps). */
+    public function statuses()
+    {
+        app(LicenseGuard::class)->require('imei');
+
+        return $this->ok(collect(ProductImei::STATUSES)->map(fn ($label, $key) => [
+            'key' => $key, 'label' => $label, 'next' => ProductImei::TRANSITIONS[$key],
+        ])->values());
+    }
+
+    /** PATCH /imeis/{productImei}/status { status: in_stock|defective|returned_inspect, notes } — SENSITIVE (inventory.adjust) */
     public function updateStatus(Request $request, ProductImei $productImei, ImeiService $service, ActivityLogger $logger)
     {
         app(LicenseGuard::class)->require('imei');
-        $data = $request->validate(['status' => 'required|in:in_stock,defective,returned', 'notes' => 'required|string|max:255']);
+        $data = $request->validate(['status' => 'required|in:in_stock,defective,returned_inspect', 'notes' => 'required|string|max:255']);
         $this->authorizeBranch($request, $productImei->branch_id);
 
-        if (in_array($productImei->status, [ProductImei::SOLD, ProductImei::IN_TRANSIT], true)) {
-            throw new BusinessException('لا يمكن تغيير حالة جهاز مباع أو قيد النقل', 'imei_locked');
+        // Sold / reserved / returned to supplier devices change only through their own operation (sale, transfer, return…)
+        if (in_array($productImei->status, [ProductImei::SOLD, ProductImei::RESERVED_TRANSFER, ProductImei::RESERVED_APP, ProductImei::RETURNED_SUPPLIER], true)) {
+            throw new BusinessException('لا يمكن تغيير حالة جهاز مباع أو محجوز أو مرتجع للمورد يدوياً', 'imei_state_conflict', 409,
+                ['imei' => $productImei->imei, 'from' => $productImei->status, 'to' => $data['status']]);
         }
 
         $old = $productImei->status;

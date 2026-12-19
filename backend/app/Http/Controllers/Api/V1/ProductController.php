@@ -112,7 +112,7 @@ class ProductController extends Controller
         $imei = ProductImei::query()->where('imei', $code)->orWhere('imei2', $code)->first();
         if ($imei) {
             if ($imei->branch_id !== $branchId || $imei->status !== ProductImei::IN_STOCK) {
-                throw new BusinessException("IMEI غير متوفر في هذا الفرع (الحالة: {$imei->status})", 'imei_unavailable');
+                throw new BusinessException("IMEI غير متوفر في هذا الفرع (الحالة: {$imei->status})", 'imei_unavailable', 409);
             }
             $product = $imei->product()->with(['stocks' => fn ($q) => $q->where('branch_id', $branchId)])->first();
 

@@ -71,7 +71,7 @@ class StockTransferService
 
                 foreach ($imeiRows as $imei) {
                     $line->imeis()->attach($imei->id);
-                    $imei->update(['status' => ProductImei::IN_TRANSIT]);
+                    $imei->update(['status' => ProductImei::RESERVED_TRANSFER]);
                     $this->imeis->log($imei, 'transfer_out', $transfer, $user, ['from_branch_id' => $from->id, 'to_branch_id' => $to->id]);
                 }
             }

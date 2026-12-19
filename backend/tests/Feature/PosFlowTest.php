@@ -116,7 +116,7 @@ class PosFlowTest extends TestCase
 
         // Sold IMEI cannot be sold again
         $this->postJson('/api/v1/sales', ['items' => [['product_id' => $this->phone->id, 'imeis' => ['IMEI-A']]], 'payments' => [['method' => 'knet', 'amount' => 300]]])
-            ->assertStatus(422)->assertJsonPath('error_code', 'imei_unavailable');
+            ->assertStatus(409)->assertJsonPath('error_code', 'imei_unavailable');
 
         // Cashier cannot delete or edit invoices
         $this->deleteJson("/api/v1/sales/{$inv['id']}", ['reason' => 'x'])->assertForbidden();
@@ -183,7 +183,7 @@ class PosFlowTest extends TestCase
         ])->assertCreated()->json('data');
 
         $this->assertEquals('pending', $t['status']);
-        $this->assertEquals('in_transit', ProductImei::where('imei', 'IMEI-B')->value('status'));
+        $this->assertEquals('reserved_transfer', ProductImei::where('imei', 'IMEI-B')->value('status'));
         $this->assertEquals(6, (float) \App\Models\BranchStock::where(['branch_id' => $this->b1->id, 'product_id' => $this->charger->id])->value('quantity'));
 
         // Branch 1 cashier cannot receive into branch 2

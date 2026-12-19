@@ -229,8 +229,9 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | GET | `/inventory/adjustments` | inventory.view | |
 | POST | `/inventory/adjust` | **inventory.adjust🔒** | `{ branch_id, product_id, new_quantity, reason }`. للمنتجات بدون IMEI فقط |
 | GET | `/imeis?product_id=&status=in_stock&search=` | imei.view | مثلًا لعرض الأجهزة المتاحة للبيع |
-| GET | `/imeis/{imei}/history` | imei.view | **سجل التتبع الكامل**، انظر المثال تحت الجدول |
-| PATCH | `/imeis/{id}/status` | inventory.adjust🔒 | `{ status: in_stock \| defective \| returned, notes }` |
+| GET | `/imeis/statuses` | imei.view | الحالات وأسماؤها والانتقالات المسموحة (`next`) |
+| GET | `/imeis/{imei}/history` | imei.view | **سجل التتبع الكامل** مع `lineage` (المصدر ← النقل ← البيع/الكفالة ← المرتجعات). انظر المثال تحت الجدول |
+| PATCH | `/imeis/{id}/status` | inventory.adjust🔒 | `{ status: in_stock \| defective \| returned_inspect, notes }`. ممنوع للأجهزة المباعة أو المحجوزة أو المرتجعة للمورد (409) |
 | GET | `/transfers?direction=incoming\|outgoing&status=pending` | transfers.view | |
 | GET | `/transfers/{id}` | transfers.view | |
 | POST | `/transfers` | transfers.create | انظر المثال تحت الجدول |
@@ -257,7 +258,58 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 { "from_branch_id": 1, "to_branch_id": 2, "notes": "",
   "items": [ { "product_id": 3, "quantity": 5 }, { "product_id": 10, "imeis": ["356..."] } ] }
 ```
-عند الإنشاء تخرج البضاعة من الفرع المرسل فورًا، وتصير حالة الأجهزة `in_transit` وحالة النقل `pending`.
+عند الإنشاء تخرج البضاعة من الفرع المرسل فورًا، وتصير حالة الأجهزة `reserved_transfer` وحالة النقل `pending`.
+
+### 7.1 دورة حياة الـ IMEI
+
+| الحالة | المعنى | تنتقل إلى |
+|---|---|---|
+| `in_stock` | متوفر للبيع في فرعه | `reserved_transfer`، `reserved_app`، `sold`، `returned_inspect`، `defective`، `returned_supplier` |
+| `reserved_transfer` | في أمر نقل لم يُستلم | `in_stock` (استلام أو رفض) |
+| `reserved_app` | محجوز لطلب تطبيق | `in_stock` (قبول ثم بيع، أو رفض) |
+| `sold` | مباع | `in_stock` (إلغاء أو مرتجع صالح)، `returned_inspect`، `defective` |
+| `returned_inspect` | مرتجع تحت الفحص | `in_stock`، `defective`، `returned_supplier` |
+| `defective` | تالف | `in_stock`، `returned_inspect`، `returned_supplier` |
+| `returned_supplier` | أُرجع للمورد | نهائي |
+
+- **القاعدة:** البيع والنقل يقبلان فقط جهازاً حالته `in_stock` وفي نفس الفرع، مع قفل الصف داخل transaction.
+- **حارس مركزي:** أي انتقال غير موجود في الجدول يُرفض من الموديل نفسه، مهما كانت الخدمة التي طلبته.
+
+| الحالة | الكود | متى |
+|---|---|---|
+| 409 | `imei_unavailable` | الجهاز محجوز أو مباع أو في فرع آخر. لا يتحرك أي مخزون |
+| 409 | `imei_exists` / `duplicate_imei` | IMEI مسجل مسبقاً، أو مكرر في نفس الطلب |
+| 409 | `imei_state_conflict` | انتقال حالة غير مسموح |
+| 403 | | فرع غير مسموح للمستخدم، أو صلاحية ناقصة |
+| 423 | `LICENSE_LOCKED` | الترخيص موقوف، والبيانات سليمة |
+
+**نقاط الـ IMEI:**
+- `GET /imeis`
+- `GET /imeis/statuses`
+- `GET /imeis/{imei}/history`
+- `PATCH /imeis/{id}/status`
+- `GET /returns/warranty/{imei}`
+- `GET /customers/{id}/imeis`
+- `GET /reports/imeis`
+
+الـ IMEI يُستخدم أيضاً داخل:
+- `POST /purchases`
+- `POST /sales`
+- `POST /transfers`
+- `POST /app-orders`
+- `POST /returns/sales`
+- `POST /returns/purchases`
+
+**تعارضات تم توحيدها:**
+
+| قبل | بعد |
+|---|---|
+| `in_transit` | `reserved_transfer` |
+| `reserved` | `reserved_app` |
+| `inspection` و `returned` | `returned_inspect` |
+| أخطاء IMEI بحالة 422 | 409 |
+
+القيم القديمة تُحوّل تلقائياً بالـ migration.
 
 ## 8. الموردون والمشتريات
 

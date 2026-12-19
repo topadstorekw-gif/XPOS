@@ -134,7 +134,7 @@ class ReportService
             ];
         });
 
-        $inTransit = ProductImei::query()->where('status', ProductImei::IN_TRANSIT)->sum('cost');
+        $inTransit = ProductImei::query()->where('status', ProductImei::RESERVED_TRANSFER)->sum('cost');
 
         return [
             'branches' => $result->values(),

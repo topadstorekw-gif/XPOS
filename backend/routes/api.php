@@ -94,6 +94,7 @@ Route::prefix('v1')->group(function () {
             Route::post('inventory/adjust', [V1\InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust');
 
             Route::get('imeis', [V1\ImeiController::class, 'index'])->middleware('permission:imei.view');
+            Route::get('imeis/statuses', [V1\ImeiController::class, 'statuses'])->middleware('permission:imei.view');
             Route::get('imeis/{imei}/history', [V1\ImeiController::class, 'history'])->middleware('permission:imei.view');
             Route::patch('imeis/{productImei}/status', [V1\ImeiController::class, 'updateStatus'])->middleware('permission:inventory.adjust');
 

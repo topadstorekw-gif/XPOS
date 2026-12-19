@@ -204,6 +204,7 @@ function InvoicesSection({ customer, money }: { customer: CustomerRecord; money:
 /* ------------------------------------------------------------------ products + devices */
 const DEVICE_STATUS: Record<string, [string, string]> = {
   sold: ['مباع', 'badge--paid'], returned: ['مرتجع', 'badge--voided'], defective: ['معطوب', 'badge--unpaid'], in_stock: ['في المخزون', 'badge--partial'],
+  returned_inspect: ['مرتجع تحت الفحص', 'badge--voided'], returned_supplier: ['مرتجع للمورد', 'badge--unpaid'],
 };
 
 function ProductsSection({ id, money }: { id: number; money: Money }) {

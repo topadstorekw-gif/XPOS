@@ -8,14 +8,53 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProductImei extends Model
 {
-    public const IN_STOCK = 'in_stock';
-    public const IN_TRANSIT = 'in_transit';
-    public const SOLD = 'sold';
-    public const RETURNED = 'returned';
-    public const DEFECTIVE = 'defective';
-    public const INSPECTION = 'inspection';
-    public const RESERVED = 'reserved';
-    public const RETURNED_SUPPLIER = 'returned_supplier';
+    // Standard IMEI lifecycle (the only values stored in product_imeis.status)
+    public const IN_STOCK = 'in_stock';                   // متوفر للبيع في فرعه
+    public const RESERVED_TRANSFER = 'reserved_transfer'; // محجوز في أمر نقل لم يُستلم
+    public const RESERVED_APP = 'reserved_app';           // محجوز لطلب تطبيق
+    public const SOLD = 'sold';                           // مباع
+    public const RETURNED_INSPECT = 'returned_inspect';   // مرتجع تحت الفحص
+    public const DEFECTIVE = 'defective';                 // تالف
+    public const RETURNED_SUPPLIER = 'returned_supplier'; // أُرجع للمورد (نهائي)
+
+    public const STATUSES = [
+        self::IN_STOCK => 'متوفر', self::RESERVED_TRANSFER => 'محجوز للنقل', self::RESERVED_APP => 'محجوز لطلب تطبيق',
+        self::SOLD => 'مباع', self::RETURNED_INSPECT => 'مرتجع تحت الفحص', self::DEFECTIVE => 'تالف',
+        self::RETURNED_SUPPLIER => 'مرتجع للمورد',
+    ];
+
+    /** Allowed status changes. Anything else is rejected with 409 imei_state_conflict. */
+    public const TRANSITIONS = [
+        self::IN_STOCK => [self::RESERVED_TRANSFER, self::RESERVED_APP, self::SOLD, self::RETURNED_INSPECT, self::DEFECTIVE, self::RETURNED_SUPPLIER],
+        self::RESERVED_TRANSFER => [self::IN_STOCK],
+        self::RESERVED_APP => [self::IN_STOCK],
+        self::SOLD => [self::IN_STOCK, self::RETURNED_INSPECT, self::DEFECTIVE],
+        self::RETURNED_INSPECT => [self::IN_STOCK, self::DEFECTIVE, self::RETURNED_SUPPLIER],
+        self::DEFECTIVE => [self::IN_STOCK, self::RETURNED_INSPECT, self::RETURNED_SUPPLIER],
+        self::RETURNED_SUPPLIER => [],
+    ];
+
+    public static function canMove(string $from, string $to): bool
+    {
+        return $from === $to || in_array($to, self::TRANSITIONS[$from] ?? [], true);
+    }
+
+    protected static function booted(): void
+    {
+        // Central guard: every status change in any service goes through here.
+        static::updating(function (self $imei) {
+            if ($imei->isDirty('status')) {
+                $from = (string) $imei->getOriginal('status');
+                $to = (string) $imei->status;
+                if (! isset(self::STATUSES[$to]) || ! self::canMove($from, $to)) {
+                    throw new \App\Exceptions\BusinessException(
+                        "لا يمكن نقل IMEI {$imei->imei} من الحالة «".(self::STATUSES[$from] ?? $from).'» إلى «'.(self::STATUSES[$to] ?? $to).'»',
+                        'imei_state_conflict', 409, ['imei' => $imei->imei, 'from' => $from, 'to' => $to]
+                    );
+                }
+            }
+        });
+    }
 
     protected $fillable = [
         'product_id', 'imei', 'imei2', 'serial', 'branch_id', 'status', 'cost',

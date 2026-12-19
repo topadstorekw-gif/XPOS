@@ -16,8 +16,8 @@ export const CONDITION: Record<Condition, string> = { resellable: 'صالح لإ
 const REFUND: Record<RefundMethod, string> = { cash: 'كاش من الوردية', knet: 'كي نت', credit: 'رصيد للعميل' };
 const SERVICE: Record<string, string> = { maintenance: 'في الصيانة / الفحص', defective: 'تالف', replacement: 'أُرجع للمورد للاستبدال' };
 const IMEI_STATUS: Record<string, string> = {
-  in_stock: 'متوفر بالمخزون', sold: 'مباع', in_transit: 'قيد النقل', reserved: 'محجوز لطلب تطبيق', inspection: 'تحت الفحص', defective: 'تالف',
-  returned: 'مرتجع', returned_supplier: 'مرتجع للمورد',
+  in_stock: 'متوفر بالمخزون', sold: 'مباع', reserved_transfer: 'محجوز للنقل', reserved_app: 'محجوز لطلب تطبيق', returned_inspect: 'مرتجع تحت الفحص',
+  defective: 'تالف', returned_supplier: 'مرتجع للمورد',
 };
 const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 

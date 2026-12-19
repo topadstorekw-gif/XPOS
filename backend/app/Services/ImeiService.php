@@ -21,12 +21,12 @@ class ImeiService
         $clean = array_values(array_map(fn ($i) => strtoupper(trim((string) $i)), $imeis));
 
         if (count($clean) !== count(array_unique($clean))) {
-            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei');
+            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei', 409);
         }
 
         $existing = ProductImei::query()->whereIn('imei', $clean)->pluck('imei');
         if ($existing->isNotEmpty()) {
-            throw new BusinessException('أرقام IMEI موجودة مسبقاً: '.$existing->implode(', '), 'imei_exists', 422, ['imeis' => $existing]);
+            throw new BusinessException('أرقام IMEI موجودة مسبقاً: '.$existing->implode(', '), 'imei_exists', 409, ['imeis' => $existing]);
         }
 
         return $clean;
@@ -43,7 +43,7 @@ class ImeiService
         $clean = array_map(fn ($i) => strtoupper(trim((string) $i)), $imeis);
 
         if (count($clean) !== count(array_unique($clean))) {
-            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei');
+            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei', 409);
         }
 
         $rows = ProductImei::query()->whereIn('imei', $clean)->lockForUpdate()->get()->keyBy('imei');
@@ -57,11 +57,29 @@ class ImeiService
                 throw new BusinessException("IMEI {$imei} لا يتبع هذا المنتج", 'imei_product_mismatch');
             }
             if ($row->branch_id !== $branchId || $row->status !== ProductImei::IN_STOCK) {
-                throw new BusinessException("IMEI {$imei} غير متوفر في هذا الفرع (الحالة: {$row->status})", 'imei_unavailable');
+                throw new BusinessException("IMEI {$imei} غير متوفر في هذا الفرع (الحالة: {$row->status})", 'imei_unavailable', 409, ['imei' => $imei, 'status' => $row->status, 'branch_id' => $row->branch_id]);
             }
         }
 
         return $rows->values();
+    }
+
+    /** Lineage: source → transfers → sale/warranty → returns, oldest first. */
+    public function lineage(ProductImei $row): array
+    {
+        $this->guard->require('imei');
+        $kind = [
+            'purchased' => 'source', 'opening' => 'source', 'created' => 'source', 'adjusted' => 'adjustment',
+            'transfer_out' => 'transfer', 'transfer_in' => 'transfer', 'transfer_rejected' => 'transfer',
+            'sold' => 'sale', 'sale_voided' => 'return', 'sale_edited' => 'sale', 'returned' => 'return',
+            'returned_supplier' => 'supplier_return', 'reserved_app' => 'reservation', 'reservation_accepted' => 'reservation', 'reservation_rejected' => 'reservation', 'reservation_released' => 'reservation',
+        ];
+
+        return $row->histories->map(fn ($h) => [
+            'stage' => $kind[$h->event] ?? 'other', 'event' => $h->event, 'at' => $h->created_at,
+            'branch' => $h->branch?->name, 'from' => $h->fromBranch?->name, 'to' => $h->toBranch?->name,
+            'customer' => $h->customer?->name, 'by' => $h->user?->name, 'reference' => $h->reference?->number ?? null, 'notes' => $h->notes,
+        ])->values()->all();
     }
 
     public function log(ProductImei $imei, string $event, ?Model $reference, ?User $user, array $extra = []): ImeiHistory
@@ -136,6 +154,8 @@ class ImeiService
                     ->map(fn ($h) => ['event' => $h->event, 'from' => $h->fromBranch?->name, 'to' => $h->toBranch?->name, 'at' => $h->created_at]),
             ],
             'history' => $row->histories,
+            'lineage' => $this->lineage($row),
+            'statuses' => ProductImei::STATUSES,
         ];
     }
 }

@@ -107,7 +107,7 @@ class ReturnService
                     $imei->update([
                         'status' => match ($condition) {
                             'resellable' => ProductImei::IN_STOCK,
-                            'inspection' => ProductImei::INSPECTION,
+                            'inspection' => ProductImei::RETURNED_INSPECT,
                             default => ProductImei::DEFECTIVE,
                         },
                         'branch_id' => $invoice->branch_id, 'sale_invoice_id' => null, 'sale_item_id' => null, 'sold_at' => null,
@@ -227,7 +227,7 @@ class ReturnService
                             throw new BusinessException("IMEI {$code} لا يتبع هذا المنتج", 'imei_product_mismatch', 409);
                         }
                         if ((int) $imei->branch_id !== (int) $branch->id
-                            || ! in_array($imei->status, [ProductImei::IN_STOCK, ProductImei::DEFECTIVE, ProductImei::INSPECTION], true)) {
+                            || ! in_array($imei->status, [ProductImei::IN_STOCK, ProductImei::DEFECTIVE, ProductImei::RETURNED_INSPECT], true)) {
                             throw new BusinessException("IMEI {$code} غير متاح للإرجاع من هذا الفرع (الحالة: {$imei->status})", 'imei_unavailable', 409);
                         }
                         if ($invoice && (int) $imei->purchase_invoice_id !== (int) $invoice->id) {
@@ -297,7 +297,7 @@ class ReturnService
             });
 
         $service = match ($imei->status) {
-            ProductImei::INSPECTION => 'maintenance',
+            ProductImei::RETURNED_INSPECT => 'maintenance',
             ProductImei::DEFECTIVE => 'defective',
             ProductImei::RETURNED_SUPPLIER => 'replacement',
             default => null,

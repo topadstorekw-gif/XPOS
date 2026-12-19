@@ -65,13 +65,13 @@ class FullStoreTest extends TestCase
         // duplicate IMEI is rejected and nothing moves
         $stockBefore = BranchStock::sum('quantity');
         $this->postJson('/api/v1/purchases', ['supplier_id' => $sid, 'branch_id' => $this->main->id, 'paid_amount' => 0,
-            'items' => [['product_id' => $phone->id, 'quantity' => 1, 'unit_cost' => 250, 'imeis' => ['351000000000001']]]])->assertStatus(422);
+            'items' => [['product_id' => $phone->id, 'quantity' => 1, 'unit_cost' => 250, 'imeis' => ['351000000000001']]]])->assertStatus(409)->assertJsonPath('error_code', 'imei_exists');
         $this->assertEquals($stockBefore, BranchStock::sum('quantity'));
 
         // ---------- transfer main → mall (IMEI + quantity), received at source cost
         $t = $this->postJson('/api/v1/transfers', ['from_branch_id' => $this->main->id, 'to_branch_id' => $this->mall->id,
             'items' => [['product_id' => $phone->id, 'imeis' => ['351000000000004']], ['product_id' => $case->id, 'quantity' => 4]]])->assertCreated()->json('data.id');
-        $this->assertSame(ProductImei::IN_TRANSIT, ProductImei::where('imei', '351000000000004')->value('status'));
+        $this->assertSame(ProductImei::RESERVED_TRANSFER, ProductImei::where('imei', '351000000000004')->value('status'));
         $this->postJson("/api/v1/transfers/{$t}/receive")->assertOk();
         $this->assertEquals(1.5, BranchStock::where('branch_id', $this->mall->id)->where('product_id', $case->id)->value('avg_cost'));
 
@@ -87,7 +87,7 @@ class FullStoreTest extends TestCase
         $this->assertEquals(250, $credit['due_amount']);
         // same IMEI twice → refused, nothing sold
         $this->postJson('/api/v1/sales', ['items' => [['product_id' => $phone->id, 'imeis' => ['351000000000001']]], 'payments' => [['method' => 'cash', 'amount' => 350]]])
-            ->assertStatus(422)->assertJsonPath('error_code', 'imei_unavailable');
+            ->assertStatus(409)->assertJsonPath('error_code', 'imei_unavailable');
         // the cashier never sees cost / profit / sensitive screens, and cannot work in another branch
         $this->assertArrayNotHasKey('cost_price', $this->getJson('/api/v1/products')->json('data.0'));
         foreach (['/api/v1/reports/profit', '/api/v1/reports/capital', '/api/v1/audit-logs', '/api/v1/backups', '/api/v1/license-admin/licenses', '/api/v1/users', '/api/v1/expenses'] as $url) {
@@ -165,7 +165,7 @@ class FullStoreTest extends TestCase
             $this->assertEquals(round($moves, 3), round((float) $s->quantity, 3), "stock vs movements: branch {$s->branch_id} product {$s->product_id}");
             $product = Product::find($s->product_id);
             if ($product->tracks_imei) {
-                $devices = ProductImei::where('branch_id', $s->branch_id)->where('product_id', $s->product_id)->whereIn('status', [ProductImei::IN_STOCK, ProductImei::RESERVED])->count();
+                $devices = ProductImei::where('branch_id', $s->branch_id)->where('product_id', $s->product_id)->whereIn('status', [ProductImei::IN_STOCK, ProductImei::RESERVED_APP])->count();
                 $this->assertEquals($devices, (float) $s->quantity, "IMEI count vs stock: branch {$s->branch_id}");
             }
         }

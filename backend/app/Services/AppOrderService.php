@@ -69,7 +69,7 @@ class AppOrderService
                         throw new BusinessException("حدد IMEI للمنتج {$product->name}", 'imei_required', 422, ['item' => $idx]);
                     }
                     foreach ($rows as $imei) {
-                        $imei->update(['status' => ProductImei::RESERVED, 'app_order_id' => $order->id]);
+                        $imei->update(['status' => ProductImei::RESERVED_APP, 'app_order_id' => $order->id]);
                         $this->imeis->log($imei, 'reserved_app', $order, $user);
                     }
                     $qty = $rows->count();
@@ -163,7 +163,7 @@ class AppOrderService
             if (! empty($item['imeis'])) {
                 $rows = ProductImei::query()->where('app_order_id', $order->id)->whereIn('imei', $item['imeis'])->lockForUpdate()->get();
                 foreach ($rows as $imei) {
-                    if ($imei->status === ProductImei::RESERVED) {
+                    if ($imei->status === ProductImei::RESERVED_APP) {
                         $imei->update(['status' => ProductImei::IN_STOCK, 'app_order_id' => null]);
                         $this->imeis->log($imei, 'reservation_'.$why, $order, $user);
                     }

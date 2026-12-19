@@ -83,7 +83,7 @@ class ComplementaryPackageTest extends TestCase
         $this->assertEquals(610, $ret['refund_amount']);
 
         $this->assertSame(ProductImei::IN_STOCK, ProductImei::where('imei', '350000000000001')->value('status'));
-        $this->assertSame(ProductImei::INSPECTION, ProductImei::where('imei', '350000000000002')->value('status'));
+        $this->assertSame(ProductImei::RETURNED_INSPECT, ProductImei::where('imei', '350000000000002')->value('status'));
         // phone stock: 3 − 2 sold + 1 resellable = 2 ; cable: 10 − 4 (defective not restocked) = 6
         $this->assertEquals(2, BranchStock::where('product_id', $this->phone->id)->value('quantity'));
         $this->assertEquals(6, BranchStock::where('product_id', $this->cable->id)->value('quantity'));
@@ -149,7 +149,7 @@ class ComplementaryPackageTest extends TestCase
         $this->assertEquals(2, BranchStock::where('product_id', $this->phone->id)->value('quantity'));
         // returned IMEI cannot be sold
         $this->postJson('/api/v1/sales', ['branch_id' => $this->b->id, 'items' => [['product_id' => $this->phone->id, 'imeis' => ['350000000000003']]],
-            'payments' => [['method' => 'cash', 'amount' => 300]]])->assertStatus(422)->assertJsonPath('error_code', 'imei_unavailable');
+            'payments' => [['method' => 'cash', 'amount' => 300]]])->assertStatus(409)->assertJsonPath('error_code', 'imei_unavailable');
     }
 
     public function test_shift_close_and_manager_review(): void
@@ -177,12 +177,12 @@ class ComplementaryPackageTest extends TestCase
         $this->assertSame($order['id'], $this->postJson('/api/v1/app-orders', $payload)->json('data.id')); // same uuid → same order
 
         $this->assertEquals(8, BranchStock::where('product_id', $this->cable->id)->value('reserved_quantity'));
-        $this->assertSame(ProductImei::RESERVED, ProductImei::where('imei', '350000000000001')->value('status'));
+        $this->assertSame(ProductImei::RESERVED_APP, ProductImei::where('imei', '350000000000001')->value('status'));
         // POS cannot sell reserved stock / IMEI
         $this->postJson('/api/v1/sales', ['branch_id' => $this->b->id, 'items' => [['product_id' => $this->cable->id, 'quantity' => 3]],
             'payments' => [['method' => 'cash', 'amount' => 15]]])->assertStatus(422)->assertJsonPath('error_code', 'insufficient_stock');
         $this->postJson('/api/v1/sales', ['branch_id' => $this->b->id, 'items' => [['product_id' => $this->phone->id, 'imeis' => ['350000000000001']]],
-            'payments' => [['method' => 'cash', 'amount' => 300]]])->assertStatus(422)->assertJsonPath('error_code', 'imei_unavailable');
+            'payments' => [['method' => 'cash', 'amount' => 300]]])->assertStatus(409)->assertJsonPath('error_code', 'imei_unavailable');
         $this->getJson('/api/v1/notifications')->assertJsonPath('data.counts.app_orders', 1);
 
         $acc = $this->postJson("/api/v1/app-orders/{$order['id']}/accept", ['payments' => [['method' => 'knet', 'amount' => 340]]])->assertOk()->json('data');

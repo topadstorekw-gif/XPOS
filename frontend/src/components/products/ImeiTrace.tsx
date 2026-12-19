@@ -1,12 +1,14 @@
 import type { ImeiTrace } from '../../types/products';
 
 export const IMEI_STATUS: Record<string, [string, string]> = {
-  in_stock: ['في المخزون', 'badge--paid'], sold: ['مباع', 'badge--partial'], returned: ['مرتجع', 'badge--voided'],
-  defective: ['معطوب', 'badge--unpaid'], in_transit: ['قيد النقل', 'badge--voided'],
+  in_stock: ['في المخزون', 'badge--paid'], reserved_transfer: ['محجوز للنقل', 'badge--voided'], reserved_app: ['محجوز لطلب تطبيق', 'badge--voided'],
+  sold: ['مباع', 'badge--partial'], returned_inspect: ['مرتجع تحت الفحص', 'badge--voided'], defective: ['معطوب', 'badge--unpaid'],
+  returned_supplier: ['مرتجع للمورد', 'badge--unpaid'],
 };
 const EVENTS: Record<string, string> = {
   purchased: 'دخل بالشراء', sold: 'بيع', sale_voided: 'إلغاء البيع / مرتجع', sale_edited: 'تعديل فاتورة البيع', returned: 'مرتجع',
   transfer_out: 'نقل خارج', transfer_in: 'استلام نقل', transfer_rejected: 'رفض النقل', adjusted: 'تعديل حالة',
+  returned_supplier: 'أُرجع للمورد', reserved_app: 'حُجز لطلب تطبيق', reservation_accepted: 'قُبل طلب التطبيق', reservation_rejected: 'رُفض طلب التطبيق',
 };
 const W_TYPE: Record<string, string> = { agent: 'وكيل', local: 'محلي', store: 'المتجر' };
 export const fmtD = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString('en-GB') : '—');
