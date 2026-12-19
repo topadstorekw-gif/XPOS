@@ -55,6 +55,10 @@ XPOS/
 - **الحماية:** ionCube Encoder، توقيع Ed25519، حارس سلامة الملفات
 - **سبب الاختيار:** انظر [docs/LICENSING.md](docs/LICENSING.md)
 
+## التثبيت على السيرفر
+ملف تثبيت جاهز (API + تطبيق الويب في موقع واحد): `scripts/build-package.sh` ينتج `dist/xpos-<version>-install.zip`.
+خطوات التثبيت والمتطلبات في [docs/INSTALL.md](docs/INSTALL.md)، ودليل التشغيل في [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md).
+
 ## التشغيل محليًا
 ```bash
 cd backend
