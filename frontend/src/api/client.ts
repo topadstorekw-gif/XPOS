@@ -46,7 +46,7 @@ interface RequestOptions {
 }
 
 /** Create calls that must never run twice (invoice, transfer, vouchers, returns, app orders...). */
-const IDEMPOTENT = [/^\/sales$/, /^\/transfers$/, /^\/purchases$/, /^\/expenses$/, /^\/suppliers\/\d+\/payments$/, /^\/customers\/\d+\/receipts$/,
+const IDEMPOTENT = [/^\/sales$/, /^\/transfers$/, /^\/purchases$/, /^\/expenses$/, /^\/suppliers\/\d+\/payments$/, /^\/customers\/\d+\/receipts$/, /^\/sales\/\d+\/payments$/,
   /^\/returns\/(sales|purchases)$/, /^\/app-orders$/, /^\/app-orders\/\d+\/accept$/];
 
 export const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);

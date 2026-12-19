@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\SaleInvoice;
 use App\Exceptions\BusinessException;
+use App\Services\CustomerAccountService;
 use App\Services\InvoiceDocumentService;
 use App\Services\License\LicenseGuard;
 use App\Services\SaleService;
@@ -96,17 +97,64 @@ class SaleController extends Controller
         if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
             throw new BusinessException('لا يمكنك عرض فاتورة كاشير آخر', 'forbidden', 403);
         }
-        $sale->load('customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name,phone,address',
+        return $this->ok($this->detail($request, $sale));
+    }
+
+    /** Invoice details as shown by GET /sales/{sale} (also returned after paying the due). */
+    protected function detail(Request $request, SaleInvoice $sale): array
+    {
+        $sale->load('customer:id,name,phone,address,balance', 'user:id,name', 'branch:id,code,name,phone,address',
             'items.product:id,name,barcode', 'items.imei:id,imei,imei2', 'payments', 'voidedBy:id,name');
 
         $data = $sale->toArray();
         $data['public_url'] = $sale->publicUrl();
+        // international digits for wa.me links (same rule as the WhatsApp sender)
+        $data['whatsapp_phone'] = $sale->customer?->phone ? app(WhatsAppService::class)->normalizePhone($sale->customer->phone) : null;
+        // later payments of this invoice (receipt vouchers allocated to it)
+        $data['collections'] = \App\Models\ReceiptAllocation::query()
+            ->join('customer_receipts', 'customer_receipts.id', '=', 'receipt_allocations.customer_receipt_id')
+            ->where('receipt_allocations.sale_invoice_id', $sale->id)->orderBy('receipt_allocations.id')
+            ->get(['customer_receipts.number', 'customer_receipts.method', 'receipt_allocations.amount', 'customer_receipts.created_at'])
+            ->map(fn ($r) => ['number' => $r->number, 'method' => $r->method, 'amount' => (float) $r->amount, 'created_at' => $r->created_at])->all();
         if (! $request->user()->hasPermission('products.view_cost')) {
             unset($data['cost_total']);
             $data['items'] = collect($data['items'])->map(fn ($i) => collect($i)->except('unit_cost'))->all();
         }
 
-        return $this->ok($data);
+        return $data;
+    }
+
+    /**
+     * POST /sales/{sale}/payments  { amount, method: cash|knet, reference? }  (Idempotency-Key)
+     * Pays (part of) this invoice's due: a receipt voucher for the customer allocated to this invoice only.
+     * Same branch isolation as viewing it; cashiers only for their own invoices.
+     */
+    public function pay(Request $request, SaleInvoice $sale, CustomerAccountService $accounts)
+    {
+        app(LicenseGuard::class)->require('sales');
+        $this->authorizeBranch($request, $sale->branch_id);
+        if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
+            throw new BusinessException('لا يمكنك تحصيل فاتورة كاشير آخر', 'forbidden', 403);
+        }
+        $data = $request->validate([
+            'amount' => 'required|numeric|gt:0',
+            'method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
+            'reference' => 'nullable|string|max:100',
+        ]);
+        if ($sale->status !== SaleInvoice::COMPLETED) {
+            throw new BusinessException('الفاتورة ملغاة', 'sale_voided');
+        }
+        if ((float) $sale->due_amount <= 0.0005 || ! $sale->customer) {
+            throw new BusinessException('لا يوجد مبلغ مستحق على هذه الفاتورة', 'nothing_due');
+        }
+
+        $receipt = $accounts->receive($sale->customer, (float) $data['amount'], $data['method'], $sale->branch_id, $request->user(),
+            $data['reference'] ?? null, 'سداد الفاتورة '.$sale->number, $sale->id);
+
+        return $this->created([
+            'receipt' => $receipt->only(['id', 'number', 'amount', 'method', 'created_at']),
+            'sale' => $this->detail($request, $sale->fresh()),
+        ], 'تم تسجيل الدفعة');
     }
 
     /**

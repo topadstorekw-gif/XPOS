@@ -67,14 +67,14 @@ class CustomerAccountService
 
     /**
      * Receipt voucher: customer pays (part of) their debt.
-     * The amount is allocated to open invoices, oldest first.
+     * The amount is allocated to open invoices, oldest first — or to one invoice only ($invoiceId: "pay this invoice's due").
      */
-    public function receive(Customer $customer, float $amount, string $method, int $branchId, User $user, ?string $reference = null, ?string $notes = null): CustomerReceipt
+    public function receive(Customer $customer, float $amount, string $method, int $branchId, User $user, ?string $reference = null, ?string $notes = null, ?int $invoiceId = null): CustomerReceipt
     {
         $this->guard->require('customers');
         $amount = Money::round($amount);
 
-        return DB::transaction(function () use ($customer, $amount, $method, $branchId, $user, $reference, $notes) {
+        return DB::transaction(function () use ($customer, $amount, $method, $branchId, $user, $reference, $notes, $invoiceId) {
             $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
 
             if ($amount <= 0) {
@@ -103,7 +103,12 @@ class CustomerAccountService
             $remaining = $amount;
             $open = SaleInvoice::query()
                 ->where('customer_id', $customer->id)->where('status', SaleInvoice::COMPLETED)
-                ->where('due_amount', '>', 0)->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
+                ->where('due_amount', '>', 0)->when($invoiceId, fn ($q) => $q->whereKey($invoiceId))
+                ->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
+
+            if ($invoiceId && $amount > (float) ($open->first()?->due_amount ?? 0) + 0.0005) {
+                throw new BusinessException('المبلغ أكبر من المتبقي على الفاتورة ('.Money::round((float) ($open->first()?->due_amount ?? 0)).')', 'amount_exceeds_due');
+            }
 
             foreach ($open as $invoice) {
                 if ($remaining <= 0.0005) {

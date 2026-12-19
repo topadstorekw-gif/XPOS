@@ -41,9 +41,12 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
   int _progress = 0;
   final _host = Uri.parse(serverUrl).host;
 
-  // The app has its own bar: hide the page header inside the app.
+  // The app has its own bar: hide the page header inside the app. The scan button lives in that bar
+  // (nothing floats over the page), and the page learns it can ask for a PDF share sheet.
   static const _css = '''
-    (function(){ if(document.getElementById('xpos-app-css')) return;
+    (function(){ window.XposApp={share:true};
+      document.documentElement.classList.remove('has-fab');
+      if(document.getElementById('xpos-app-css')) return;
       var s=document.createElement('style'); s.id='xpos-app-css';
       s.textContent='.appbar{display:none!important}';
       document.head.appendChild(s); })();''';
@@ -105,6 +108,7 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
 
   /// window.XposNative.postMessage(JSON) from the web app. "print": the iOS print sheet
   /// (page preview, AirPrint, Share → PDF / WhatsApp) for invoices A4 / 80mm and reports.
+  /// "share": the document as a PDF file (A4 / 80mm) in the share sheet (Save to Files, WhatsApp…).
   Future<void> _onNative(String message) async {
     Map<String, dynamic> m;
     try {
@@ -112,16 +116,19 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     } catch (_) {
       return;
     }
-    if (m['type'] != 'print' || m['html'] is! String) return;
+    final type = m['type'];
+    if ((type != 'print' && type != 'share') || m['html'] is! String) return;
     try {
-      await _print.invokeMethod('printHtml', {
+      await _print.invokeMethod(type == 'share' ? 'sharePdf' : 'printHtml', {
         'html': m['html'],
         'title': m['title'] ?? widget.module.label,
+        'format': m['format'] ?? 'a4',
         'baseUrl': '$serverUrl/',
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّرت الطباعة: $e')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(type == 'share' ? 'تعذّر تجهيز ملف PDF: $e' : 'تعذّرت الطباعة: $e')));
     }
   }
 
@@ -166,6 +173,7 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
         appBar: AppBar(
           title: Text(widget.module.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           actions: [
+            IconButton(tooltip: 'مسح باركود / IMEI', icon: const Icon(Icons.qr_code_scanner), onPressed: _scan),
             IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => _web.reload()),
           ],
           bottom: _progress < 100
@@ -186,15 +194,5 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
               ),
           ]),
         ),
-        floatingActionButton: FloatingActionButton(
-          heroTag: 'scan',
-          tooltip: 'مسح باركود / IMEI',
-          backgroundColor: XTheme.orange,
-          foregroundColor: XTheme.ink,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: XTheme.side(XTheme.ink, 2)),
-          onPressed: _scan,
-          child: const Icon(Icons.qr_code_scanner, size: 28),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       );
 }

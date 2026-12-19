@@ -50,6 +50,7 @@
 .pos__state { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4); color: var(--c-text-2); text-align: center; }
 .pos__cart { display: flex; flex-direction: column; background: var(--c-surface); }
 .pos__notice { padding: var(--space-3) var(--space-3) 0; }
+.has-fab .pos__bar { padding-inline-start: 84px; }
 .pos__bar { padding: 8px 12px max(10px, env(safe-area-inset-bottom)); background: #eaeded; border-top: 1px solid var(--c-border); }
 .pos__bar-btn { width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding-inline: 14px 8px; border: 0; border-radius: 14px; background: #131921; color: #fff; font: inherit; text-align: start; cursor: pointer; }
 .pos__bar-btn:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }

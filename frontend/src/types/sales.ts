@@ -45,7 +45,16 @@ export interface SaleFilters {
 }
 
 /** GET /sales/{id} */
-export interface SaleDetail extends SaleRow {
+export interface SaleDetail extends Omit<SaleRow, 'customer' | 'branch'> {
+  customer: { id: number; name: string; phone: string | null; address: string | null; balance: number } | null;
+  branch: { id: number; code: string; name: string; phone: string | null; address: string | null } | null;
+  /** link of the printable invoice page (/i/{token}); add ?f=80mm|a4 */
+  public_url: string;
+  /** customer phone in international digits for wa.me (null without a phone) */
+  whatsapp_phone: string | null;
+  /** later payments of the due (receipt vouchers allocated to this invoice) */
+  collections: { number: string; method: PaymentMethod; amount: number; created_at: string }[];
+  voided_by?: { id: number; name: string } | null;
   discount: number;
   subtotal: number;
   notes: string | null;
@@ -61,7 +70,14 @@ export interface SaleDetail extends SaleRow {
     product: { id: number; name: string; barcode: string | null };
     imei: { id: number; imei: string } | null;
   }[];
-  payments: { id: number; method: PaymentMethod; amount: number; reference: string | null }[];
+  payments: { id: number; method: PaymentMethod; amount: number; reference: string | null; created_at?: string }[];
+}
+
+/** POST /sales/{id}/payments — pay (part of) the due of one invoice */
+export interface SalePaymentPayload {
+  amount: number;
+  method: PaymentMethod;
+  reference?: string;
 }
 
 /** PUT /sales/{id} */

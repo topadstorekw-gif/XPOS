@@ -137,6 +137,7 @@ Route::prefix('v1')->group(function () {
             Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE
             Route::delete('sales/{sale}', [V1\SaleController::class, 'destroy'])->middleware('permission:sales.void'); // SENSITIVE
             Route::get('sales/{sale}/print', [V1\SaleController::class, 'print'])->middleware('permission:sales.view');
+            Route::post('sales/{sale}/payments', [V1\SaleController::class, 'pay'])->middleware(['permission:receipts.create', 'idempotent', 'throttle:sensitive']);
             Route::post('sales/{sale}/whatsapp', [V1\SaleController::class, 'sendWhatsapp'])->middleware('permission:sales.send_whatsapp');
 
             // Parked (held) orders — shared by all devices of the branch

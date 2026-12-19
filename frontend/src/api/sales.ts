@@ -1,6 +1,6 @@
 import { request, requestEnvelope, requestHtml } from './client';
 import type { InvoiceFormat } from '../types/pos';
-import type { Page, SaleCounts, SaleDetail, SaleFilters, SaleRow, SaleTab, SaleUpdatePayload } from '../types/sales';
+import type { Page, SaleCounts, SaleDetail, SaleFilters, SalePaymentPayload, SaleRow, SaleTab, SaleUpdatePayload } from '../types/sales';
 
 function query(f: SaleFilters, extra: Record<string, string | number> = {}): string {
   const p = new URLSearchParams();
@@ -27,6 +27,10 @@ export const salesApi = {
 
   /** GET /sales/{id}/print?format= */
   document: (id: number, format: InvoiceFormat) => requestHtml(`/sales/${id}/print?format=${format}`),
+
+  /** POST /sales/{id}/payments — receipts.create; one Idempotency-Key per payment (a retry is replayed, never paid twice) */
+  pay: (id: number, body: SalePaymentPayload, idempotencyKey: string) =>
+    request<{ receipt: { id: number; number: string; amount: number; method: string }; sale: SaleDetail }>(`/sales/${id}/payments`, { method: 'POST', body, idempotencyKey }),
 
   /** POST /sales/{id}/whatsapp */
   whatsapp: (id: number, phone: string, format: InvoiceFormat) =>

@@ -15,6 +15,8 @@ import './styles/ops.css';
 import './styles/store.css';
 
 installLatinDigits();
+// Inside an older XPOS app a scan button floats over the bottom of the page: keep room for it (newer apps remove this class)
+if ((window as unknown as { XposNative?: unknown }).XposNative) document.documentElement.classList.add('has-fab');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

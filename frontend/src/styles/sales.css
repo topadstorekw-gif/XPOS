@@ -69,23 +69,33 @@
 .stable td small { display: block; color: var(--c-text-2); }
 .stable .num { text-align: end; white-space: nowrap; font-weight: 600; }
 .due { color: var(--c-danger); font-weight: 700; }
-.is-voided td:not(:last-child), .scard.is-voided .scard__money dd { color: #6f7373; text-decoration: line-through; text-decoration-color: #b0b4b4; }
+.is-voided td:not(:last-child) { color: #6f7373; text-decoration: line-through; text-decoration-color: #b0b4b4; }
 .is-voided td:nth-last-child(2) { text-decoration: none; }
 
 .sact { display: flex; flex-wrap: wrap; gap: 6px; }
 .sact__wa { border-color: #1a9b4b !important; color: #0d6b31 !important; }
 
-/* cards (mobile) */
+/* cards (mobile): the whole card opens the invoice details */
 .scards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.scard { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--c-border-strong, #888c8c); border-radius: var(--radius); background: #fff; }
+.scard { width: 100%; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1.5px solid #0f1111; border-radius: 14px; background: #fff; color: var(--c-text, #0f1111); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.scard:active { background: #f7fafa; }
+.scard:focus-visible { outline: 3px solid #e47911; outline-offset: 2px; }
 .scard__top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
 .scard__meta { display: flex; flex-direction: column; gap: 2px; color: var(--c-text-2); font-size: var(--fs-sm); }
-.scard__money { margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--c-border); border-radius: var(--radius-sm); }
-.scard__money div { padding: 6px 8px; }
-.scard__money div + div { border-inline-start: 1px solid var(--c-border); }
-.scard__money dt { font-size: var(--fs-xs); color: var(--c-text-2); }
-.scard__money dd { margin: 0; font-weight: 700; font-size: var(--fs-sm); }
-.scard .sact .btn { flex: 1 1 auto; }
+.scard__money { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--c-border); border-radius: var(--radius-sm); }
+.scard__money > span { display: flex; flex-direction: column; min-width: 0; padding: 6px; }
+.scard__money > span + span { border-inline-start: 1px solid var(--c-border); }
+.scard__money small { font-size: var(--fs-xs); color: var(--c-text-2); }
+.scard__money b { font-size: var(--fs-sm); white-space: nowrap; }
+.scard__money b.due { color: var(--c-danger); }
+.scard__more { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; border-radius: 10px; background: #131921; color: #fff; font-weight: 700; font-size: var(--fs-sm); }
+.scard.is-voided .scard__money b { color: #6f7373; text-decoration: line-through; text-decoration-color: #b0b4b4; }
+
+/* table rows (desktop): the whole row opens the details */
+.srow { cursor: pointer; }
+.srow__open { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #007185; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.srow__go { width: 1%; color: #565959; }
+.schev { display: inline-block; vertical-align: middle; }
 
 @media (min-width: 900px) {
   .stable { display: table; }
@@ -109,3 +119,50 @@
 .eline__name { font-weight: 700; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .eline__fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--space-2); align-items: end; }
 .eline__fields .field { margin: 0; }
+
+/* ---------- Sale details ---------- */
+.sdet { display: flex; flex-direction: column; gap: var(--space-3); }
+.sdet__loading { padding: var(--space-4); text-align: center; color: var(--c-text-2); }
+.sdet__box { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1.5px solid #0f1111; border-radius: 12px; background: #fff; }
+.sdet__h { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: var(--fs-md, 1rem); font-weight: 800; }
+.sdet__grid { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
+.sdet__grid dt { font-size: var(--fs-xs); color: var(--c-text-2); }
+.sdet__grid dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.sdet__grid a { color: #007185; }
+.sdet__wide { grid-column: 1 / -1; }
+.sdet__void { margin: 0; padding: 6px 10px; border: 1px solid #6f7373; border-radius: 8px; background: #f0f2f2; font-weight: 700; }
+.sdet__items { list-style: none; margin: 0; padding: 0; }
+.sdet__items li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: 10px 0; border-top: 1px solid var(--c-border); }
+.sdet__items li:first-child { border-top: 0; padding-top: 2px; }
+.sdet__item-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sdet__imei { align-self: flex-start; padding: 1px 8px; border: 1px solid #0f1111; border-radius: 6px; background: #f7fafa; font-size: var(--fs-xs); font-weight: 700; }
+.sdet__qty { grid-column: 1; color: var(--c-text-2); font-size: var(--fs-sm); }
+.sdet__line { grid-column: 2; grid-row: 1 / span 2; align-self: center; white-space: nowrap; }
+.sdet__sum { margin: 0; display: flex; flex-direction: column; }
+.sdet__sum > div { display: flex; justify-content: space-between; gap: var(--space-3); padding: 6px 0; border-top: 1px solid var(--c-border); }
+.sdet__sum > div:first-child { border-top: 0; }
+.sdet__sum dt { color: var(--c-text-2); }
+.sdet__sum dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.sdet__total dd, .sdet__total dt { font-size: 1.1rem; font-weight: 800; color: var(--c-text, #0f1111); }
+.sdet__due dd, .sdet__h .sdet__due { color: var(--c-danger); font-weight: 800; }
+.sdet__pays { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.sdet__pay { border-color: #e47911; background: #fffaf2; }
+.sdet__pay-row { display: grid; gap: var(--space-3); }
+.sdet__manage { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.sdet__foot { display: flex; flex-direction: column; gap: var(--space-2); }
+.sdet__foot .seg { align-self: stretch; }
+.sdet__acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.sdet__acts > :first-child { grid-column: 1 / -1; }
+.sdet__wa { border-color: #1a9b4b !important; color: #0d6b31 !important; }
+@media (min-width: 640px) {
+  .sdet { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .sdet > :nth-child(3), .sdet__manage { grid-column: 1 / -1; }
+  .sdet__pay-row { grid-template-columns: 1fr 1fr; }
+  .sdet__foot { flex-direction: row; align-items: center; justify-content: space-between; }
+  .sdet__foot .seg { align-self: auto; min-width: 220px; }
+  .sdet__acts { display: flex; flex-wrap: wrap; }
+}
+
+/* An older XPOS app floats its scan button over the page bottom (start side): leave room for it */
+.has-fab .sales { padding-bottom: 96px; }
+.has-fab .dialog__foot { padding-bottom: 84px; }
