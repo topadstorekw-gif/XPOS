@@ -26,10 +26,19 @@ const SalesIcon = (
   </svg>
 );
 
+const CustomersIcon = (
+  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+    <circle cx="19" cy="16" r="7" />
+    <path d="M6 40c0-7.5 5.8-12 13-12s13 4.5 13 12" />
+    <path d="M31 10.5a7 7 0 0 1 0 11M35 28.5c4.3 1.6 7 5.3 7 11.5" />
+  </svg>
+);
+
 /** Apps are added step by step; each tile shows only with its permission. */
 const APPS: AppTile[] = [
   { to: '/pos', label: 'نقطة البيع', permission: 'sales.create', color: '#e47911', icon: PosIcon },
   { to: '/sales', label: 'المبيعات', permission: 'sales.view', color: '#007185', icon: SalesIcon },
+  { to: '/customers', label: 'العملاء', permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon },
 ];
 
 export function AppsPage() {

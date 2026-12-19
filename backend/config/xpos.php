@@ -26,6 +26,9 @@ return [
     // Printed under every invoice (A4 + 80mm). Can be overridden per company with the "invoice.terms" setting.
     'invoice_terms' => env('XPOS_INVOICE_TERMS', 'الاستبدال خلال 3 أيام والاسترجاع خلال 14 يوماً من تاريخ الشراء بشرط إبراز الفاتورة وسلامة المنتج وتغليفه الأصلي. الأجهزة المفتوحة والمفعّلة تخضع لضمان الوكيل فقط.'),
 
+    // A customer is "late" when a completed invoice still has a due amount after this many days
+    'overdue_days' => (int) env('XPOS_OVERDUE_DAYS', 30),
+
     'whatsapp' => [
         'enabled'  => (bool) env('WHATSAPP_ENABLED', false),
         'driver'   => env('WHATSAPP_DRIVER', 'log'), // log, webhook, ultramsg, meta

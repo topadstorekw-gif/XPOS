@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerReceipt;
 use App\Services\CustomerAccountService;
+use App\Services\License\LicenseGuard;
 use Illuminate\Http\Request;
 
 class CustomerReceiptController extends Controller
 {
     public function index(Request $request)
     {
+        app(LicenseGuard::class)->require('customers');
         $branchId = $this->branchId($request, true);
 
         return $this->ok(CustomerReceipt::query()->with('customer:id,name,phone', 'user:id,name', 'branch:id,code,name')
@@ -24,6 +26,7 @@ class CustomerReceiptController extends Controller
 
     public function show(CustomerReceipt $receipt)
     {
+        app(LicenseGuard::class)->require('customers');
         return $this->ok($receipt->load('customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name', 'allocations.invoice:id,number,total,due_amount'));
     }
 
@@ -33,6 +36,7 @@ class CustomerReceiptController extends Controller
      */
     public function store(Request $request, Customer $customer, CustomerAccountService $accounts)
     {
+        app(LicenseGuard::class)->require('customers');
         $data = $request->validate([
             'amount' => 'required|numeric|gt:0',
             'method' => 'required|in:'.implode(',', config('xpos.payment_methods')),

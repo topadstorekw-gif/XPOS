@@ -370,12 +370,16 @@ tracks_imei?, alert_quantity?, unit?, description?, image?
 
 | Method | Endpoint | الصلاحية | الوصف |
 |---|---|---|---|
-| GET | `/customers` | customers.view | `search`، `debt=with_debt` (عليهم ذمم)، `debt=settled` (مسددون بالكامل)، `min_balance`، `branch_id`، `sort=balance_desc` |
-| GET | `/customers/{id}` | customers.view | الملف الكامل: البيانات + إحصائيات + آخر الفواتير |
-| GET | `/customers/{id}/invoices?payment_status=partial` | customers.view | سجل المشتريات |
-| GET | `/customers/{id}/imeis` | customers.view | الأجهزة اللي اشتراها العميل |
-| GET | `/customers/{id}/statement?from=&to=` | customers.statement | **كشف حساب:** `opening_balance`، `entries` (مدين ودائن)، `closing_balance` |
-| POST | `/customers` | customers.manage | `{ name, phone?, email?, civil_id?, address?, credit_limit?, notes? }` |
+| GET | `/customers` | customers.view | `search` (الاسم، الجوال، الهاتف، البريد، الرقم المدني)، `debt=with_debt\|settled\|overdue\|with_imei`، `min_balance`، `branch_id`، `sort=name\|balance_desc\|recent`. كل عميل مع `last_purchase_at` و`invoices_count` و`branch` |
+| GET | `/customers/summary?search=` | customers.view | ملخص علوي وأعداد التبويبات: `{ total, with_debt, settled, with_imei, overdue, total_due, overdue_days }`. **المتأخر** = عليه فاتورة مستحقة أقدم من `XPOS_OVERDUE_DAYS` (افتراضي 30 يوم) |
+| GET | `/customers/{id}` | customers.view | الملف الكامل: البيانات + الفرع + `stats` (المشتريات، المدفوع، المرتجعات، التحصيلات، الأجهزة، آخر شراء، `overdue`، `balance`) |
+| GET | `/customers/{id}/invoices?payment_status=&status=` | customers.view | سجل المشتريات مع الفرع والكاشير ومصدر البيع |
+| GET | `/customers/{id}/products` | customers.view | المنتجات المشتراة مجمّعة: الكمية، الإجمالي، آخر تاريخ شراء |
+| GET | `/customers/{id}/imeis` | customers.view | الأجهزة (IMEI / سيريال): الجهاز، الفاتورة، تاريخ الشراء، الحالة `sold` أو `returned` |
+| GET | `/customers/{id}/returns` | customers.view | المرتجعات (= الفواتير الملغاة): الفاتورة الأصلية، الأصناف مع IMEI، التاريخ، السبب، `refunded` (مسترد نقداً أو كي نت)، `debt_cleared` (مخصوم من الرصيد) |
+| GET | `/customers/{id}/statement?from=&to=` | customers.statement | **كشف حساب:** `opening_balance`، `entries` (مدين ودائن مع رقم المرجع)، `closing_balance` |
+| GET | `/customers/{id}/statement/print?from=&to=` | customers.statement | كشف الحساب HTML جاهز للطباعة A4 أو الحفظ PDF |
+| POST | `/customers` | customers.manage | `{ name, phone? (الجوال), phone_alt? (الهاتف), email?, civil_id?, address?, credit_limit?, notes? }` |
 | PUT | `/customers/{id}` | customers.manage | |
 | DELETE | `/customers/{id}` | customers.delete🔒 | مرفوض إذا كان على العميل رصيد |
 | POST | `/customers/{id}/receipts` | receipts.create | انظر الشرح تحت الجدول |

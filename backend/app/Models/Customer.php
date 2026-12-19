@@ -13,7 +13,7 @@ class Customer extends Model
 
     protected $attributes = ['balance' => 0];
 
-    protected $fillable = ['name', 'phone', 'email', 'civil_id', 'address', 'credit_limit', 'branch_id', 'notes'];
+    protected $fillable = ['name', 'phone', 'phone_alt', 'email', 'civil_id', 'address', 'credit_limit', 'branch_id', 'notes'];
 
     protected $casts = ['balance' => 'float', 'credit_limit' => 'float'];
 
@@ -35,6 +35,11 @@ class Customer extends Model
     public function imeis(): HasMany
     {
         return $this->hasMany(ProductImei::class);
+    }
+
+    public function branch(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     public function scopeWithDebt(Builder $q): Builder

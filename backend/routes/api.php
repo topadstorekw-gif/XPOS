@@ -138,9 +138,13 @@ Route::prefix('v1')->group(function () {
 
             // ---------------------------------------------- customers & receivables
             Route::get('customers', [V1\CustomerController::class, 'index'])->middleware('permission:customers.view');
+            Route::get('customers/summary', [V1\CustomerController::class, 'summary'])->middleware('permission:customers.view');
             Route::get('customers/{customer}', [V1\CustomerController::class, 'show'])->middleware('permission:customers.view');
             Route::get('customers/{customer}/invoices', [V1\CustomerController::class, 'invoices'])->middleware('permission:customers.view');
             Route::get('customers/{customer}/imeis', [V1\CustomerController::class, 'imeis'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}/products', [V1\CustomerController::class, 'products'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}/returns', [V1\CustomerController::class, 'returns'])->middleware('permission:customers.view');
+            Route::get('customers/{customer}/statement/print', [V1\CustomerController::class, 'statementPrint'])->middleware('permission:customers.statement');
             Route::get('customers/{customer}/statement', [V1\CustomerController::class, 'statement'])->middleware('permission:customers.statement');
             Route::post('customers', [V1\CustomerController::class, 'store'])->middleware('permission:customers.manage');
             Route::put('customers/{customer}', [V1\CustomerController::class, 'update'])->middleware('permission:customers.manage');

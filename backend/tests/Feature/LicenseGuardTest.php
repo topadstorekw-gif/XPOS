@@ -129,7 +129,7 @@ class LicenseGuardTest extends TestCase
         $this->answer = ['status' => 'suspended'];
         $this->refreshLicense();
 
-        foreach ([['postJson', '/api/v1/sales'], ['getJson', '/api/v1/sales'], ['getJson', '/api/v1/customers'], ['postJson', '/api/v1/auth/login'], ['getJson', '/api/v1/reports/capital'], ['getJson', '/api/v1/held-orders'], ['postJson', '/api/v1/held-orders'], ['getJson', '/api/v1/sales/1/print?format=80mm']] as [$m, $url]) {
+        foreach ([['postJson', '/api/v1/sales'], ['getJson', '/api/v1/sales'], ['getJson', '/api/v1/customers'], ['postJson', '/api/v1/auth/login'], ['getJson', '/api/v1/reports/capital'], ['getJson', '/api/v1/held-orders'], ['postJson', '/api/v1/held-orders'], ['getJson', '/api/v1/sales/1/print?format=80mm'], ['getJson', '/api/v1/customers/summary'], ['getJson', '/api/v1/customers/1/returns'], ['getJson', '/api/v1/customers/1/statement/print'], ['postJson', '/api/v1/customers/1/receipts']] as [$m, $url]) {
             $this->refreshLicense();
             $this->{$m}($url, [])->assertStatus(423)->assertJsonPath('error_code', 'LICENSE_LOCKED')->assertJsonPath('reason', 'license_suspended');
         }
@@ -151,6 +151,11 @@ class LicenseGuardTest extends TestCase
         $this->answer = ['features' => ['disabled_modules' => ['reports']]];
         $this->sell()->assertCreated();
         $this->getJson('/api/v1/reports/profit')->assertStatus(423)->assertJsonPath('reason', 'module_not_licensed');
+        $this->answer = ['features' => ['disabled_modules' => ['customers']]];
+        foreach (['/api/v1/customers', '/api/v1/customers/summary', '/api/v1/customers/1', '/api/v1/customers/1/imeis', '/api/v1/customers/1/products', '/api/v1/customers/1/returns', '/api/v1/customers/1/statement/print'] as $url) {
+            $this->refreshLicense();
+            $this->getJson($url)->assertStatus(423)->assertJsonPath('reason', 'module_not_licensed');
+        }
     }
 
     public function test_request_on_a_foreign_host_is_locked(): void

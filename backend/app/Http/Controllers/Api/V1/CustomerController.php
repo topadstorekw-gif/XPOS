@@ -5,60 +5,66 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
-use App\Models\ProductImei;
 use App\Services\CustomerAccountService;
+use App\Services\CustomerProfileService;
+use App\Services\License\LicenseGuard;
+use App\Support\CompanySettings;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
     /**
-     * GET /customers?search=&debt=with_debt|settled&min_balance=&branch_id=&sort=balance_desc
+     * GET /customers?search=&debt=with_debt|settled|overdue|with_imei&branch_id=&sort=name|balance_desc|recent
+     * search: name, mobile, phone, email or civil id.
      */
-    public function index(Request $request)
+    public function index(Request $request, CustomerProfileService $profiles)
     {
-        return $this->ok(Customer::query()
-            ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', "%{$request->search}%")->orWhere('phone', 'like', "%{$request->search}%")->orWhere('civil_id', $request->search)))
-            ->when($request->debt === 'with_debt', fn ($q) => $q->withDebt())
-            ->when($request->debt === 'settled', fn ($q) => $q->settled())
-            ->when($request->filled('min_balance'), fn ($q) => $q->where('balance', '>=', $request->min_balance))
-            ->when($request->filled('branch_id'), fn ($q) => $q->where('branch_id', $request->branch_id))
-            ->when($request->sort === 'balance_desc', fn ($q) => $q->orderByDesc('balance'), fn ($q) => $q->orderBy('name'))
-            ->paginate($this->perPage($request)));
+        app(LicenseGuard::class)->require('customers');
+        $request->validate([
+            'debt' => 'nullable|in:with_debt,settled,overdue,with_imei',
+            'sort' => 'nullable|in:name,balance_desc,recent',
+        ]);
+
+        return $this->ok($profiles->list($request)->paginate($this->perPage($request)));
     }
 
-    /** GET /customers/{customer} — full profile */
-    public function show(Customer $customer)
+    /** GET /customers/summary — KPI strip + tab counts (same search). */
+    public function summary(Request $request, CustomerProfileService $profiles)
     {
-        return $this->ok([
-            'customer' => $customer,
-            'stats' => [
-                'invoices' => $customer->saleInvoices()->where('status', 'completed')->count(),
-                'total_purchases' => (float) $customer->saleInvoices()->where('status', 'completed')->sum('total'),
-                'open_invoices' => $customer->saleInvoices()->where('status', 'completed')->where('due_amount', '>', 0)->count(),
-                'balance' => (float) $customer->balance,
-            ],
-            'recent_invoices' => $customer->saleInvoices()->latest()->limit(10)->get(['id', 'number', 'total', 'paid_amount', 'due_amount', 'payment_status', 'status', 'created_at']),
-        ]);
+        app(LicenseGuard::class)->require('customers');
+
+        return $this->ok($profiles->summary($request));
+    }
+
+    /** GET /customers/{customer} — full profile card */
+    public function show(Customer $customer, CustomerProfileService $profiles)
+    {
+        app(LicenseGuard::class)->require('customers');
+
+        return $this->ok($profiles->profile($customer));
     }
 
     public function store(Request $request)
     {
+        app(LicenseGuard::class)->require('customers');
         $data = $this->validated($request);
         $data['branch_id'] ??= $request->user()->branch_id;
 
-        return $this->created(Customer::create($data));
+        return $this->created(Customer::create($data)->load('branch:id,code,name'));
     }
 
     public function update(Request $request, Customer $customer)
     {
+        app(LicenseGuard::class)->require('customers');
         $customer->update($this->validated($request, $customer));
 
-        return $this->ok($customer, 'تم التحديث');
+        return $this->ok($customer->load('branch:id,code,name'), 'تم التحديث');
     }
 
     public function destroy(Customer $customer)
     {
+        app(LicenseGuard::class)->require('customers');
         if ((float) $customer->balance != 0.0) {
             throw new BusinessException('لا يمكن حذف عميل عليه رصيد', 'customer_has_balance');
         }
@@ -67,40 +73,101 @@ class CustomerController extends Controller
         return $this->ok(null, 'تم الحذف');
     }
 
-    /** GET /customers/{customer}/invoices?payment_status= */
+    /** GET /customers/{customer}/invoices?payment_status=&status= — purchases history */
     public function invoices(Request $request, Customer $customer)
     {
-        return $this->ok($customer->saleInvoices()->with('branch:id,code,name', 'items.product:id,name', 'items.imei:id,imei')
-            ->when($request->filled('payment_status'), fn ($q) => $q->where('payment_status', $request->payment_status))
+        app(LicenseGuard::class)->require('customers');
+        $request->validate(['payment_status' => 'nullable|in:paid,partial,unpaid', 'status' => 'nullable|in:completed,voided']);
+
+        return $this->ok($customer->saleInvoices()->with('branch:id,code,name', 'user:id,name', 'items.product:id,name', 'items.imei:id,imei')
+            ->when($request->filled('payment_status'), fn ($q) => $q->where('status', 'completed')->where('payment_status', $request->payment_status))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest()->paginate($this->perPage($request)));
     }
 
-    /** GET /customers/{customer}/imeis — devices bought by the customer */
-    public function imeis(Customer $customer)
+    /** GET /customers/{customer}/products — products bought, grouped */
+    public function products(Customer $customer, CustomerProfileService $profiles)
     {
-        return $this->ok(ProductImei::query()->where('customer_id', $customer->id)
-            ->with('product:id,name', 'saleInvoice:id,number,created_at')->orderByDesc('sold_at')->get());
+        app(LicenseGuard::class)->require('customers');
+
+        return $this->ok($profiles->products($customer));
+    }
+
+    /** GET /customers/{customer}/imeis — devices (IMEI / serial) bought, incl. returned */
+    public function imeis(Customer $customer, CustomerProfileService $profiles)
+    {
+        app(LicenseGuard::class)->require('customers');
+
+        return $this->ok($profiles->devices($customer));
+    }
+
+    /** GET /customers/{customer}/returns — voided invoices (returns) with refunded / cleared amounts */
+    public function returns(Customer $customer, CustomerProfileService $profiles)
+    {
+        app(LicenseGuard::class)->require('customers');
+
+        return $this->ok($profiles->returns($customer));
     }
 
     /** GET /customers/{customer}/statement?from=&to= — statement of account */
     public function statement(Request $request, Customer $customer, CustomerAccountService $accounts)
     {
+        app(LicenseGuard::class)->require('customers');
         $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date']);
 
         return $this->ok($accounts->statement($customer, $request->from, $request->to));
     }
+
+    /** GET /customers/{customer}/statement/print?from=&to= — A4 HTML (print / save as PDF) */
+    public function statementPrint(Request $request, Customer $customer, CustomerAccountService $accounts)
+    {
+        app(LicenseGuard::class)->require('customers');
+        $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date']);
+        $customer->loadMissing('branch:id,code,name,phone,address');
+        $currency = config('xpos.currency');
+        $decimals = (int) (config('xpos.currencies')[$currency] ?? 3);
+
+        $html = view('customers.statement', [
+            'statement' => $accounts->statement($customer, $request->from, $request->to),
+            'customer' => $customer,
+            'from' => $request->from,
+            'to' => $request->to,
+            'company' => [
+                'name' => CompanySettings::get('company.name', config('app.name')),
+                'phone' => CompanySettings::get('company.phone') ?: $customer->branch?->phone,
+                'address' => CompanySettings::get('company.address') ?: $customer->branch?->address,
+            ],
+            'currency' => $currency,
+            'money' => fn ($n) => number_format((float) $n, $decimals),
+            'types' => self::LEDGER_TYPES,
+            'by' => $request->user()->name,
+        ])->render();
+
+        app(LicenseGuard::class)->require('api');
+
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']);
+    }
+
+    public const LEDGER_TYPES = [
+        'sale' => 'فاتورة بيع',
+        'sale_payment' => 'دفعة مع الفاتورة',
+        'receipt' => 'سند قبض',
+        'sale_void' => 'مرتجع / إلغاء فاتورة',
+        'sale_edit' => 'تعديل فاتورة',
+    ];
 
     protected function validated(Request $request, ?Customer $customer = null): array
     {
         return $request->validate([
             'name' => ($customer ? 'sometimes' : 'required').'|string|max:255',
             'phone' => ['nullable', 'string', 'max:30', Rule::unique('customers')->ignore($customer?->id)],
+            'phone_alt' => 'nullable|string|max:30',
             'email' => 'nullable|email',
             'civil_id' => 'nullable|string|max:30',
             'address' => 'nullable|string|max:255',
             'credit_limit' => 'nullable|numeric|min:0',
             'branch_id' => 'nullable|exists:branches,id',
-            'notes' => 'nullable|string',
+            'notes' => 'nullable|string|max:2000',
         ]);
     }
 }
