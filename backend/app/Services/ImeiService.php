@@ -85,9 +85,9 @@ class ImeiService
         $row = ProductImei::query()
             ->where('imei', $imei)->orWhere('imei2', $imei)
             ->with([
-                'product:id,name,barcode', 'branch:id,code,name', 'customer:id,name,phone',
-                'purchaseInvoice:id,number,supplier_id,invoice_date', 'purchaseInvoice.supplier:id,name',
-                'saleInvoice:id,number,created_at,total',
+                'product:id,name,barcode,warranty_period,warranty_unit,warranty_type', 'branch:id,code,name', 'customer:id,name,phone',
+                'purchaseInvoice:id,number,supplier_id,branch_id,invoice_date,created_at', 'purchaseInvoice.supplier:id,name', 'purchaseInvoice.branch:id,code,name',
+                'saleInvoice:id,number,created_at,total,branch_id,user_id', 'saleInvoice.branch:id,code,name', 'saleInvoice.user:id,name',
                 'histories.branch:id,code,name', 'histories.fromBranch:id,code,name', 'histories.toBranch:id,code,name',
                 'histories.customer:id,name,phone', 'histories.user:id,name', 'histories.reference',
             ])->first();
@@ -96,9 +96,36 @@ class ImeiService
             throw new BusinessException('IMEI غير موجود', 'imei_not_found', 404);
         }
 
+        // Last sale event (also after a return the invoice stays in the history)
+        $lastSale = $row->histories->where('event', 'sold')->last();
+        $lastReturn = $row->histories->whereIn('event', ['sale_voided', 'returned'])->last();
+        $soldAt = $row->sold_at ?? $lastSale?->created_at;
+        $until = $row->status === ProductImei::SOLD ? $row->product?->warrantyUntil($soldAt) : null;
+
         return [
             'imei' => $row,
             'summary' => [
+                'came_from' => [
+                    'purchase' => $row->purchaseInvoice?->only(['id', 'number', 'invoice_date']),
+                    'supplier' => $row->purchaseInvoice?->supplier?->name,
+                    'branch' => $row->purchaseInvoice?->branch?->name,
+                    'date' => $row->purchaseInvoice?->created_at ?? $row->created_at,
+                ],
+                'went_to' => $row->status === ProductImei::SOLD ? [
+                    'sale' => $row->saleInvoice?->only(['id', 'number']),
+                    'customer' => $row->customer?->only(['id', 'name', 'phone']),
+                    'branch' => $row->saleInvoice?->branch?->name,
+                    'cashier' => $row->saleInvoice?->user?->name,
+                    'date' => $soldAt,
+                ] : null,
+                'last_return' => $lastReturn ? [
+                    'event' => $lastReturn->event, 'date' => $lastReturn->created_at, 'notes' => $lastReturn->notes,
+                    'reference' => $lastReturn->reference?->number ?? null, 'customer' => $lastReturn->customer?->only(['id', 'name', 'phone']),
+                ] : null,
+                'warranty' => $row->product?->warranty_period ? [
+                    'period' => $row->product->warranty_period, 'unit' => $row->product->warranty_unit, 'type' => $row->product->warranty_type,
+                    'until' => $until?->toDateString(), 'active' => $until ? $until->isFuture() : false,
+                ] : null,
                 'purchased_in' => $row->purchaseInvoice?->only(['id', 'number', 'invoice_date']),
                 'supplier' => $row->purchaseInvoice?->supplier?->only(['id', 'name']),
                 'current_branch' => $row->branch?->only(['id', 'code', 'name']),

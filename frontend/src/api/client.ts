@@ -50,14 +50,15 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 /** Same as request() but returns the whole success envelope (paginated lists carry `meta`). */
 export async function requestEnvelope<T>(path: string, { method = 'GET', body, auth = true, signal }: RequestOptions = {}): Promise<ApiSuccess<T> & { meta?: unknown }> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isForm = body instanceof FormData; // multipart (image upload): the browser sets the boundary
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
   const token = auth ? getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
+    res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), signal });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');

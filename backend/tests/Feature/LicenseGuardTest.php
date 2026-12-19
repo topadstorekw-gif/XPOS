@@ -129,7 +129,7 @@ class LicenseGuardTest extends TestCase
         $this->answer = ['status' => 'suspended'];
         $this->refreshLicense();
 
-        foreach ([['postJson', '/api/v1/sales'], ['getJson', '/api/v1/sales'], ['getJson', '/api/v1/customers'], ['postJson', '/api/v1/auth/login'], ['getJson', '/api/v1/reports/capital'], ['getJson', '/api/v1/held-orders'], ['postJson', '/api/v1/held-orders'], ['getJson', '/api/v1/sales/1/print?format=80mm'], ['getJson', '/api/v1/customers/summary'], ['getJson', '/api/v1/customers/1/returns'], ['getJson', '/api/v1/customers/1/statement/print'], ['postJson', '/api/v1/customers/1/receipts']] as [$m, $url]) {
+        foreach ([['postJson', '/api/v1/sales'], ['getJson', '/api/v1/sales'], ['getJson', '/api/v1/customers'], ['postJson', '/api/v1/auth/login'], ['getJson', '/api/v1/reports/capital'], ['getJson', '/api/v1/held-orders'], ['postJson', '/api/v1/held-orders'], ['getJson', '/api/v1/sales/1/print?format=80mm'], ['getJson', '/api/v1/customers/summary'], ['getJson', '/api/v1/customers/1/returns'], ['getJson', '/api/v1/customers/1/statement/print'], ['postJson', '/api/v1/customers/1/receipts'], ['getJson', '/api/v1/products/summary'], ['patchJson', '/api/v1/products/1/status'], ['postJson', '/api/v1/products'], ['getJson', '/api/v1/brands'], ['getJson', '/api/v1/imeis/X/history']] as [$m, $url]) {
             $this->refreshLicense();
             $this->{$m}($url, [])->assertStatus(423)->assertJsonPath('error_code', 'LICENSE_LOCKED')->assertJsonPath('reason', 'license_suspended');
         }

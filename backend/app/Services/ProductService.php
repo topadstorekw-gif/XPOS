@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\BusinessException;
+use App\Models\BranchStock;
+use App\Models\Product;
+use App\Models\PurchaseInvoice;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Services\License\LicenseGuard;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Product catalog writes: create (with opening stock), update, add stock, active/inactive.
+ * Stock always enters through a purchase invoice so every IMEI keeps its origin (invoice, supplier, branch, date).
+ * Nothing is ever deleted here: an inactive product stays in the list and in old invoices.
+ */
+class ProductService
+{
+    public const OPENING_SUPPLIER = 'مخزون افتتاحي';
+
+    public function __construct(
+        protected LicenseGuard $guard,
+        protected PurchaseService $purchases,
+        protected ActivityLogger $logger,
+    ) {}
+
+    /**
+     * $data: product fields + quantity?, imeis?: string[], supplier_id?
+     *
+     * @return array{product: Product, purchase: ?PurchaseInvoice}
+     */
+    public function create(array $data, User $user, int $branchId): array
+    {
+        $this->guard->require('inventory');
+        [$stock, $fields] = $this->splitStock($data);
+
+        return DB::transaction(function () use ($fields, $stock, $user, $branchId) {
+            $product = Product::create($fields);
+            $purchase = $stock['quantity'] > 0 ? $this->receive($product, $stock, $user, $branchId, 'رصيد افتتاحي عند إضافة المنتج') : null;
+            $this->logger->log('product.created', $product, ['quantity' => $stock['quantity']]);
+
+            return ['product' => $product->fresh(), 'purchase' => $purchase];
+        });
+    }
+
+    /** Update fields; optional `add_quantity` (+ imeis) enters new stock through a purchase. */
+    public function update(Product $product, array $data, User $user, int $branchId): array
+    {
+        $this->guard->require('inventory');
+        $add = (float) ($data['add_quantity'] ?? 0);
+        unset($data['add_quantity']);
+        [$stock, $fields] = $this->splitStock($data);
+        $stock['quantity'] = $add;
+
+        if (array_key_exists('tracks_imei', $fields) && (bool) $fields['tracks_imei'] !== $product->tracks_imei
+            && BranchStock::query()->where('product_id', $product->id)->where('quantity', '!=', 0)->exists()) {
+            throw new BusinessException('لا يمكن تغيير تتبع IMEI لمنتج له مخزون', 'imei_flag_locked');
+        }
+
+        return DB::transaction(function () use ($product, $fields, $stock, $user, $branchId) {
+            $product->update($fields);
+            $purchase = $stock['quantity'] > 0 ? $this->receive($product->fresh(), $stock, $user, $branchId, 'إضافة كمية من شاشة المنتج') : null;
+            $this->logger->log('product.updated', $product, ['changed' => array_keys($product->getChanges()), 'added' => $stock['quantity']]);
+
+            return ['product' => $product->fresh(), 'purchase' => $purchase];
+        });
+    }
+
+    /** Active ⇄ Inactive. Inactive = never sellable (POS grid + API), data kept. */
+    public function setActive(Product $product, bool $active, User $user): Product
+    {
+        $this->guard->require('inventory');
+        if ($product->is_active !== $active) {
+            $product->update(['is_active' => $active]);
+            $this->logger->log($active ? 'product.activated' : 'product.deactivated', $product, ['by' => $user->id]);
+        }
+
+        return $product;
+    }
+
+    protected function splitStock(array $data): array
+    {
+        $stock = [
+            'quantity' => (float) ($data['quantity'] ?? 0),
+            'imeis' => array_values(array_filter(array_map(fn ($i) => strtoupper(trim((string) $i)), $data['imeis'] ?? []))),
+            'supplier_id' => $data['supplier_id'] ?? null,
+        ];
+        unset($data['quantity'], $data['imeis'], $data['supplier_id']);
+
+        return [$stock, $data];
+    }
+
+    /** Stock-in through a (paid) purchase invoice → IMEIs linked to invoice, supplier, branch and date. */
+    protected function receive(Product $product, array $stock, User $user, int $branchId, string $note): PurchaseInvoice
+    {
+        $this->guard->require('inventory');
+        if ($product->tracks_imei && count($stock['imeis']) !== (int) $stock['quantity']) {
+            throw new BusinessException('عدد أرقام IMEI / السيريال ('.count($stock['imeis']).') لا يطابق الكمية ('.(int) $stock['quantity'].')', 'imei_count_mismatch', 422,
+                ['count' => count($stock['imeis']), 'quantity' => (int) $stock['quantity']]);
+        }
+        $supplierId = $stock['supplier_id'] ?: Supplier::query()->firstOrCreate(['name' => self::OPENING_SUPPLIER], ['notes' => 'system'])->id;
+        $cost = (float) $product->cost_price;
+
+        return $this->purchases->create([
+            'supplier_id' => $supplierId,
+            'branch_id' => $branchId,
+            'paid_amount' => round($stock['quantity'] * $cost, 3),
+            'notes' => $note,
+            'items' => [[
+                'product_id' => $product->id, 'quantity' => $stock['quantity'], 'unit_cost' => $cost,
+                'imeis' => $product->tracks_imei ? $stock['imeis'] : null,
+            ]],
+        ], $user);
+    }
+}

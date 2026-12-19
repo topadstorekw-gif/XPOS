@@ -7,6 +7,7 @@ import './styles/auth.css';
 import './styles/app.css';
 import './styles/sales.css';
 import './styles/customers.css';
+import './styles/products.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -5,6 +5,7 @@ import { AppsPage } from './pages/AppsPage';
 import { PosPage } from './pages/PosPage';
 import { SalesPage } from './pages/SalesPage';
 import { CustomersPage } from './pages/CustomersPage';
+import { ProductsPage } from './pages/ProductsPage';
 import { CustomerProfilePage } from './pages/CustomerProfilePage';
 import { RequireAuth } from './auth/RequireAuth';
 import { getSession } from './auth/session';
@@ -21,6 +22,7 @@ export function App() {
         <Route path="/sales" element={<RequireAuth permission="sales.view"><SalesPage /></RequireAuth>} />
         <Route path="/customers" element={<RequireAuth permission="customers.view"><CustomersPage /></RequireAuth>} />
         <Route path="/customers/:id" element={<RequireAuth permission="customers.view"><CustomerProfilePage /></RequireAuth>} />
+        <Route path="/products" element={<RequireAuth permission="products.view"><ProductsPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to={getSession() ? '/apps' : '/login'} replace />} />
       </Routes>
       <LicenseLockScreen />

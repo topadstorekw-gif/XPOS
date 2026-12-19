@@ -159,7 +159,7 @@ class CustomerProfileService
 
         return SaleItem::query()->whereNotNull('product_imei_id')
             ->whereHas('invoice', fn ($q) => $q->where('customer_id', $customer->id))
-            ->with('product:id,name', 'imei:id,imei,imei2,serial,status,customer_id', 'invoice:id,number,status,created_at,voided_at,branch_id', 'invoice.branch:id,code,name')
+            ->with('product:id,name,warranty_period,warranty_unit,warranty_type', 'imei:id,imei,imei2,serial,status,customer_id', 'invoice:id,number,status,created_at,voided_at,branch_id', 'invoice.branch:id,code,name')
             ->orderByDesc('id')->get()
             ->map(function (SaleItem $item) use ($customer) {
                 $voided = $item->invoice->status === SaleInvoice::VOIDED;
@@ -174,6 +174,8 @@ class CustomerProfileService
                     'unit_price' => (float) $item->unit_price,
                     'sold_at' => $item->invoice->created_at,
                     'returned_at' => $voided ? $item->invoice->voided_at : null,
+                    'warranty_until' => $voided ? null : $item->product?->warrantyUntil($item->invoice->created_at)?->toDateString(),
+                    'warranty_type' => $item->product?->warranty_type,
                     'status' => $voided ? 'returned'
                         : ($item->imei && $item->imei->status === ProductImei::SOLD && (int) $item->imei->customer_id === $customer->id ? 'sold' : (string) $item->imei?->status),
                 ];

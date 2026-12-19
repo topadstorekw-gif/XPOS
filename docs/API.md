@@ -178,24 +178,34 @@
 | POST | `/categories` | categories.manage | `multipart`: `name`، `parent_id?`، `image?` |
 | POST/PUT | `/categories/{id}` | categories.manage | استخدم POST عند رفع صورة |
 | DELETE | `/categories/{id}` | categories.manage | |
-| GET | `/products` | products.view | فلاتر: `search`، `barcode`، `category_id`، `tracks_imei`، `in_stock=1`، `active_only=1`، `branch_id` |
+| GET | `/brands` | products.view | الماركات |
+| POST | `/brands` | categories.manage | `{ name }` إضافة سريعة من نموذج المنتج |
+| GET | `/products` | products.view | فلاتر: `search` (الاسم، الباركود، SKU، **IMEI / سيريال**)، `barcode`، `category_id`، `brand_id`، `stock=in\|low\|out`، `status=active\|inactive`، `tracks_imei`، `in_stock=1`، `active_only=1`، `branch_id`. كل منتج مع `brand` و`cost_total` (= الكمية × سعر الشراء) |
+| GET | `/products/summary` | products.view | نفس الفلاتر: أعداد `all/active/inactive/in/low/out` + `shown`، `total_quantity`، `total_cost` (مجموع الكمية × سعر الشراء، `null` بدون `products.view_cost`) |
+| PATCH | `/products/{id}/status` | products.update | `{ is_active }` **شغال / موقوف**. الموقوف لا يظهر في نقطة البيع (`active_only=1`) ويُرفض في `POST /sales` بـ `product_inactive` حتى لو له كمية، ويبقى في القائمة والفواتير القديمة |
 | GET | `/products/lookup/{code}` | products.view | **بحث سريع لنقطة البيع:** باركود أو SKU أو IMEI |
 | GET | `/products/{id}` | products.view | مع مخزون كل الأفرع، وملخص الـ IMEI حسب الفرع والحالة |
 | POST | `/products` | products.create | انظر الجسم تحت الجدول |
-| POST/PUT | `/products/{id}` | products.update | لا يمكن تغيير `tracks_imei` لمنتج له مخزون |
+| POST/PUT | `/products/{id}` | products.update | نفس الحقول + `add_quantity?` (+ `imeis[]`) لإضافة مخزون. لا يمكن تغيير `tracks_imei` لمنتج له مخزون |
 | PUT | `/products/{id}/branch-price` | products.update | سعر خاص بفرع: `{ branch_id, sale_price \| null }` |
 | DELETE | `/products/{id}` | products.delete🔒 | |
 
 جسم `POST /products` (multipart أو JSON):
 ```
-name, sale_price, barcode?, sku?, category_id?, cost_price?, min_sale_price?,
-tracks_imei?, alert_quantity?, unit?, description?, image?
+name, cost_price, sale_price, quantity, barcode?, sku?, category_id?, brand_id?, min_sale_price?,
+tracks_imei?, imeis[]? (رقم لكل قطعة), warranty_period? + warranty_unit (days|months) + warranty_type (local|agent|store),
+is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 ```
+- الكمية > 0 تدخل المخزون عبر **فاتورة شراء مدفوعة** على فرع المستخدم (المورد `supplier_id` أو «مخزون افتتاحي»)، فيرتبط كل IMEI بالفاتورة والمورد والفرع والتاريخ.
+- منتجات IMEI: عدد `imeis` = الكمية، بدون تكرار وبدون أرقام موجودة مسبقاً (`imei_count_mismatch` / `duplicate_imei` / `imei_exists`). عند أي خطأ لا يُنشأ شيء.
+- الصور على قرص `public`: نفّذ `php artisan storage:link` مرة واحدة على السيرفر.
 
 كل منتج في القوائم يرجع معه:
 - `quantity`: الكمية في الفرع المطلوب.
 - `price`: سعر البيع الفعلي في الفرع.
 - `cost_price` و`avg_cost`: **لا يظهران** إلا لمن يملك `products.view_cost`.
+
+`GET /imeis/{imei}/history` (imei.view) يرجع `summary.came_from` (فاتورة الشراء، المورد، الفرع، التاريخ)، `summary.went_to` (فاتورة البيع، العميل، الفرع، التاريخ)، `summary.last_return`، `summary.warranty` (`until`، `active`)، و`history` (كل الحركات).
 
 استجابة `lookup`:
 ```json

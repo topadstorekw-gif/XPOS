@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ProductImei;
 use App\Services\ActivityLogger;
 use App\Services\ImeiService;
+use App\Services\License\LicenseGuard;
 use Illuminate\Http\Request;
 
 class ImeiController extends Controller
@@ -14,6 +15,7 @@ class ImeiController extends Controller
     /** GET /imeis?product_id=&status=in_stock&branch_id=&search= — e.g. list sellable devices in POS */
     public function index(Request $request)
     {
+        app(LicenseGuard::class)->require('imei');
         $branchId = $this->branchId($request, true);
 
         return $this->ok(ProductImei::query()
@@ -28,12 +30,19 @@ class ImeiController extends Controller
     /** GET /imeis/{imei}/history — full traceability */
     public function history(string $imei, ImeiService $service)
     {
-        return $this->ok($service->trace($imei));
+        app(LicenseGuard::class)->require('imei');
+        $trace = $service->trace($imei);
+        if (! request()->user()->hasPermission('products.view_cost')) {
+            $trace['imei']->makeHidden('cost');
+        }
+
+        return $this->ok($trace);
     }
 
     /** PATCH /imeis/{productImei}/status { status: defective|in_stock, notes } — SENSITIVE (inventory.adjust) */
     public function updateStatus(Request $request, ProductImei $productImei, ImeiService $service, ActivityLogger $logger)
     {
+        app(LicenseGuard::class)->require('imei');
         $data = $request->validate(['status' => 'required|in:in_stock,defective,returned', 'notes' => 'required|string|max:255']);
         $this->authorizeBranch($request, $productImei->branch_id);
 

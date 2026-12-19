@@ -15,9 +15,12 @@ class Product extends Model
     protected $attributes = ['is_active' => true, 'tracks_imei' => false, 'cost_price' => 0, 'alert_quantity' => 0, 'unit' => 'pcs'];
 
     protected $fillable = [
-        'category_id', 'name', 'sku', 'barcode', 'image_path', 'unit', 'cost_price', 'sale_price',
-        'min_sale_price', 'tracks_imei', 'alert_quantity', 'description', 'is_active',
+        'category_id', 'brand_id', 'name', 'sku', 'barcode', 'image_path', 'unit', 'cost_price', 'sale_price',
+        'min_sale_price', 'tracks_imei', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'is_active',
     ];
+
+    public const WARRANTY_UNITS = ['days', 'months'];
+    public const WARRANTY_TYPES = ['local', 'agent', 'store'];
 
     protected $casts = [
         'cost_price' => 'float',
@@ -26,6 +29,7 @@ class Product extends Model
         'alert_quantity' => 'float',
         'tracks_imei' => 'boolean',
         'is_active' => 'boolean',
+        'warranty_period' => 'integer',
     ];
 
     protected $appends = ['image_url'];
@@ -38,6 +42,22 @@ class Product extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    /** Warranty end for a device/item sold at $soldAt (null = no warranty). */
+    public function warrantyUntil($soldAt): ?\Illuminate\Support\Carbon
+    {
+        if (! $this->warranty_period || ! $soldAt) {
+            return null;
+        }
+        $from = \Illuminate\Support\Carbon::parse($soldAt);
+
+        return $this->warranty_unit === 'days' ? $from->copy()->addDays($this->warranty_period) : $from->copy()->addMonthsNoOverflow($this->warranty_period);
     }
 
     public function stocks(): HasMany

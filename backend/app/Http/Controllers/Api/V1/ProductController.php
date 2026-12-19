@@ -7,31 +7,30 @@ use App\Http\Controllers\Controller;
 use App\Models\BranchStock;
 use App\Models\Product;
 use App\Models\ProductImei;
+use App\Services\License\LicenseGuard;
+use App\Services\ProductService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
     /**
-     * GET /products?search=&barcode=&category_id=&branch_id=&in_stock=1&tracks_imei=1
-     * Each product includes the stock of the requested branch (or the user's branch).
+     * GET /products?search=&category_id=&brand_id=&stock=in|low|out&status=active|inactive&tracks_imei=1&active_only=1&branch_id=
+     * search: name, barcode, SKU or IMEI / serial. Each product includes the stock of the requested branch (or all branches).
      */
     public function index(Request $request)
     {
+        app(LicenseGuard::class)->require('inventory');
+        $request->validate(['stock' => 'nullable|in:in,low,out', 'status' => 'nullable|in:active,inactive']);
         $branchId = $this->branchId($request, true);
         $canSeeCost = $request->user()->hasPermission('products.view_cost');
 
-        $page = Product::query()
-            ->with('category:id,name')
+        $page = $this->filtered($request, $branchId)
+            ->with('category:id,name', 'brand:id,name')
             ->with(['stocks' => fn ($q) => $q->when($branchId, fn ($w) => $w->where('branch_id', $branchId))->select('id', 'branch_id', 'product_id', 'quantity', 'avg_cost', 'sale_price')])
-            ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w
-                ->where('name', 'like', "%{$request->search}%")
-                ->orWhere('sku', $request->search)->orWhere('barcode', $request->search)))
-            ->when($request->filled('barcode'), fn ($q) => $q->where('barcode', $request->barcode))
-            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->category_id))
-            ->when($request->has('tracks_imei'), fn ($q) => $q->where('tracks_imei', $request->boolean('tracks_imei')))
-            ->when($request->boolean('active_only', false), fn ($q) => $q->where('is_active', true))
-            ->when($request->boolean('in_stock') && $branchId, fn ($q) => $q->whereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0)))
+            ->when($request->filled('stock'), fn ($q) => $this->stockFilter($q, $request->stock, $branchId))
+            ->when($request->filled('status'), fn ($q) => $q->where('is_active', $request->status === 'active'))
             ->orderBy('name')->paginate($this->perPage($request));
 
         $page->getCollection()->transform(fn ($p) => $this->present($p, $canSeeCost, $branchId));
@@ -39,9 +38,74 @@ class ProductController extends Controller
         return $this->ok($page);
     }
 
+    /**
+     * GET /products/summary — chip counts (status, stock) + totals of the shown results:
+     * total_quantity and total_cost = Σ (available quantity × purchase price). total_cost needs products.view_cost.
+     */
+    public function summary(Request $request)
+    {
+        app(LicenseGuard::class)->require('inventory');
+        $request->validate(['stock' => 'nullable|in:in,low,out', 'status' => 'nullable|in:active,inactive']);
+        $branchId = $this->branchId($request, true);
+        $base = fn () => $this->filtered($request, $branchId);
+        $shown = $base()
+            ->when($request->filled('stock'), fn ($q) => $this->stockFilter($q, $request->stock, $branchId))
+            ->when($request->filled('status'), fn ($q) => $q->where('is_active', $request->status === 'active'));
+
+        $qty = $this->qtySql($branchId);
+        $totals = $shown->toBase()->selectRaw("COUNT(*) as n, COALESCE(SUM({$qty}), 0) as q, COALESCE(SUM({$qty} * products.cost_price), 0) as c")->first();
+
+        return $this->ok([
+            'all' => $base()->count(),
+            'active' => $base()->where('is_active', true)->count(),
+            'inactive' => $base()->where('is_active', false)->count(),
+            'in' => $this->stockFilter($base(), 'in', $branchId)->count(),
+            'low' => $this->stockFilter($base(), 'low', $branchId)->count(),
+            'out' => $this->stockFilter($base(), 'out', $branchId)->count(),
+            'shown' => (int) $totals->n,
+            'total_quantity' => (float) $totals->q,
+            'total_cost' => $request->user()->hasPermission('products.view_cost') ? round((float) $totals->c, 3) : null,
+        ]);
+    }
+
+    protected function qtySql(?int $branchId): string
+    {
+        return '(SELECT COALESCE(SUM(bs.quantity), 0) FROM branch_stocks bs WHERE bs.product_id = products.id'.($branchId ? ' AND bs.branch_id = '.(int) $branchId : '').')';
+    }
+
+    protected function filtered(Request $request, ?int $branchId): Builder
+    {
+        $search = trim((string) $request->input('search', ''));
+
+        return Product::query()
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('sku', $search)->orWhere('barcode', $search)
+                ->orWhereHas('imeis', fn ($i) => $i->where('imei', $search)->orWhere('imei2', $search)->orWhere('serial', $search))))
+            ->when($request->filled('barcode'), fn ($q) => $q->where('barcode', $request->barcode))
+            ->when($request->filled('category_id'), fn ($q) => $q->where('category_id', $request->category_id))
+            ->when($request->filled('brand_id'), fn ($q) => $q->where('brand_id', $request->brand_id))
+            ->when($request->has('tracks_imei'), fn ($q) => $q->where('tracks_imei', $request->boolean('tracks_imei')))
+            ->when($request->boolean('active_only', false), fn ($q) => $q->where('is_active', true))
+            ->when($request->boolean('in_stock') && $branchId, fn ($q) => $q->whereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0)));
+    }
+
+    /** in: above alert level · low: 0 < qty <= alert · out: qty <= 0 (branch stock, or all branches). */
+    protected function stockFilter(Builder $q, string $level, ?int $branchId): Builder
+    {
+        $qty = $this->qtySql($branchId);
+
+        return match ($level) {
+            'out' => $q->whereRaw("{$qty} <= 0"),
+            'low' => $q->whereRaw("{$qty} > 0 AND {$qty} <= products.alert_quantity"),
+            default => $q->whereRaw("{$qty} > 0 AND {$qty} > products.alert_quantity"),
+        };
+    }
+
     /** GET /products/lookup/{code} — fast POS scan: barcode, SKU or IMEI */
     public function lookup(Request $request, string $code)
     {
+        app(LicenseGuard::class)->require('inventory');
         $branchId = $this->branchId($request);
         $canSeeCost = $request->user()->hasPermission('products.view_cost');
 
@@ -67,8 +131,9 @@ class ProductController extends Controller
 
     public function show(Request $request, Product $product)
     {
+        app(LicenseGuard::class)->require('inventory');
         $canSeeCost = $request->user()->hasPermission('products.view_cost');
-        $product->load('category:id,name', 'stocks.branch:id,code,name');
+        $product->load('category:id,name', 'brand:id,name', 'stocks.branch:id,code,name');
 
         $data = $this->present($product, $canSeeCost, null);
         if ($product->tracks_imei) {
@@ -79,28 +144,43 @@ class ProductController extends Controller
         return $this->ok($data);
     }
 
-    public function store(Request $request)
+    /**
+     * POST /products (multipart) — product + opening stock.
+     * quantity > 0 enters through a paid purchase invoice (optional supplier_id) so every IMEI keeps its origin.
+     */
+    public function store(Request $request, ProductService $products)
     {
-        $product = Product::create($this->validated($request));
+        app(LicenseGuard::class)->require('inventory');
+        $data = $this->validated($request);
+        $result = $products->create($data, $request->user(), $this->branchId($request));
 
-        return $this->created($product);
+        return $this->created(['product' => $result['product']->load('category:id,name', 'brand:id,name'), 'purchase' => $result['purchase']?->only(['id', 'number'])], 'تمت إضافة المنتج');
     }
 
-    public function update(Request $request, Product $product)
+    /** PUT|POST /products/{product} — POST for multipart image; add_quantity (+ imeis) adds stock. */
+    public function update(Request $request, Product $product, ProductService $products)
     {
+        app(LicenseGuard::class)->require('inventory');
         $data = $this->validated($request, $product);
-        if (isset($data['tracks_imei']) && $data['tracks_imei'] !== $product->tracks_imei
-            && BranchStock::query()->where('product_id', $product->id)->where('quantity', '!=', 0)->exists()) {
-            throw new BusinessException('لا يمكن تغيير تتبع IMEI لمنتج له مخزون', 'imei_flag_locked');
-        }
-        $product->update($data);
+        $result = $products->update($product, $data, $request->user(), $this->branchId($request));
 
-        return $this->ok($product, 'تم التحديث');
+        return $this->ok(['product' => $result['product']->load('category:id,name', 'brand:id,name'), 'purchase' => $result['purchase']?->only(['id', 'number'])], 'تم التحديث');
+    }
+
+    /** PATCH /products/{product}/status { is_active } — Active: sellable · Inactive: blocked in POS and API, kept everywhere else. */
+    public function status(Request $request, Product $product, ProductService $products)
+    {
+        app(LicenseGuard::class)->require('inventory');
+        $data = $request->validate(['is_active' => 'required|boolean']);
+
+        return $this->ok($products->setActive($product, (bool) $data['is_active'], $request->user())->only(['id', 'name', 'is_active']),
+            $data['is_active'] ? 'المنتج شغال الآن' : 'تم إيقاف المنتج');
     }
 
     /** PUT /products/{product}/branch-price { branch_id, sale_price|null } */
     public function branchPrice(Request $request, Product $product, \App\Services\InventoryService $inventory)
     {
+        app(LicenseGuard::class)->require('inventory');
         $data = $request->validate(['branch_id' => 'required|exists:branches,id', 'sale_price' => 'nullable|numeric|min:0']);
         $this->authorizeBranch($request, (int) $data['branch_id']);
 
@@ -116,6 +196,7 @@ class ProductController extends Controller
 
     public function destroy(Product $product)
     {
+        app(LicenseGuard::class)->require('inventory');
         if (BranchStock::query()->where('product_id', $product->id)->where('quantity', '>', 0)->exists()) {
             throw new BusinessException('لا يمكن حذف منتج له مخزون', 'product_has_stock');
         }
@@ -130,19 +211,31 @@ class ProductController extends Controller
         $data = $request->validate([
             'name' => "{$req}|string|max:255",
             'category_id' => 'nullable|exists:categories,id',
+            'brand_id' => 'nullable|exists:brands,id',
             'sku' => ['nullable', 'string', 'max:64', Rule::unique('products')->ignore($product?->id)],
             'barcode' => ['nullable', 'string', 'max:64', Rule::unique('products')->ignore($product?->id)],
             'unit' => 'nullable|string|max:20',
-            'cost_price' => 'nullable|numeric|min:0',
+            'cost_price' => "{$req}|numeric|min:0",
             'sale_price' => "{$req}|numeric|min:0",
             'min_sale_price' => 'nullable|numeric|min:0',
             'tracks_imei' => 'boolean',
+            'warranty_period' => 'nullable|integer|min:1|max:3650',
+            'warranty_unit' => 'nullable|required_with:warranty_period|in:'.implode(',', Product::WARRANTY_UNITS),
+            'warranty_type' => 'nullable|required_with:warranty_period|in:'.implode(',', Product::WARRANTY_TYPES),
             'alert_quantity' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
             'image' => 'nullable|image|max:4096',
-        ]);
+            'quantity' => $product ? 'prohibited' : 'required|numeric|min:0',
+            'add_quantity' => $product ? 'nullable|numeric|min:0' : 'prohibited',
+            'imeis' => 'nullable|array|max:1000',
+            'imeis.*' => 'string|max:64',
+            'supplier_id' => 'nullable|exists:suppliers,id',
+        ], [], ['name' => 'اسم المنتج', 'cost_price' => 'سعر الشراء', 'sale_price' => 'سعر البيع', 'quantity' => 'الكمية', 'barcode' => 'الباركود', 'image' => 'الصورة']);
 
+        if (array_key_exists('warranty_period', $data) && ! $data['warranty_period']) {
+            $data['warranty_unit'] = $data['warranty_type'] = null; // no warranty
+        }
         if ($request->hasFile('image')) {
             $data['image_path'] = $request->file('image')->store('products', 'public');
         }
@@ -159,8 +252,10 @@ class ProductController extends Controller
         $data['quantity'] = $branchId ? (float) ($stock->quantity ?? 0) : (float) $p->stocks->sum('quantity');
         $data['price'] = (float) ($stock->sale_price ?? $p->sale_price); // effective price in branch
 
+        $data['cost_total'] = round($data['quantity'] * (float) $p->cost_price, 3); // quantity × purchase price
+
         if (! $canSeeCost) {
-            unset($data['cost_price']);
+            unset($data['cost_price'], $data['cost_total']);
             $data['stocks'] = collect($data['stocks'] ?? [])->map(fn ($s) => collect($s)->except('avg_cost'))->all();
         }
 

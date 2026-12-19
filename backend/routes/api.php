@@ -68,6 +68,10 @@ Route::prefix('v1')->group(function () {
             });
 
             Route::get('products', [V1\ProductController::class, 'index'])->middleware('permission:products.view');
+            Route::get('products/summary', [V1\ProductController::class, 'summary'])->middleware('permission:products.view');
+            Route::get('brands', [V1\BrandController::class, 'index'])->middleware('permission:products.view');
+            Route::post('brands', [V1\BrandController::class, 'store'])->middleware('permission:categories.manage');
+            Route::patch('products/{product}/status', [V1\ProductController::class, 'status'])->middleware('permission:products.update');
             Route::get('products/lookup/{code}', [V1\ProductController::class, 'lookup'])->middleware('permission:products.view');
             Route::get('products/{product}', [V1\ProductController::class, 'show'])->middleware('permission:products.view');
             Route::post('products', [V1\ProductController::class, 'store'])->middleware('permission:products.create');

@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Services\License\LicenseGuard;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
     public function index(Request $request)
     {
+        app(LicenseGuard::class)->require('inventory');
         return $this->ok(Category::query()
             ->when($request->boolean('active_only'), fn ($q) => $q->where('is_active', true))
             ->withCount('products')->orderBy('sort_order')->orderBy('name')->get());
@@ -18,6 +20,7 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
+        app(LicenseGuard::class)->require('inventory');
         $data = $this->validated($request);
 
         return $this->created(Category::create($data));
@@ -25,6 +28,7 @@ class CategoryController extends Controller
 
     public function update(Request $request, Category $category)
     {
+        app(LicenseGuard::class)->require('inventory');
         $category->update($this->validated($request, $category));
 
         return $this->ok($category, 'تم التحديث');
@@ -32,6 +36,7 @@ class CategoryController extends Controller
 
     public function destroy(Category $category)
     {
+        app(LicenseGuard::class)->require('inventory');
         if ($category->products()->exists()) {
             throw new BusinessException('لا يمكن حذف تصنيف يحتوي على منتجات', 'category_not_empty');
         }
