@@ -77,8 +77,11 @@
 
 /* cards (mobile): the whole card opens the invoice details */
 .scards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.scard { width: 100%; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1.5px solid #0f1111; border-radius: 14px; background: #fff; color: var(--c-text, #0f1111); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.scard-wrap { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1.5px solid #0f1111; border-radius: 14px; background: #fff; }
+.scard-wrap .sact .btn { flex: 1 1 auto; }
+.scard { width: 100%; display: flex; flex-direction: column; gap: var(--space-2); padding: 0; border: 0; border-radius: 10px; background: #fff; color: var(--c-text, #0f1111); font: inherit; text-align: start; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .scard:active { background: #f7fafa; }
+.scard-wrap:has(.scard.is-voided) { border-color: #888c8c; }
 .scard:focus-visible { outline: 3px solid #e47911; outline-offset: 2px; }
 .scard__top { display: flex; justify-content: space-between; align-items: center; font-weight: 800; }
 .scard__meta { display: flex; flex-direction: column; gap: 2px; color: var(--c-text-2); font-size: var(--fs-sm); }
@@ -93,7 +96,7 @@
 
 /* table rows (desktop): the whole row opens the details */
 .srow { cursor: pointer; }
-.srow__open { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #007185; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.srow__open { white-space: nowrap; padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #007185; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .srow__go { width: 1%; color: #565959; }
 .schev { display: inline-block; vertical-align: middle; }
 

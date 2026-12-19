@@ -7,10 +7,13 @@ import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
 import { AppHeader } from '../components/layout/AppHeader';
 import { EditSaleDialog } from '../components/sales/EditSaleDialog';
+import { InvoicePreviewDialog } from '../components/sales/InvoicePreviewDialog';
 import { SaleDetailsDialog } from '../components/sales/SaleDetailsDialog';
 import { SOURCE_LABELS, StatusBadge } from '../components/sales/StatusBadge';
 import { VoidDialog } from '../components/sales/VoidDialog';
+import { WhatsappDialog } from '../components/sales/WhatsappDialog';
 import { Alert } from '../components/ui/Alert';
+import type { InvoiceFormat } from '../types/pos';
 import type { Page, SaleCounts, SaleFilters, SaleRow, SaleTab } from '../types/sales';
 import { isoDate } from '../utils/print';
 
@@ -33,7 +36,7 @@ function quickRange(q: Quick): { from: string; to: string } {
 
 const fmtDate = (s: string) => new Date(s).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 
-type Modal = { kind: 'details' | 'edit' | 'void'; sale: SaleRow } | null;
+type Modal = { kind: 'view'; sale: SaleRow; format: InvoiceFormat } | { kind: 'details' | 'wa' | 'edit' | 'void'; sale: SaleRow } | null;
 
 const Chevron = (
   <svg className="schev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
@@ -88,6 +91,19 @@ export function SalesPage() {
   const clear = () => { setSearchInput(''); setQuick(''); setFilters(EMPTY); };
   const done = (msg: string) => { setModal(null); setNotice(msg); setReload((n) => n + 1); };
   const open = (s: SaleRow) => { setNotice(null); setModal({ kind: 'details', sale: s }); };
+
+  function actions(s: SaleRow) {
+    const live = s.status !== 'voided';
+    return (
+      <div className="sact" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'view', sale: s, format: 'a4' })}>عرض / A4</button>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'view', sale: s, format: '80mm' })}>80mm</button>
+        {canWa && <button type="button" className="btn btn--secondary btn--sm sact__wa" onClick={() => setModal({ kind: 'wa', sale: s })}>واتساب</button>}
+        {canEdit && live && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'edit', sale: s })}>تعديل</button>}
+        {canVoid && live && <button type="button" className="btn btn--sm btn--danger" onClick={() => setModal({ kind: 'void', sale: s })}>حذف</button>}
+      </div>
+    );
+  }
 
   const rows = result?.data ?? [];
   const meta = result?.meta;
@@ -166,7 +182,7 @@ export function SalesPage() {
                 <thead>
                   <tr>
                     <th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الكاشير</th><th>المصدر</th>
-                    <th className="num">الإجمالي</th><th className="num">المدفوع</th><th className="num">المتبقي</th><th>الحالة</th><th><span className="visually-hidden">التفاصيل</span></th>
+                    <th className="num">الإجمالي</th><th className="num">المدفوع</th><th className="num">المتبقي</th><th>الحالة</th><th>إجراءات</th><th><span className="visually-hidden">التفاصيل</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -181,6 +197,7 @@ export function SalesPage() {
                       <td className="num">{money.format(s.paid_amount)}</td>
                       <td className={`num${s.due_amount > 0 ? ' due' : ''}`}>{money.format(s.due_amount)}</td>
                       <td><StatusBadge sale={s} /></td>
+                      <td>{actions(s)}</td>
                       <td className="srow__go">{Chevron}</td>
                     </tr>
                   ))}
@@ -189,7 +206,7 @@ export function SalesPage() {
 
               <ul className="scards">
                 {rows.map((s) => (
-                  <li key={s.id}>
+                  <li key={s.id} className="scard-wrap">
                     <button type="button" className={`scard${s.status === 'voided' ? ' is-voided' : ''}`} onClick={() => open(s)} aria-label={`تفاصيل الفاتورة ${s.number}`}>
                       <span className="scard__top">
                         <span className="mono" dir="ltr">{s.number}</span>
@@ -207,6 +224,7 @@ export function SalesPage() {
                       </span>
                       <span className="scard__more">عرض التفاصيل {Chevron}</span>
                     </button>
+                    {actions(s)}
                   </li>
                 ))}
               </ul>
@@ -228,6 +246,11 @@ export function SalesPage() {
           onEdit={(sale) => setModal({ kind: 'edit', sale })} onVoid={(sale) => setModal({ kind: 'void', sale })}
           onChanged={() => setReload((n) => n + 1)} onClose={() => setModal(null)} />
       )}
+      {modal?.kind === 'view' && (
+        <InvoicePreviewDialog sale={modal.sale} initial={modal.format} canWhatsapp={canWa}
+          onWhatsapp={() => setModal({ kind: 'wa', sale: modal.sale })} onClose={() => setModal(null)} />
+      )}
+      {modal?.kind === 'wa' && <WhatsappDialog sale={modal.sale} onClose={() => setModal(null)} />}
       {modal?.kind === 'edit' && <EditSaleDialog sale={modal.sale} money={money} onClose={() => setModal(null)} onDone={() => done(`تم تعديل الفاتورة ${modal.sale.number}.`)} />}
       {modal?.kind === 'void' && <VoidDialog sale={modal.sale} money={money} onClose={() => setModal(null)} onDone={() => done(`تم إلغاء الفاتورة ${modal.sale.number} وعكس أثرها — السجل محفوظ.`)} />}
     </div>
