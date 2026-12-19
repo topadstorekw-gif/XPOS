@@ -5,6 +5,7 @@ import 'package:xpos_mobile/core/license.dart';
 import 'package:xpos_mobile/core/modules.dart';
 import 'package:xpos_mobile/core/session.dart';
 import 'package:xpos_mobile/main.dart';
+import 'package:xpos_mobile/widgets/module_tile.dart';
 
 void main() {
   test('cashier sees only RBAC modules, no money', () {
@@ -20,6 +21,12 @@ void main() {
 
   test('manager sees all modules', () {
     expect(modulesFor(DemoSessions.manager).length, modules.length);
+  });
+
+  test('balanced columns leave fewest gaps', () {
+    expect(balancedColumns(366, 18, 104, 168, 10), 3); // manager phone: 6 full rows
+    expect(balancedColumns(928, 15, 104, 168, 10), 8); // 15 tiles: 8 + 7, one gap only
+    expect(balancedColumns(928, 7, 104, 168, 10), 7); // cashier on wide screen: one row
   });
 
   test('IMEI Luhn', () {

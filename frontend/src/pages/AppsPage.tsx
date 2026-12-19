@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
 import { AppHeader } from '../components/layout/AppHeader';
+import { useBalancedColumns } from '../lib/balancedGrid';
 
 interface AppTile {
   to: string;
@@ -12,7 +13,7 @@ interface AppTile {
 }
 
 const PosIcon = (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
     <rect x="8" y="22" width="32" height="18" rx="3" />
     <path d="M14 22V10h20v12" />
     <path d="M19 15h10M15 29h4M22 29h4M29 29h4M15 34h18" />
@@ -20,14 +21,14 @@ const PosIcon = (
 );
 
 const SalesIcon = (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
     <path d="M12 6h24v36l-4-3-4 3-4-3-4 3-4-3-4 3z" />
     <path d="M18 15h12M18 22h12M18 29h7" />
   </svg>
 );
 
 const CustomersIcon = (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
     <circle cx="19" cy="16" r="7" />
     <path d="M6 40c0-7.5 5.8-12 13-12s13 4.5 13 12" />
     <path d="M31 10.5a7 7 0 0 1 0 11M35 28.5c4.3 1.6 7 5.3 7 11.5" />
@@ -35,21 +36,21 @@ const CustomersIcon = (
 );
 
 const ProductsIcon = (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
     <path d="M24 5 41 14v20L24 43 7 34V14z" />
     <path d="M7 14l17 9 17-9M24 23v20" />
   </svg>
 );
 
 const SuppliersIcon = (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
     <path d="M4 12h24v20H4zM28 19h8l7 7v6H28z" />
     <circle cx="12" cy="36" r="4" /><circle cx="35" cy="36" r="4" />
   </svg>
 );
 
 const PurchasesIcon = (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
     <path d="M5 8h6l5 22h22l4-15H14" />
     <circle cx="19" cy="38" r="3" /><circle cx="35" cy="38" r="3" />
     <path d="M27 14v10M22 19l5 5 5-5" />
@@ -57,7 +58,7 @@ const PurchasesIcon = (
 );
 
 const svg = (d: React.ReactNode) => (
-  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">{d}</svg>
+  <svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">{d}</svg>
 );
 const BranchesIcon = svg(<><path d="M6 20 24 8l18 12" /><path d="M10 18v22h28V18" /><path d="M20 40V28h8v12" /></>);
 const UsersIcon = svg(<><circle cx="18" cy="16" r="6" /><path d="M6 38c0-6.6 5.4-11 12-11 3 0 5.8.9 7.9 2.5" /><path d="M36 26l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8v-6z" /></>);
@@ -91,6 +92,8 @@ const APPS: AppTile[] = [
 export function AppsPage() {
   const session = getSession();
   const apps = APPS.filter((a) => a.permission.split('|').some((p) => can(p)));
+  // Columns chosen so the last row has the fewest gaps; a short last row is centred.
+  const { ref, cols } = useBalancedColumns<HTMLElement>(apps.length);
 
   return (
     <div className="app">
@@ -98,7 +101,7 @@ export function AppsPage() {
       <main className="launcher">
         <h1 className="launcher__hello">مرحباً، {session?.user.name}</h1>
         {apps.length ? (
-          <nav className="launcher__grid" aria-label="التطبيقات">
+          <nav ref={ref} className="launcher__grid" style={{ ['--cols' as string]: cols }} aria-label="التطبيقات">
             {apps.map((a) => (
               <Link key={a.to} to={a.to} className="tile">
                 <span className="tile__icon" style={{ background: a.color }}>{a.icon}</span>
