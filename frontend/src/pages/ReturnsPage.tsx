@@ -139,7 +139,7 @@ function SaleReturnTab({ money }: { money: Money }) {
                   {sel && (
                     <div className="rline__opts">
                       {!i.imei && i.returnable > 1 && (
-                        <input className="input input--sm" type="number" min={1} max={i.returnable} step={1} value={sel.qty} aria-label="الكمية"
+                        <input className="input input--sm" type="text" inputMode="numeric" min={1} max={i.returnable} step={1} value={sel.qty} aria-label="الكمية"
                           onChange={(e) => setPick((p) => ({ ...p, [i.id]: { ...sel, qty: Math.min(Math.max(Number(e.target.value) || 1, 1), i.returnable) } }))} />
                       )}
                       <div className="seg" role="radiogroup" aria-label="حالة المرتجع">
@@ -302,7 +302,7 @@ function PurchaseReturnTab({ money }: { money: Money }) {
               <textarea className="input" rows={2} dir="ltr" placeholder="أرقام IMEI (مسح أو لصق، كل رقم بسطر)" value={l.imeis}
                 onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, imeis: e.target.value } : x)))} />
             ) : (
-              <input className="input input--sm" type="number" min={1} value={l.quantity} aria-label="الكمية"
+              <input className="input input--sm" type="text" inputMode="numeric" min={1} value={l.quantity} aria-label="الكمية"
                 onChange={(e) => setLines((ls) => ls.map((x, j) => (j === i ? { ...x, quantity: Math.max(Number(e.target.value) || 1, 1) } : x)))} />
             )}
             <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>حذف</button>

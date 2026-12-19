@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { installLatinDigits } from './lib/latinDigits';
 import './styles/theme.css';
 import './styles/components.css';
 import './styles/auth.css';
@@ -11,6 +12,8 @@ import './styles/products.css';
 import './styles/suppliers.css';
 import './styles/admin.css';
 import './styles/ops.css';
+
+installLatinDigits();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

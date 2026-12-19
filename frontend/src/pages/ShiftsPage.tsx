@@ -63,7 +63,7 @@ export function ShiftsPage() {
             <h2>لا توجد وردية مفتوحة</h2>
             <div className="rbar">
               <div className="field"><label className="field__label" htmlFor="sh_o">الرصيد الافتتاحي (كاش بالدرج)</label>
-                <input id="sh_o" className="input" type="number" min={0} step="0.001" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></div>
+                <input id="sh_o" className="input" type="text" min={0} step="0.001" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} /></div>
               <Button onClick={open} loading={busy}>فتح وردية</Button>
             </div>
           </section>
@@ -77,7 +77,7 @@ export function ShiftsPage() {
             <Breakdown s={current} money={money} />
             <div className="shift-close">
               <div className="field"><label className="field__label" htmlFor="sh_c">الكاش المعدود فعلياً<span className="field__req">*</span></label>
-                <input id="sh_c" className="input input--big" type="number" min={0} step="0.001" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} /></div>
+                <input id="sh_c" className="input input--big" type="text" min={0} step="0.001" inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)} /></div>
               {counted !== '' && (
                 <p className={`shift-diff ${Math.abs(live) < 0.0005 ? 'shift-diff--ok' : live < 0 ? 'shift-diff--short' : 'shift-diff--over'}`}>
                   {Math.abs(live) < 0.0005 ? 'مطابق ✓' : `${live < 0 ? 'عجز' : 'زيادة'} ${money.format(Math.abs(live))}`}

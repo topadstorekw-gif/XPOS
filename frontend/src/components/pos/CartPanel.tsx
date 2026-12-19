@@ -95,7 +95,7 @@ export function CartPanel(p: Props) {
                   ) : (
                     <div className="stepper" role="group" aria-label={`كمية ${l.product.name}`}>
                       <button type="button" onClick={() => p.onQty(l.product.id, l.quantity - 1)} aria-label="إنقاص">−</button>
-                      <input type="number" inputMode="numeric" min={1} max={l.product.quantity} value={l.quantity}
+                      <input type="text" inputMode="numeric" min={1} max={l.product.quantity} value={l.quantity}
                         onChange={(e) => p.onQty(l.product.id, Number(e.target.value))} aria-label="الكمية" />
                       <button type="button" onClick={() => p.onQty(l.product.id, l.quantity + 1)}
                         disabled={l.quantity >= l.product.quantity} aria-label="زيادة">+</button>
