@@ -20,4 +20,7 @@ final class LicenseKeys
 
     /** Central server URL baked into customer builds ('' = use config) */
     public const SERVER_URL = '';
+
+    /** Random per-build secret for request-context HMAC (replaced by the build script) */
+    public const BUILD_SECRET = '__XPOS_BUILD_SECRET__';
 }

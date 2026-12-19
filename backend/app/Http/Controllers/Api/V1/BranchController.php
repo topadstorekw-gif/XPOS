@@ -39,7 +39,7 @@ class BranchController extends Controller
 
         $max = $license->maxBranches();
         if ($max !== null && Branch::query()->count() >= $max) {
-            throw new BusinessException("الترخيص يسمح بـ {$max} فرع فقط", 'license_branch_limit', 402);
+            throw new BusinessException("الترخيص يسمح بـ {$max} فرع فقط", 'license_branch_limit', 403);
         }
 
         return $this->created(Branch::create($data));

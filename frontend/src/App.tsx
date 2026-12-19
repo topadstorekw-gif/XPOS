@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
+import { LicenseLockScreen } from './components/license/LicenseLockScreen';
 
 export function App() {
   return (
@@ -10,6 +11,7 @@ export function App() {
         <Route path="/setup" element={<SetupPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      <LicenseLockScreen />
     </BrowserRouter>
   );
 }

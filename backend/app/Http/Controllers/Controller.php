@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\BusinessException;
+use App\Services\License\LicenseGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -12,6 +13,11 @@ abstract class Controller
     /** Uniform JSON envelope: { success, message, data, meta? } */
     protected function ok(mixed $data = null, ?string $message = null, int $status = 200): JsonResponse
     {
+        // License guard on every API answer (public paths excepted)
+        if (! LicenseGuard::isPublicPath(request())) {
+            app(LicenseGuard::class)->require('api');
+        }
+
         if ($data instanceof LengthAwarePaginator) {
             return response()->json([
                 'success' => true,

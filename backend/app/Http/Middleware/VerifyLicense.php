@@ -2,27 +2,28 @@
 
 namespace App\Http\Middleware;
 
-use App\Services\License\LicenseService;
+use App\Services\License\LicenseException;
+use App\Services\License\LicenseGuard;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Blocks the whole API when the license is missing, expired or suspended (HTTP 402). */
+/**
+ * License gate. Registered GLOBALLY on the "api" group in bootstrap/app.php (ionCube-encoded),
+ * and again per route group as "license" (idempotent). Establishes the signed LicenseContext that
+ * every core module requires. Locked → HTTP 423 LICENSE_LOCKED. Never touches data.
+ */
 class VerifyLicense
 {
-    public function __construct(protected LicenseService $license) {}
+    public function __construct(protected LicenseGuard $guard) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        if ($this->license->enforced()) {
-            $state = $this->license->state();
-            if (! $state['valid']) {
-                return response()->json([
-                    'success' => false,
-                    'error_code' => $state['code'],
-                    'message' => $state['message'],
-                    'license' => $state['payload'],
-                ], 402);
+        if (! LicenseGuard::isPublicPath($request)) {
+            try {
+                $this->guard->establish($request);
+            } catch (LicenseException $e) {
+                return response()->json($e->toArray(), LicenseException::STATUS);
             }
         }
 

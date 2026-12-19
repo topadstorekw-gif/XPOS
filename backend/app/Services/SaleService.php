@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Events\SaleCompleted;
 use App\Exceptions\BusinessException;
 use App\Models\Branch;
@@ -12,7 +13,6 @@ use App\Models\ProductImei;
 use App\Models\ReceiptAllocation;
 use App\Models\SaleInvoice;
 use App\Models\User;
-use App\Services\License\LicenseService;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
 
@@ -30,19 +30,18 @@ use Illuminate\Support\Facades\DB;
 class SaleService
 {
     public function __construct(
+        protected LicenseGuard $guard,
         protected InventoryService $inventory,
         protected ImeiService $imeis,
         protected CustomerAccountService $accounts,
         protected CashSessionService $cash,
         protected NumberGenerator $numbers,
         protected ActivityLogger $logger,
-        protected LicenseService $license,
     ) {}
 
     public function checkout(array $data, User $user): array
     {
-        $this->license->assertValid(); // second line of defence besides the middleware
-
+        $this->guard->require('sales');
         $result = DB::transaction(function () use ($data, $user) {
             $branch = Branch::query()->where('is_active', true)->findOrFail($data['branch_id']);
 
@@ -71,8 +70,7 @@ class SaleService
     /** Edit an issued invoice (sensitive permission): reverses its effects, then re-applies the new payload. */
     public function update(SaleInvoice $invoice, array $data, User $user): SaleInvoice
     {
-        $this->license->assertValid();
-
+        $this->guard->require('sales');
         return DB::transaction(function () use ($invoice, $data, $user) {
             $invoice = SaleInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             $this->assertEditable($invoice);
@@ -94,6 +92,7 @@ class SaleService
     /** Void (= delete) an invoice: stock and IMEIs back, payments refunded, customer debt reversed. */
     public function void(SaleInvoice $invoice, User $user, string $reason): SaleInvoice
     {
+        $this->guard->require('sales');
         return DB::transaction(function () use ($invoice, $user, $reason) {
             $invoice = SaleInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($invoice->status === SaleInvoice::VOIDED) {

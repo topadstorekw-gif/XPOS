@@ -73,9 +73,13 @@ php -r '
   $s = str_replace("__XPOS_LICENSE_PUBLIC_KEY__", $argv[2], $s);
   $s = str_replace("ENCODED_BUILD = false", "ENCODED_BUILD = true", $s);
   $s = preg_replace("/SERVER_URL = \x27\x27/", "SERVER_URL = " . var_export($argv[3], true), $s);
+  $s = str_replace("__XPOS_BUILD_SECRET__", bin2hex(random_bytes(32)), $s);
   file_put_contents($f, $s);
 ' "$KEYS" "$PUBLIC_KEY" "$SERVER_URL"
 grep -q "ENCODED_BUILD = true" "$KEYS" || { echo "ERROR: failed to patch LicenseKeys.php"; exit 1; }
+
+echo "==> 2b/6 Verify mandatory License Guard binding points (build fails if any was removed)"
+php "$ROOT/scripts/verify-license-guard.php" --root="$PLAIN" --built
 
 echo "==> 3/6 Install production dependencies"
 ( cd "$PLAIN" && composer install --no-dev --prefer-dist --optimize-autoloader --classmap-authoritative --no-interaction --quiet )
@@ -98,22 +102,24 @@ else
   copy_tree "$PLAIN" "$BUILD" --exclude "./bootstrap/app.php"
 fi
 
-echo "==> 5/6 Integrity guard (hashes of encoded license files, checked on every boot)"
-# The guard lives inside the encoded bootstrap/app.php. It refuses to boot if a protected file was
-# changed or if Composer's classmap was redirected to a fake implementation.
+echo "==> 5/6 Integrity guard (hashes of ALL encoded app files + routes + config, checked on every boot)"
+# The guard lives inside the encoded bootstrap/app.php. It refuses to boot (423 LICENSE_LOCKED, no data
+# touched) if any protected file was changed/removed or if Composer's classmap was redirected to a fake class.
 GUARD=$(php -r '
   $base = $argv[1];
-  $classes = [
-    "App\\Services\\License\\LicenseService"  => "app/Services/License/LicenseService.php",
-    "App\\Services\\License\\LicenseKeys"     => "app/Services/License/LicenseKeys.php",
-    "App\\Http\\Middleware\\VerifyLicense"    => "app/Http/Middleware/VerifyLicense.php",
-    "App\\Services\\SaleService"              => "app/Services/SaleService.php",
-    "App\\Providers\\AppServiceProvider"      => "app/Providers/AppServiceProvider.php",
-  ];
+  $files = [];
+  $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$base/app", FilesystemIterator::SKIP_DOTS));
+  foreach ($it as $f) { if ($f->getExtension() === "php") { $files[] = substr($f->getPathname(), strlen($base) + 1); } }
+  foreach (["routes/api.php", "routes/console.php", "config/xpos.php", "config/permissions.php"] as $r) { $files[] = $r; }
+  sort($files);
   $map = [];
-  foreach ($classes as $c => $rel) { $map[$c] = [$rel, hash_file("sha256", "$base/$rel")]; }
+  foreach ($files as $rel) {
+    $class = null;
+    if (str_starts_with($rel, "app/")) { $class = "App\\" . str_replace("/", "\\", substr($rel, 4, -4)); }
+    $map[$rel] = [$class, hash_file("sha256", "$base/$rel")];
+  }
   $export = var_export($map, true);
-  echo "(static function () { \$b = dirname(__DIR__); \$m = $export; \$l = \\Composer\\Autoload\\ClassLoader::getRegisteredLoaders(); \$l = reset(\$l); foreach (\$m as \$c => [\$r, \$h]) { \$p = \$b.\"/\".\$r; \$f = \$l ? \$l->findFile(\$c) : false; if (! is_file(\$p) || hash_file(\"sha256\", \$p) !== \$h || (\$f && realpath(\$f) !== realpath(\$p))) { http_response_code(503); header(\"Content-Type: application/json\"); exit(json_encode([\"success\" => false, \"error_code\" => \"integrity_failed\", \"message\" => \"XPOS: system files were modified\"])); } } })();";
+  echo "(static function () { \$b = dirname(__DIR__); \$m = $export; \$l = \\Composer\\Autoload\\ClassLoader::getRegisteredLoaders(); \$l = reset(\$l); foreach (\$m as \$r => [\$c, \$h]) { \$p = \$b.\"/\".\$r; \$f = (\$c && \$l) ? \$l->findFile(\$c) : false; if (! is_file(\$p) || hash_file(\"sha256\", \$p) !== \$h || (\$f && realpath(\$f) !== realpath(\$p))) { http_response_code(423); header(\"Content-Type: application/json\"); exit(json_encode([\"success\" => false, \"error_code\" => \"LICENSE_LOCKED\", \"reason\" => \"integrity_failed\", \"message\" => \"XPOS: system files were modified. Reinstall the official build.\"])); } } })();";
 ' "$BUILD")
 php -r '
   $f = $argv[1]; $s = file_get_contents($f);

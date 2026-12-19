@@ -26,6 +26,8 @@ final class CompanySettings
 
     public static function put(array $values): void
     {
+        app(\App\Services\License\LicenseGuard::class)->require('settings');
+
         foreach ($values as $key => $value) {
             Setting::query()->updateOrCreate(['key' => $key], ['value' => $value]);
         }
@@ -34,6 +36,8 @@ final class CompanySettings
 
     public static function forget(string $key): void
     {
+        app(\App\Services\License\LicenseGuard::class)->require('settings');
+
         Setting::query()->where('key', $key)->delete();
         self::flush();
     }

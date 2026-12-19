@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Exceptions\BusinessException;
 use App\Models\ImeiHistory;
 use App\Models\ProductImei;
@@ -11,9 +12,12 @@ use Illuminate\Support\Collection;
 
 class ImeiService
 {
+    public function __construct(protected LicenseGuard $guard) {}
+
     /** Normalise and validate a list of IMEIs (no duplicates in list or DB). */
     public function assertNew(array $imeis): array
     {
+        $this->guard->require('imei');
         $clean = array_values(array_map(fn ($i) => strtoupper(trim((string) $i)), $imeis));
 
         if (count($clean) !== count(array_unique($clean))) {
@@ -35,6 +39,7 @@ class ImeiService
      */
     public function lockAvailable(int $productId, int $branchId, array $imeis): Collection
     {
+        $this->guard->require('imei');
         $clean = array_map(fn ($i) => strtoupper(trim((string) $i)), $imeis);
 
         if (count($clean) !== count(array_unique($clean))) {
@@ -61,6 +66,7 @@ class ImeiService
 
     public function log(ProductImei $imei, string $event, ?Model $reference, ?User $user, array $extra = []): ImeiHistory
     {
+        $this->guard->require('imei');
         return ImeiHistory::create(array_merge([
             'product_imei_id' => $imei->id,
             'event' => $event,
@@ -75,6 +81,7 @@ class ImeiService
     /** Full traceability: purchase → transfers → sale → customer */
     public function trace(string $imei): array
     {
+        $this->guard->require('imei');
         $row = ProductImei::query()
             ->where('imei', $imei)->orWhere('imei2', $imei)
             ->with([

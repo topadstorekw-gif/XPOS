@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Exceptions\BusinessException;
 use App\Models\BranchStock;
 use App\Models\Product;
@@ -19,8 +20,11 @@ use Illuminate\Support\Facades\DB;
  */
 class InventoryService
 {
+    public function __construct(protected LicenseGuard $guard) {}
+
     public function lockStock(int $branchId, int $productId): BranchStock
     {
+        $this->guard->require('inventory');
         $stock = BranchStock::query()
             ->where('branch_id', $branchId)->where('product_id', $productId)
             ->lockForUpdate()->first();
@@ -41,6 +45,7 @@ class InventoryService
     /** Stock in: recalculates the branch moving average cost. */
     public function increase(int $branchId, Product $product, float $qty, float $unitCost, string $type, ?Model $reference, ?User $user, ?string $notes = null): BranchStock
     {
+        $this->guard->require('inventory');
         $stock = $this->lockStock($branchId, $product->id);
         $oldQty = (float) $stock->quantity;
         $newQty = $oldQty + $qty;
@@ -61,6 +66,7 @@ class InventoryService
     /** Stock out. Returns the unit cost (avg) used for COGS. */
     public function decrease(int $branchId, Product $product, float $qty, string $type, ?Model $reference, ?User $user, ?string $notes = null, ?bool $allowNegative = null): float
     {
+        $this->guard->require('inventory');
         $stock = $this->lockStock($branchId, $product->id);
         $allowNegative ??= (bool) config('xpos.allow_negative_stock') && ! $product->tracks_imei;
 
@@ -82,6 +88,7 @@ class InventoryService
     /** Manual correction to an absolute quantity (sensitive permission). */
     public function adjust(int $branchId, Product $product, float $newQuantity, string $reason, User $user): StockAdjustment
     {
+        $this->guard->require('inventory');
         return DB::transaction(function () use ($branchId, $product, $newQuantity, $reason, $user) {
             $stock = $this->lockStock($branchId, $product->id);
             $old = (float) $stock->quantity;

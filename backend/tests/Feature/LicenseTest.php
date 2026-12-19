@@ -27,6 +27,7 @@ class LicenseTest extends TestCase
             'xpos.license.public_key' => base64_encode(sodium_crypto_sign_publickey($pair)),
             'xpos.license.cache_path' => storage_path('framework/testing/.license-'.uniqid()),
         ]);
+        \Illuminate\Support\Facades\URL::forceRootUrl('https://pos.shop.com'); // requests hit the licensed host
     }
 
     protected function signed(array $override = []): array
@@ -54,11 +55,11 @@ class LicenseTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['username' => 'x', 'password' => 'y'])->assertStatus(422); // reached the controller
     }
 
-    public function test_suspended_license_blocks_api_with_402(): void
+    public function test_suspended_license_locks_api_with_423(): void
     {
         Http::fake(['license.test/*' => Http::response($this->signed(['status' => 'suspended']))]);
         $this->postJson('/api/v1/auth/login', ['username' => 'x', 'password' => 'y'])
-            ->assertStatus(402)->assertJsonPath('error_code', 'license_suspended');
+            ->assertStatus(423)->assertJsonPath('error_code', 'LICENSE_LOCKED')->assertJsonPath('reason', 'license_suspended');
     }
 
     public function test_forged_signature_is_rejected(): void

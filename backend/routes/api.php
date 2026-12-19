@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 | XPOS API v1  —  base: /api/v1
 |--------------------------------------------------------------------------
 | Every authenticated route passes through:
-|   license  → central license validation (HTTP 402 when blocked)
+|   license  → central license validation (HTTP 423 LICENSE_LOCKED when blocked)
 |   auth     → Sanctum bearer token
 |   active   → user / branch not disabled
 |   permission:<key> → fine-grained RBAC (HTTP 403)

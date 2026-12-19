@@ -64,6 +64,7 @@ class SetupTest extends TestCase
             'xpos.license.public_key' => base64_encode(sodium_crypto_sign_publickey($pair)),
             'xpos.license.cache_path' => storage_path('framework/testing/.license-'.uniqid()),
         ]);
+        \Illuminate\Support\Facades\URL::forceRootUrl('https://pos.shop.com');
         $sign = function (string $status) use ($pair) {
             $json = json_encode(['license_key' => 'XPOS-NEW', 'domain' => 'shop.com', 'status' => $status, 'valid_until' => now()->addHour()->toIso8601String()]);
 
@@ -77,7 +78,7 @@ class SetupTest extends TestCase
         Http::fake(['license.test/*' => function () use (&$status, $sign) {
             return Http::response($sign($status));
         }]);
-        $this->postJson('/api/v1/setup', $this->payload(['license_key' => 'xpos-new']))->assertStatus(402)->assertJsonPath('error_code', 'license_suspended');
+        $this->postJson('/api/v1/setup', $this->payload(['license_key' => 'xpos-new']))->assertStatus(422)->assertJsonPath('error_code', 'license_key_invalid')->assertJsonPath('context.reason', 'license_suspended');
         $this->assertNull(CompanySettings::get('license.key'));
         $this->assertSame(0, User::count());
 

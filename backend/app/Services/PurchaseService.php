@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Exceptions\BusinessException;
 use App\Models\Branch;
 use App\Models\Product;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 class PurchaseService
 {
     public function __construct(
+        protected LicenseGuard $guard,
         protected InventoryService $inventory,
         protected ImeiService $imeis,
         protected NumberGenerator $numbers,
@@ -29,6 +31,7 @@ class PurchaseService
      */
     public function create(array $data, User $user): PurchaseInvoice
     {
+        $this->guard->require('purchases');
         return DB::transaction(function () use ($data, $user) {
             $branch = Branch::findOrFail($data['branch_id']);
             $supplier = Supplier::query()->lockForUpdate()->findOrFail($data['supplier_id']);
@@ -98,6 +101,7 @@ class PurchaseService
     /** Cancel a purchase (sensitive). Only possible while its goods are still in stock. */
     public function cancel(PurchaseInvoice $invoice, User $user, string $reason): PurchaseInvoice
     {
+        $this->guard->require('purchases');
         if ($invoice->status === PurchaseInvoice::CANCELLED) {
             throw new BusinessException('الفاتورة ملغاة بالفعل', 'already_cancelled');
         }

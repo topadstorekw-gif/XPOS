@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Exceptions\BusinessException;
 use App\Models\Customer;
 use App\Models\CustomerLedgerEntry;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 class CustomerAccountService
 {
     public function __construct(
+        protected LicenseGuard $guard,
         protected NumberGenerator $numbers,
         protected CashSessionService $cash,
     ) {}
@@ -25,12 +27,14 @@ class CustomerAccountService
     /** Increase what the customer owes (e.g. deferred part of a sale). */
     public function debit(Customer $customer, float $amount, string $type, ?Model $reference, ?User $user, ?int $branchId = null, ?string $notes = null): CustomerLedgerEntry
     {
+        $this->guard->require('customers');
         return $this->entry($customer, $amount, 0, $type, $reference, $user, $branchId, $notes);
     }
 
     /** Decrease what the customer owes. */
     public function credit(Customer $customer, float $amount, string $type, ?Model $reference, ?User $user, ?int $branchId = null, ?string $notes = null): CustomerLedgerEntry
     {
+        $this->guard->require('customers');
         return $this->entry($customer, 0, $amount, $type, $reference, $user, $branchId, $notes);
     }
 
@@ -51,6 +55,7 @@ class CustomerAccountService
 
     public function assertCreditAllowed(Customer $customer, float $newDebt): void
     {
+        $this->guard->require('customers');
         if ($customer->credit_limit !== null && (float) $customer->balance + $newDebt > (float) $customer->credit_limit + 0.0005) {
             throw new BusinessException(
                 "تجاوز الحد الائتماني للعميل ({$customer->credit_limit})",
@@ -66,6 +71,7 @@ class CustomerAccountService
      */
     public function receive(Customer $customer, float $amount, string $method, int $branchId, User $user, ?string $reference = null, ?string $notes = null): CustomerReceipt
     {
+        $this->guard->require('customers');
         $amount = Money::round($amount);
 
         return DB::transaction(function () use ($customer, $amount, $method, $branchId, $user, $reference, $notes) {
@@ -122,6 +128,7 @@ class CustomerAccountService
     /** Statement of account with opening balance for a date range. */
     public function statement(Customer $customer, ?string $from = null, ?string $to = null): array
     {
+        $this->guard->require('customers');
         $q = CustomerLedgerEntry::query()->where('customer_id', $customer->id);
 
         $opening = 0.0;

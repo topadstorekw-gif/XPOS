@@ -13,13 +13,21 @@ class LicenseController extends Controller
     {
         $state = $license->state();
 
-        return response()->json(['success' => $state['valid'], 'data' => $state], $state['valid'] ? 200 : 402);
+        if ($state['valid']) {
+            return response()->json(['success' => true, 'data' => $state]);
+        }
+
+        return response()->json([
+            'success' => false, 'error_code' => \App\Services\License\LicenseException::CODE,
+            'reason' => $state['code'], 'message' => $state['message'], 'data' => $state,
+        ], \App\Services\License\LicenseException::STATUS);
     }
 
     /** POST /license/refresh — owner only: force a new check against the central server */
     public function refresh(Request $request, LicenseService $license)
     {
         abort_unless($request->user()?->isOwner(), 403);
+        app(\App\Services\License\LicenseGuard::class)->require('settings');
 
         return $this->ok($license->state(true));
     }

@@ -28,22 +28,12 @@ class LicenseService
 {
     protected ?array $resolved = null;
 
+    /** @var array|false|null decrypted cache memo (false = known missing) */
+    protected array|false|null $cacheMemo = null;
+
     public function enforced(): bool
     {
         return LicenseKeys::ENCODED_BUILD || (bool) config('xpos.license.enforce');
-    }
-
-    /** Throws LicenseException when the system must stop. */
-    public function assertValid(): void
-    {
-        if (! $this->enforced()) {
-            return;
-        }
-
-        $state = $this->state();
-        if (! $state['valid']) {
-            throw new LicenseException($state['message'], $state['code'], ['license' => $state]);
-        }
     }
 
     public function state(bool $forceRemote = false): array
@@ -84,6 +74,22 @@ class LicenseService
     }
 
     /** Contacts the central server; returns a verified payload or null when unreachable. */
+    /**
+     * The verified server answer currently in use: ['raw' => json string, 'data' => array].
+     * Always re-verified against the Ed25519 public key; null when absent or forged.
+     */
+    public function signedPayload(): ?array
+    {
+        $cache = $this->readCache();
+        if (! $cache) {
+            return null;
+        }
+        $raw = base64_decode((string) ($cache['payload'] ?? ''), true);
+        $data = $this->verifySigned((string) ($cache['payload'] ?? ''), (string) ($cache['signature'] ?? ''));
+
+        return $raw !== false && $data ? ['raw' => $raw, 'data' => $data] : null;
+    }
+
     public function fetchRemote(): ?array
     {
         $url = rtrim(LicenseKeys::SERVER_URL ?: (string) config('xpos.license.server_url'), '/').'/api/v1/licenses/verify';
@@ -206,16 +212,19 @@ class LicenseService
 
     protected function readCache(): ?array
     {
-        $path = config('xpos.license.cache_path');
-        if (! File::exists($path)) {
-            return null;
+        if ($this->cacheMemo !== null) {
+            return $this->cacheMemo ?: null;
         }
 
+        $path = config('xpos.license.cache_path');
         try {
-            return json_decode(Crypt::decryptString(File::get($path)), true) ?: null;
+            $data = File::exists($path) ? json_decode(Crypt::decryptString(File::get($path)), true) : null;
         } catch (\Throwable) {
-            return null;
+            $data = null;
         }
+        $this->cacheMemo = is_array($data) ? $data : false;
+
+        return $this->cacheMemo ?: null;
     }
 
     protected function writeCache(array $data): void
@@ -223,12 +232,14 @@ class LicenseService
         $path = config('xpos.license.cache_path');
         File::ensureDirectoryExists(dirname($path));
         File::put($path, Crypt::encryptString(json_encode($data)));
+        $this->cacheMemo = $data;
     }
 
     public function forgetCache(): void
     {
         File::delete(config('xpos.license.cache_path'));
         $this->resolved = null;
+        $this->cacheMemo = null;
     }
 
     // ------------------------------------------------------------------ identity
@@ -240,8 +251,14 @@ class LicenseService
 
     protected function domainMatches(string $licensed): bool
     {
+        return $this->domainMatchesHost($licensed, $this->domain());
+    }
+
+    /** "example.com" covers "example.com" and "*.example.com"; "*" covers any host. */
+    public function domainMatchesHost(string $licensed, string $host): bool
+    {
         $licensed = strtolower(trim($licensed));
-        $current = $this->domain();
+        $current = strtolower(trim($host));
 
         if ($licensed === '*') {
             return true;

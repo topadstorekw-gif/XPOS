@@ -21,7 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->api(prepend: [\App\Http\Middleware\ForceJsonResponse::class]);
+        // Global license gate on EVERY api route (public paths are whitelisted inside the middleware)
+        $middleware->api(prepend: [\App\Http\Middleware\ForceJsonResponse::class, \App\Http\Middleware\VerifyLicense::class]);
         $middleware->alias([
             'license' => \App\Http\Middleware\VerifyLicense::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
@@ -30,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (\App\Services\License\LicenseException $e) {
+            return response()->json($e->toArray(), \App\Services\License\LicenseException::STATUS);
+        });
+
         $exceptions->render(function (BusinessException $e) {
             return response()->json([
                 'success' => false,

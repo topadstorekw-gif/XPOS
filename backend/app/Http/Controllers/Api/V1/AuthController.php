@@ -17,6 +17,8 @@ class AuthController extends Controller
      */
     public function login(Request $request)
     {
+        app(\App\Services\License\LicenseGuard::class)->require('auth');
+
         $data = $request->validate([
             'username' => 'required|string',
             'password' => 'required|string',
@@ -42,6 +44,8 @@ class AuthController extends Controller
     /** GET /api/v1/auth/me */
     public function me(Request $request)
     {
+        app(\App\Services\License\LicenseGuard::class)->require('auth');
+
         return $this->ok(self::profile($request->user()));
     }
 

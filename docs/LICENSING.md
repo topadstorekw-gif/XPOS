@@ -32,12 +32,36 @@
 ## طبقات الحماية ضد التلاعب
 | الهجوم | الحماية |
 |---|---|
-| حذف الـ middleware من الملفات | `bootstrap/app.php` و`routes/` مشفرة. وحتى لو حُذف الـ middleware، يتحقق `SaleService` من الترخيص قبل كل بيع |
+| حذف الـ middleware من الملفات | `bootstrap/app.php` و`routes/` مشفرة. وحتى لو حُذف الـ middleware، كل وحدة تطلب سياقًا موقّعًا من `LicenseGuard` فتتوقف (انظر أدناه) |
 | تعطيل التحقق من `.env` | `LicenseKeys::ENCODED_BUILD = true` مثبّت في الكود المشفر، فإعداد `XPOS_LICENSE_ENFORCE` يُتجاهل |
 | خادم تراخيص مزيف | الرد يجب أن يكون موقّعًا بالمفتاح الخاص، والمفتاح العام ورابط الخادم مثبّتان في الكود المشفر |
 | تعديل ملف الكاش | التوقيع لا يطابق، فيُرفض الكاش |
-| استبدال كلاس الترخيص عبر Composer classmap | حارس سلامة داخل `bootstrap/app.php` المشفر يتحقق من بصمة SHA-256 ومسار الملفات الحساسة، ويرد بـ 503 إذا تغيّر أي شيء |
+| استبدال كلاس الترخيص عبر Composer classmap | حارس سلامة داخل `bootstrap/app.php` المشفر يتحقق من بصمة SHA-256 ومسار الملفات الحساسة، ويرد بـ 423 `LICENSE_LOCKED` (`reason=integrity_failed`) إذا تغيّر أي ملف في `app/` أو `routes/api.php` أو ملفات الإعداد |
 | نسخ النظام لدومين آخر | النطاق موقّع ويُقارن بـ `APP_URL`، مع حد لعدد التثبيتات |
+
+## حارس الترخيص على مستوى النظام (System-Wide License Guard)
+- `VerifyLicense` (أول middleware في مجموعة `api`) يستدعي `LicenseGuard::establish()`، فيُنشئ `LicenseContext` موقّعًا بـ HMAC ومربوطًا بالطلب الحالي (`request_id`). المفتاح مشتق من `BUILD_SECRET` (عشوائي لكل نسخة) + المفتاح العام + `APP_KEY`.
+- كل وحدة أساسية تستدعي `LicenseGuard::require('<module>')` قبل أي عملية: `auth`، `sales`، `purchases`، `inventory`، `imei`، `transfers`، `customers`، `cash`، `reports`، `settings`، وأيضًا `Controller::ok()` لكل رد API.
+- `require()` يتحقق في كل مرة من: وجود السياق وتوقيعه، ربطه بنفس الطلب، أن رد الخادم الموقّع لم يتغير، `expires_at` و`valid_until`، النطاق مقارنة بـ host الطلب الفعلي، و`features.disabled_modules`.
+- حذف الاستدعاء من أي مكان، أو تعديل مسار، أو تعطيل الـ middleware: باقي الوحدات لا تجد سياقًا موقّعًا فتتوقف (`context_missing` / `context_invalid`).
+- لا يوجد أي علم محلي مثل `license_valid=true`. الحالة تُبنى من رد موقّع في كل طلب.
+
+### Kill-switch بدون تدمير بيانات
+- الإجراء الوحيد المسموح: قفل كامل `423` + `error_code: LICENSE_LOCKED` + `reason`.
+- ممنوع نهائيًا: حذف قاعدة البيانات، truncate، حذف فواتير أو عملاء أو مخزون. فحص البناء يرفض أي من هذه الأوامر داخل `app/Services/License`.
+- الواجهة تعرض شاشة إيقاف كاملة تطلب تجديد الترخيص أو إعادة ربط الـ API الرسمي، مع زر إعادة التحقق (`GET /license/status`). عند التجديد يعود النظام فورًا وكل البيانات كما هي.
+
+### فحص إلزامي أثناء البناء
+`scripts/verify-license-guard.php` يعمل داخل `build-encrypted.sh` قبل التشفير، والبناء يفشل إذا:
+- حُذف استدعاء `require('<module>')` من أي دالة إلزامية.
+- لم يعد `VerifyLicense` أول middleware، أو حُذف renderer الـ 423، أو `VerifyLicense` لا يستدعي `establish`.
+- تم توسيع `PUBLIC_PATHS` أو أُضيف مسار خارج مجموعة `license` في `routes/api.php`.
+- ظهر أمر حذف بيانات داخل ملفات الترخيص.
+- (`--built`) بقي أي placeholder `__XPOS_*` أو `ENCODED_BUILD` ليس `true`.
+
+```bash
+php scripts/verify-license-guard.php --root=backend   # يدويًا
+```
 
 ## بناء نسخة العميل
 ```bash

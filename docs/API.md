@@ -31,7 +31,7 @@
 | HTTP | المعنى | ماذا يفعل التطبيق |
 |---|---|---|
 | 401 | `unauthenticated` | تسجيل الدخول من جديد |
-| 402 | `license_*` | الترخيص منتهٍ أو موقوف: اعرض شاشة "الاشتراك منتهي" واقفل التطبيق |
+| 423 | `LICENSE_LOCKED` | قفل كامل: الترخيص منتهٍ/موقوف/نطاق خاطئ/وحدة غير مرخصة/تلاعب. السبب في `reason` (`license_expired`، `license_suspended`، `license_domain`، `license_unverified`، `module_not_licensed`، `context_missing`، `context_invalid`، `integrity_failed`). اعرض شاشة الإيقاف. البيانات لا تُحذف أبدًا |
 | 403 | `forbidden` / `branch_forbidden` | لا توجد صلاحية |
 | 404 | `not_found` | العنصر غير موجود |
 | 422 | `validation_error` (مع `errors`) أو خطأ منطقي (`error_code`) | اعرض الرسالة للمستخدم |
@@ -56,7 +56,7 @@
 
 | Method | Endpoint | الوصف |
 |---|---|---|
-| GET | `/license/status` | حالة الترخيص. يرجع 200 إذا كان فعالًا و402 إذا كان موقوفًا. استدعه عند فتح التطبيق |
+| GET | `/license/status` | حالة الترخيص. يرجع 200 إذا كان فعالًا و423 `LICENSE_LOCKED` إذا كان موقوفًا. استدعه عند فتح التطبيق |
 | POST | `/license/refresh` | المالك فقط: يجبر النظام على إعادة التحقق من خادم التراخيص |
 
 ## 3. تسجيل الشركة لأول مرة (عام، بدون توكن)
@@ -89,7 +89,7 @@
 - **أخطاء متوقعة:**
   - `422 validation_error` مع `errors` لكل حقل.
   - `422 license_key_required`: الترخيص مطلوب ولم يُرسل.
-  - `402 license_*`: المفتاح غير صالح أو موقوف (و`context.field = "license_key"`).
+  - `422 license_key_invalid`: المفتاح غير صالح أو موقوف (و`context.field = "license_key"`، و`context.reason` فيه السبب).
   - `409 setup_completed`: النظام مُهيأ مسبقاً.
 - بعد التسجيل، المالك يسجل دخوله بالبريد الإلكتروني أو رقم الهاتف.
 

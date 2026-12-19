@@ -3,6 +3,14 @@ import { getToken } from '../auth/session';
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api/v1';
 
+/** Fired on every 423 LICENSE_LOCKED answer. The lock state lives only in memory and comes from the server. */
+export const LICENSE_LOCK_EVENT = 'xpos:license-locked';
+
+export interface LicenseLockDetail {
+  reason: string;
+  message: string;
+}
+
 /** Error thrown for any non-2xx response or network failure. */
 export class ApiError extends Error {
   constructor(
@@ -16,7 +24,11 @@ export class ApiError extends Error {
   }
 
   get isLicense(): boolean {
-    return this.status === 402 || this.code.startsWith('license_');
+    return this.isLocked || this.code.startsWith('license_');
+  }
+
+  get isLocked(): boolean {
+    return this.status === 423 || this.code === 'LICENSE_LOCKED';
   }
 
   get isNetwork(): boolean {
@@ -52,7 +64,12 @@ export async function request<T>(path: string, { method = 'GET', body, auth = tr
     return json.data;
   }
 
-  throw toApiError(res.status, json as ApiFailure | null);
+  const error = toApiError(res.status, json as ApiFailure | null);
+  if (error.isLocked) {
+    const reason = String((json as { reason?: unknown } | null)?.reason ?? 'license_locked');
+    window.dispatchEvent(new CustomEvent<LicenseLockDetail>(LICENSE_LOCK_EVENT, { detail: { reason, message: error.message } }));
+  }
+  throw error;
 }
 
 function toApiError(status: number, json: ApiFailure | null): ApiError {
@@ -66,6 +83,7 @@ function toApiError(status: number, json: ApiFailure | null): ApiError {
     401: 'انتهت الجلسة، يرجى تسجيل الدخول',
     403: 'ليس لديك صلاحية لتنفيذ هذه العملية',
     404: 'غير موجود',
+    423: 'تم إيقاف النظام: يرجى التحقق من الترخيص أو إعادة ربط الـ API الرسمي',
     429: 'محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى',
     500: 'حدث خطأ في الخادم، حاول لاحقاً',
   };

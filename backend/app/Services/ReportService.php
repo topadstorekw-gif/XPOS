@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Models\BranchStock;
 use App\Models\Customer;
 use App\Models\Payment;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ReportService
 {
+    public function __construct(protected LicenseGuard $guard) {}
+
     protected function range(?string $from, ?string $to): array
     {
         return [
@@ -28,6 +31,7 @@ class ReportService
     /** Sales, COGS, gross profit — per branch and total. */
     public function profit(?string $from, ?string $to, ?int $branchId): array
     {
+        $this->guard->require('reports');
         [$start, $end] = $this->range($from, $to);
 
         $rows = SaleInvoice::query()
@@ -67,6 +71,7 @@ class ReportService
     /** Inventory valuation at cost and at expected selling price. */
     public function capital(?int $branchId): array
     {
+        $this->guard->require('reports');
         // IMEI items are valued by their own cost, the rest by branch average cost
         $rows = BranchStock::query()
             ->join('products', 'products.id', '=', 'branch_stocks.product_id')
@@ -120,6 +125,7 @@ class ReportService
     /** Totals by payment method (cash, knet), deferred, and collections. */
     public function paymentMethods(?string $from, ?string $to, ?int $branchId): array
     {
+        $this->guard->require('reports');
         [$start, $end] = $this->range($from, $to);
 
         $base = Payment::query()->whereBetween('created_at', [$start, $end])
@@ -153,6 +159,7 @@ class ReportService
 
     public function stockMovements(?string $from, ?string $to, ?int $branchId, ?int $productId, ?string $type, int $perPage = 50)
     {
+        $this->guard->require('reports');
         [$start, $end] = $this->range($from, $to);
 
         return StockMovement::query()
@@ -166,6 +173,7 @@ class ReportService
 
     public function imeiReport(?int $branchId, ?string $status, ?int $productId): array
     {
+        $this->guard->require('reports');
         $base = ProductImei::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($productId, fn ($q) => $q->where('product_id', $productId));
@@ -181,6 +189,7 @@ class ReportService
     /** Quick dashboard for the manager app. */
     public function dashboard(?int $branchId): array
     {
+        $this->guard->require('reports');
         $today = $this->profit(now()->toDateString(), now()->toDateString(), $branchId)['totals'];
         $month = $this->profit(now()->startOfMonth()->toDateString(), now()->toDateString(), $branchId)['totals'];
 

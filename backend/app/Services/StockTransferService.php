@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\License\LicenseGuard;
 use App\Exceptions\BusinessException;
 use App\Models\Branch;
 use App\Models\Product;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 class StockTransferService
 {
     public function __construct(
+        protected LicenseGuard $guard,
         protected InventoryService $inventory,
         protected ImeiService $imeis,
         protected NumberGenerator $numbers,
@@ -28,6 +30,7 @@ class StockTransferService
     /** $data = [from_branch_id, to_branch_id, notes?, items: [{product_id, quantity?, imeis?: []}]] */
     public function create(array $data, User $user): StockTransfer
     {
+        $this->guard->require('transfers');
         if ((int) $data['from_branch_id'] === (int) $data['to_branch_id']) {
             throw new BusinessException('لا يمكن النقل لنفس الفرع', 'same_branch');
         }
@@ -76,11 +79,13 @@ class StockTransferService
 
     public function receive(StockTransfer $transfer, User $user): StockTransfer
     {
+        $this->guard->require('transfers');
         return $this->process($transfer, $user, true);
     }
 
     public function reject(StockTransfer $transfer, User $user, string $reason): StockTransfer
     {
+        $this->guard->require('transfers');
         return $this->process($transfer, $user, false, $reason);
     }
 

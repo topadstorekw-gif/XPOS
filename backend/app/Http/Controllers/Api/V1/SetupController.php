@@ -7,7 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
-use App\Services\License\LicenseException;
+use App\Services\License\LicenseGuard;
 use App\Services\License\LicenseService;
 use App\Support\CompanySettings;
 use Database\Seeders\PermissionSeeder;
@@ -48,7 +48,7 @@ class SetupController extends Controller
      * POST /setup
      * Creates: company settings, main branch, owner account. Returns a token (auto login).
      */
-    public function store(Request $request, LicenseService $license)
+    public function store(Request $request, LicenseService $license, LicenseGuard $guard)
     {
         $data = $request->validate([
             'company_name' => 'required|string|max:150',
@@ -76,6 +76,8 @@ class SetupController extends Controller
             }
 
             $this->activateLicense($license, $data['license_key'] ?? null);
+            // Setup runs outside the global gate: establish the signed context for this request
+            $guard->establish($request);
 
             $user = DB::transaction(function () use ($data) {
                 (new PermissionSeeder())->run();
@@ -128,17 +130,21 @@ class SetupController extends Controller
             if (! $key) {
                 throw new BusinessException('يرجى إدخال مفتاح الترخيص', 'license_key_required', 422, ['field' => 'license_key']);
             }
-            CompanySettings::put(['license.key' => strtoupper(trim($key))]);
+            // Stored before the guard can run (the key IS what unlocks the guard)
+            \App\Models\Setting::query()->updateOrCreate(['key' => 'license.key'], ['value' => strtoupper(trim($key))]);
+            CompanySettings::flush();
             $license->forgetCache();
         }
 
         $state = $license->state(true);
         if (! $state['valid']) {
             if ($key) {
-                CompanySettings::forget('license.key');
+                \App\Models\Setting::query()->where('key', 'license.key')->delete();
+                CompanySettings::flush();
                 $license->forgetCache();
             }
-            throw new LicenseException($state['message'], $state['code'], ['field' => 'license_key']);
+            // Not a running system yet → a form error on the key field, not a lock screen
+            throw new BusinessException($state['message'], 'license_key_invalid', 422, ['field' => 'license_key', 'reason' => $state['code']]);
         }
     }
 
