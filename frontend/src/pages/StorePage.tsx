@@ -11,7 +11,8 @@ import { APPS } from '../lib/appModules';
 interface Shot { id: string; title: string; desktop?: string; mobile?: string; image?: string }
 interface Showcase { version?: string; generated_at?: string; web?: Shot[]; app?: Shot[]; app_icon?: string }
 
-const WHATSAPP = (import.meta.env.VITE_STORE_WHATSAPP as string | undefined)?.replace(/\D/g, '');
+/** Placeholder until the real number is set (repo variable STORE_WHATSAPP → VITE_STORE_WHATSAPP). */
+const WHATSAPP = ((import.meta.env.VITE_STORE_WHATSAPP as string | undefined) || '96500000000').replace(/\D/g, '');
 const BASE = '/showcase/';
 /** Vendor-only screens are not advertised. */
 const MODULES = APPS.filter((a) => a.to !== '/license-admin');
