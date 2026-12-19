@@ -102,6 +102,11 @@ export interface WhatsappRow {
 }
 
 export interface BackupRow {
-  id: number; type: 'manual' | 'scheduled' | 'pre_restore' | 'restore'; status: 'success' | 'failed' | 'expired';
+  id: number; type: 'manual' | 'scheduled' | 'pre_restore' | 'restore' | 'pre_update'; status: 'success' | 'failed' | 'expired';
   size: number; tables: number; rows: number; files: number; message: string | null; created_at: string; user: { id: number; name: string } | null;
+}
+
+export interface UpdateInfo {
+  current: string; latest: string; available: boolean; notes: string; published_at: string | null; size: number | null;
+  pending_finish: boolean; writable: boolean;
 }

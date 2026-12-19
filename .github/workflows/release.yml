@@ -1,0 +1,50 @@
+name: Release (install package for in-app update)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'frontend/**', 'scripts/**', 'docs/**', '.github/workflows/release.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, sodium, zip, sqlite3, pdo_sqlite, fileinfo
+          tools: composer
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Backend tests
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --quiet
+          cp .env.example .env && php artisan key:generate --quiet
+          php artisan test
+      - name: Build package
+        run: |
+          VERSION="1.0.${{ github.run_number }}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          bash scripts/build-package.sh --version "$VERSION"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PREV=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="-10"; fi
+          git log $RANGE --no-merges --pretty='- %s' > notes.txt
+          gh release create "v$VERSION" dist/xpos-$VERSION-install.zip dist/xpos-$VERSION-install.zip.sha256 \
+            --title "XPOS $VERSION" --notes-file notes.txt --latest

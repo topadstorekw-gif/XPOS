@@ -186,6 +186,9 @@ Route::prefix('v1')->group(function () {
                 Route::post('backups', [V1\BackupController::class, 'store']);
                 Route::get('backups/{backup}/download', [V1\BackupController::class, 'download']);
                 Route::post('backups/restore', [V1\BackupController::class, 'restore']);
+                Route::get('system/update', [V1\SystemUpdateController::class, 'check']);
+                Route::post('system/update', [V1\SystemUpdateController::class, 'apply'])->middleware('throttle:sensitive');
+                Route::post('system/update/finish', [V1\SystemUpdateController::class, 'finish']);
             });
 
             Route::get('whatsapp/messages', [V1\WhatsappController::class, 'index'])->middleware('permission:sales.send_whatsapp');

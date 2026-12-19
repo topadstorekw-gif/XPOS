@@ -3,7 +3,7 @@ import { qs } from './admin';
 import type { Page } from '../types/sales';
 import type {
   AppOrderRow, AppSettings, AuditRow, BackupRow, Condition, NotificationFeed, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow,
-  SaleReturnRow, ShiftRow, ShiftSummary, WarrantyCard, WhatsappRow,
+  SaleReturnRow, ShiftRow, ShiftSummary, UpdateInfo, WarrantyCard, WhatsappRow,
 } from '../types/ops';
 
 type Meta = Page<unknown>['meta'];
@@ -57,4 +57,7 @@ export const settingsApi = {
   createBackup: () => request<BackupRow>('/backups', { method: 'POST' }),
   downloadBackup: (id: number) => requestBlob(`/backups/${id}/download`),
   restore: (body: FormData) => request<BackupRow>('/backups/restore', { method: 'POST', body }),
+  updateInfo: () => request<UpdateInfo>('/system/update'),
+  applyUpdate: () => request<{ from: string; to: string; files: number; backup_id: number }>('/system/update', { method: 'POST', body: { confirm: 'UPDATE' } }),
+  finishUpdate: () => request<{ version: string }>('/system/update/finish', { method: 'POST' }),
 };

@@ -7,15 +7,15 @@ import { can } from '../auth/RequireAuth';
 import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
-import type { AppSettings, BackupRow, WhatsappRow } from '../types/ops';
+import type { AppSettings, BackupRow, UpdateInfo, WhatsappRow } from '../types/ops';
 
-type Tab = 'print' | 'whatsapp' | 'backup';
+type Tab = 'print' | 'whatsapp' | 'backup' | 'update';
 const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const size = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 export function SettingsPage() {
   const owner = getSession()?.role.slug === 'owner';
-  const tabs = ([['print', 'العملة والطباعة', true], ['whatsapp', 'واتساب', can('sales.send_whatsapp')], ['backup', 'النسخ الاحتياطي', owner]] as [Tab, string, boolean][]).filter((t) => t[2]);
+  const tabs = ([['print', 'العملة والطباعة', true], ['whatsapp', 'واتساب', can('sales.send_whatsapp')], ['backup', 'النسخ الاحتياطي', owner], ['update', 'تحديث النظام', owner]] as [Tab, string, boolean][]).filter((t) => t[2]);
   const [tab, setTab] = useState<Tab>('print');
   return (
     <div className="app">
@@ -27,6 +27,7 @@ export function SettingsPage() {
         {tab === 'print' && <PrintTab />}
         {tab === 'whatsapp' && <WhatsappTab />}
         {tab === 'backup' && <BackupTab />}
+        {tab === 'update' && <UpdateTab />}
       </main>
     </div>
   );
@@ -127,7 +128,7 @@ function BackupTab() {
   const [confirm, setConfirm] = useState('');
   const load = useCallback(() => settingsApi.backups().then(setRes).catch((e) => setMsg({ tone: 'error', text: (e as ApiError).message })), []);
   useEffect(() => { load(); }, [load]);
-  const TYPE: Record<BackupRow['type'], string> = { manual: 'يدوية', scheduled: 'مجدولة', pre_restore: 'أمان قبل الاسترجاع', restore: 'استرجاع' };
+  const TYPE: Record<BackupRow['type'], string> = { manual: 'يدوية', scheduled: 'مجدولة', pre_restore: 'أمان قبل الاسترجاع', restore: 'استرجاع', pre_update: 'أمان قبل التحديث' };
 
   async function create() {
     setBusy(true); setMsg(null);
@@ -174,6 +175,57 @@ function BackupTab() {
           <input id="rs_c" className="input mono" dir="ltr" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
         <Button variant="secondary" onClick={() => restore()} loading={busy} disabled={!file}>استرجاع من الملف</Button>
       </div>
+    </section>
+  );
+}
+
+function UpdateTab() {
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [step, setStep] = useState<'' | 'download' | 'finish'>('');
+  const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null);
+  const load = useCallback(() => settingsApi.updateInfo().then(setInfo).catch((e) => setMsg({ tone: 'error', text: (e as ApiError).message })), []);
+  useEffect(() => { load(); }, [load]);
+
+  async function finish() {
+    setStep('finish');
+    const r = await settingsApi.finishUpdate();
+    setMsg({ tone: 'success', text: `تم تحديث النظام إلى ${r.version}. أعد فتح الصفحة.` });
+    setTimeout(() => window.location.reload(), 2500);
+  }
+  async function run() {
+    if (!info || !window.confirm(`تحديث النظام من ${info.current} إلى ${info.latest}؟ تُؤخذ نسخة احتياطية أولاً، والبيانات لا تُمس.`)) return;
+    setMsg(null); setStep('download');
+    try { await settingsApi.applyUpdate(); await finish(); }
+    catch (e) { setMsg({ tone: 'error', text: (e as ApiError).message }); setStep(''); load(); }
+  }
+  async function resume() {
+    setMsg(null);
+    try { await finish(); } catch (e) { setMsg({ tone: 'error', text: (e as ApiError).message }); setStep(''); }
+  }
+
+  return (
+    <section className="pbox">
+      {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {!info ? <p className="muted">جارٍ التحقق من التحديثات…</p> : (
+        <>
+          <p><b>النسخة الحالية:</b> <span className="mono">{info.current}</span> · <b>آخر نسخة:</b> <span className="mono">{info.latest}</span>{info.published_at && <span className="muted"> ({fmt(info.published_at)})</span>}</p>
+          {info.pending_finish && <Alert tone="warning">تم تنزيل تحديث ولم يكتمل. اضغط «إكمال التحديث».</Alert>}
+          {!info.writable && <Alert tone="error">ملفات النظام غير قابلة للكتابة. نفّذ في الطرفية مرة واحدة: <span className="mono" dir="ltr">chown -R www:www .</span> داخل مجلد النظام.</Alert>}
+          {info.available ? (
+            <>
+              <Alert tone="warning">يوجد تحديث جديد {info.latest}{info.size ? ` (${size(info.size)})` : ''}</Alert>
+              {info.notes && <pre className="muted" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{info.notes}</pre>}
+              <Button onClick={run} loading={step !== ''} disabled={!info.writable}>{step === 'download' ? 'جارٍ التنزيل والتثبيت…' : step === 'finish' ? 'جارٍ إكمال التحديث…' : 'تحديث الآن'}</Button>
+            </>
+          ) : info.pending_finish ? (
+            <Button onClick={resume} loading={step !== ''}>إكمال التحديث</Button>
+          ) : (
+            <Alert tone="success">النظام محدّث لآخر نسخة ✓</Alert>
+          )}
+          <p className="muted">قبل التحديث تُؤخذ نسخة احتياطية تلقائياً (تظهر في «النسخ الاحتياطي»). ملف ‎.env‎ ومجلد storage والبيانات لا تتغير.</p>
+          <Button variant="secondary" onClick={load} disabled={step !== ''}>تحقق مرة أخرى</Button>
+        </>
+      )}
     </section>
   );
 }

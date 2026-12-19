@@ -2,7 +2,8 @@
 # =============================================================================
 #  XPOS — install package (API + web app in one site) for aaPanel + OpenLiteSpeed
 # =============================================================================
-#  Usage:  scripts/build-package.sh [--version 1.0.0]
+#  Usage:  scripts/build-package.sh [--version 1.0.0] [--dir xpos-1.0.0]
+#          --dir: folder name inside the zip (default xpos-<version>)
 #  Output: dist/xpos-<version>-install.zip (+ .sha256)
 #
 #  The package is ready to unzip on the server and run:  bash install.sh
@@ -14,16 +15,18 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="1.0.0"
+DIRNAME=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --version) VERSION="$2"; shift 2 ;;
+    --dir) DIRNAME="$2"; shift 2 ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
 done
 
 NAME="xpos-$VERSION"
 OUT="$ROOT/build/package"
-APP="$OUT/$NAME"
+APP="$OUT/${DIRNAME:-$NAME}"
 DIST="$ROOT/dist"
 rm -rf "$OUT"
 mkdir -p "$APP" "$DIST"
@@ -87,7 +90,7 @@ cp "$ROOT/docs/INSTALL.md" "$APP/INSTALL.md"
 cp "$ROOT/docs/OPERATIONS_RUNBOOK.md" "$APP/OPERATIONS_RUNBOOK.md"
 cp "$ROOT/docs/API.md" "$APP/API.md"
 echo "$VERSION" > "$APP/VERSION"
-( cd "$OUT" && rm -f "$DIST/$NAME-install.zip" && zip -qr "$DIST/$NAME-install.zip" "$NAME" )
+( cd "$OUT" && rm -f "$DIST/$NAME-install.zip" && zip -qr "$DIST/$NAME-install.zip" "${DIRNAME:-$NAME}" )
 ( cd "$DIST" && sha256sum "$NAME-install.zip" > "$NAME-install.zip.sha256" )
 rm -rf "$OUT"
 

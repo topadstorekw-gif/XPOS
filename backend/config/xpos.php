@@ -50,6 +50,12 @@ return [
         ],
     ],
 
+    // In-app update (Settings → System update): GitHub releases of this repository
+    'update' => [
+        'repo'  => env('XPOS_UPDATE_REPO', 'topadstorekw-gif/XPOS'),
+        'token' => env('XPOS_UPDATE_TOKEN'), // only for a private repository
+    ],
+
     'license' => [
         'key'               => env('XPOS_LICENSE_KEY'),
         'server_url'        => env('XPOS_LICENSE_SERVER', 'https://license.example.com'),
