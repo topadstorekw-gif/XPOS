@@ -97,9 +97,8 @@
 /* ---------- Preview ---------- */
 .preview__seg { align-self: flex-start; }
 .preview { display: flex; justify-content: center; min-height: 60vh; padding: var(--space-3); background: #e3e6e6; border: 1px solid var(--c-border); border-radius: var(--radius-sm); overflow: auto; }
-.preview iframe { border: 1px solid #888c8c; background: #fff; height: 70vh; }
-.preview--a4 iframe { width: 100%; max-width: 860px; }
-.preview--80mm iframe { width: 340px; }
+.sdoc { position: relative; flex: 1; width: 100%; overflow: hidden; }
+.sdoc iframe { position: absolute; top: 0; right: 50%; border: 1px solid #888c8c; background: #fff; transform-origin: top center; }
 .preview__loading { align-self: center; color: var(--c-text-2); }
 .preview__foot { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 

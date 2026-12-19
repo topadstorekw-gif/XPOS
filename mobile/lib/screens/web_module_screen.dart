@@ -8,6 +8,7 @@ import '../core/config.dart';
 import '../core/modules.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import 'print_preview_screen.dart';
 import 'scanner_screen.dart';
 
 /// A module page of the system (same pages, data and permissions as the web app),
@@ -54,6 +55,8 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.white)
+      // window.XposNative.postMessage(JSON) from the web app: printing (WKWebView has no window.print)
+      ..addJavaScriptChannel('XposNative', onMessageReceived: (m) => _onNative(m.message))
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) => mounted ? setState(() => _progress = p) : null,
         onNavigationRequest: (req) {
@@ -94,6 +97,21 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     Future.delayed(const Duration(seconds: 10), () {
       if (mounted && !_shown) setState(() => _shown = true);
     });
+  }
+
+  void _onNative(String message) {
+    Map<String, dynamic> m;
+    try {
+      m = jsonDecode(message) as Map<String, dynamic>;
+    } catch (_) {
+      return;
+    }
+    if (m['type'] == 'print' && m['html'] is String && mounted) {
+      PrintPreviewScreen.open(context,
+          html: m['html'] as String,
+          title: m['title'] as String? ?? widget.module.label,
+          format: m['format'] as String?);
+    }
   }
 
   /// The page sent the user to login (session ended) or back to the launcher (no permission).

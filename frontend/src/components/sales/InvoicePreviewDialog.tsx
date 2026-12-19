@@ -7,6 +7,7 @@ import { printHtml } from '../../utils/print';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { ScaledDoc } from '../ui/ScaledDoc';
 
 interface Props {
   sale: SaleRow;
@@ -44,7 +45,7 @@ export function InvoicePreviewDialog({ sale, initial = 'a4', canWhatsapp, onWhat
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       <div className={`preview preview--${format}`} aria-busy={!html}>
-        {html ? <iframe title={`معاينة الفاتورة ${sale.number}`} srcDoc={html} /> : !error && <p className="preview__loading">جارٍ تجهيز الفاتورة…</p>}
+        {html ? <ScaledDoc title={`معاينة الفاتورة ${sale.number}`} html={html} width={format === 'a4' ? 820 : 340} /> : !error && <p className="preview__loading">جارٍ تجهيز الفاتورة…</p>}
       </div>
     </Dialog>
   );
