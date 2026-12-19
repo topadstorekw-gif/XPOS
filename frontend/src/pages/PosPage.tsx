@@ -13,7 +13,7 @@ import { HoldsDialog } from '../components/pos/HoldsDialog';
 import { ImeiDialog } from '../components/pos/ImeiDialog';
 import { PaymentDialog } from '../components/pos/PaymentDialog';
 import { ReceiptDialog } from '../components/pos/ReceiptDialog';
-import { ProductGrid } from '../components/pos/ProductGrid';
+import { ProductGrid, formatQty } from '../components/pos/ProductGrid';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, OrderType, Product } from '../types/pos';
@@ -60,6 +60,13 @@ const toPayload = (h: HeldOrder): HoldPayload => ({
 });
 
 type Notice = { tone: 'success' | 'warning' | 'error'; text: string } | null;
+
+const svgProps = { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+const CartIcon = <svg {...svgProps}><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 11.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6" /></svg>;
+const GridIcon = <svg {...svgProps}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>;
+const ChevronIcon = <svg {...svgProps} width={18} height={18}><path d="M15 6l-6 6 6 6" /></svg>;
+/** Arabic count of pieces: قطعة واحدة / قطعتان / 3 قطع / 11 قطعة */
+const pieces = (n: number) => (n <= 0 ? 'السلة فارغة' : !Number.isInteger(n) ? `${formatQty(n)} قطعة` : n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتان' : n <= 10 ? `${n} قطع` : `${n} قطعة`);
 
 export function PosPage() {
   const money = useMoney();
@@ -344,12 +351,21 @@ export function PosPage() {
         </div>
       </div>
 
-      {/* Phones: switch between the two halves */}
-      <nav className="pos__tabs" aria-label="عرض">
-        <button type="button" aria-pressed={view === 'products'} onClick={() => setView('products')}>المنتجات</button>
-        <button type="button" aria-pressed={view === 'cart'} onClick={() => setView('cart')}>
-          السلة ({count}) · {money.format(total)}
-        </button>
+      {/* Phones: floating cart bar (products) / back to products (cart) */}
+      <nav className="pos__bar" aria-label="عرض">
+        {view === 'products' ? (
+          <button type="button" className="pos__bar-btn" onClick={() => setView('cart')} aria-label={`عرض السلة، ${pieces(count)}، ${money.format(total)}`}>
+            <span className="pos__bar-ic" aria-hidden="true">{CartIcon}{count > 0 && <span className="pos__bar-badge">{formatQty(count)}</span>}</span>
+            <span className="pos__bar-tx"><b>عرض السلة</b><span>{pieces(count)}</span></span>
+            <span className="pos__bar-go"><bdi>{money.format(total)}</bdi>{ChevronIcon}</span>
+          </button>
+        ) : (
+          <button type="button" className="pos__bar-btn" onClick={() => setView('products')}>
+            <span className="pos__bar-ic" aria-hidden="true">{GridIcon}</span>
+            <span className="pos__bar-tx"><b>المنتجات</b><span>إضافة منتجات أخرى</span></span>
+            <span className="pos__bar-go pos__bar-go--ghost"><bdi>{pieces(count)}</bdi>{ChevronIcon}</span>
+          </button>
+        )}
       </nav>
 
       {dialog === 'customer' && (
