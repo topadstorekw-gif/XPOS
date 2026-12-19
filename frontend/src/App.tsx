@@ -12,6 +12,7 @@ import { AppOrdersPage } from './pages/AppOrdersPage';
 import { AuditPage } from './pages/AuditPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { StorePage } from './pages/StorePage';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
 import { AppsPage } from './pages/AppsPage';
@@ -28,6 +29,7 @@ export function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<StorePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/apps" element={<RequireAuth><AppsPage /></RequireAuth>} />

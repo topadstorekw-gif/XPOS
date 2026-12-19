@@ -12,6 +12,7 @@ import './styles/products.css';
 import './styles/suppliers.css';
 import './styles/admin.css';
 import './styles/ops.css';
+import './styles/store.css';
 
 installLatinDigits();
 

@@ -34,11 +34,18 @@ jobs:
           composer install --no-interaction --prefer-dist --quiet
           cp .env.example .env && php artisan key:generate --quiet
           php artisan test
-      - name: Build package
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Store page screenshots (web + Flutter app, from a demo system)
         run: |
-          VERSION="1.0.${{ github.run_number }}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          bash scripts/build-package.sh --version "$VERSION"
+          echo "VERSION=1.0.${{ github.run_number }}" >> "$GITHUB_ENV"
+          bash scripts/showcase/run.sh "1.0.${{ github.run_number }}"
+      - name: Build package
+        env:
+          VITE_STORE_WHATSAPP: ${{ vars.STORE_WHATSAPP }}
+        run: bash scripts/build-package.sh --version "$VERSION"
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

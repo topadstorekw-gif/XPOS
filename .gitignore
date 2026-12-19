@@ -4,3 +4,8 @@
 Thumbs.db
 /.idea
 /.vscode
+
+# generated on each release by scripts/showcase/capture.cjs
+frontend/public/showcase/
+scripts/showcase/node_modules/
+scripts/showcase/package*.json
