@@ -134,7 +134,8 @@ step "6/7 التهيئة والصلاحيات على الملفات"
 "$PHP" artisan view:cache --no-interaction >/dev/null
 WEB_USER="${WEB_USER:-www}"
 if id "$WEB_USER" >/dev/null 2>&1; then
-  chown -R "$WEB_USER:$WEB_USER" "$DIR"
+  # aaPanel locks public/.user.ini (chattr +i): skip what cannot change, never stop the install for it
+  chown -R "$WEB_USER:$WEB_USER" "$DIR" 2>/dev/null || true
 fi
 chmod -R ug+rwX storage bootstrap/cache
 green "تم"
