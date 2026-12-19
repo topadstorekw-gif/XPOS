@@ -1,10 +1,10 @@
 name: iOS IPA (unsigned, for Sideloadly)
 
+# Built only on request (tag ipa-*), never after every change.
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['mobile/**', '.github/workflows/ios-ipa.yml']
+    tags: ['ipa-*']
 
 permissions:
   contents: write
