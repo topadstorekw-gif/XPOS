@@ -500,6 +500,68 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 |---|---|---|
 | POST | `/licenses/verify` | `{ key, domain, version? }`. يعمل فقط مع `XPOS_LICENSE_SERVER_MODE=true`. يرجع `{ payload, signature }` موقّع بـ Ed25519. الحالة: `active` أو `suspended` أو `expired` أو `invalid_domain` أو `invalid` |
 
+## 11.3 المرتجعات والكفالة
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/returns/lookup?q=` | returns.view | بحث عن فاتورة برقمها أو IMEI |
+| GET | `/returns/invoice/{sale}` | returns.view | بنود الفاتورة مع الكمية المتبقية للإرجاع |
+| GET | `/returns/sales?from=&to=&branch_id=` | returns.view | سجل مرتجعات البيع، و`meta` فيه count و sum و refunded |
+| POST | `/returns/sales` | returns.sales | `{ sale_invoice_id, items:[{sale_item_id, quantity, imei?, condition: resellable\|inspection\|defective}], refund_method: cash\|knet\|credit, reason? }` |
+| GET | `/returns/purchases` | returns.view | سجل مرتجعات الشراء |
+| POST | `/returns/purchases` | returns.purchases🔒 | `{ supplier_id, branch_id, purchase_invoice_id?, items:[{product_id, quantity?, imeis?[], unit_cost?}], notes? }` |
+| GET | `/returns/warranty/{imei}` | returns.view | `sold_at`، `until`، `days_left`، `active`، والسجل |
+
+- المرتجع يخصم أولاً من المبلغ المتبقي على الفاتورة، والباقي يُرد للعميل كاش أو كي نت أو رصيد.
+- الحالة `resellable` ترجع البضاعة للمخزون. الحالة `inspection` تضع الجهاز للفحص، و`defective` تسجله معطوباً بدون إرجاعه للمخزون.
+- رموز الأخطاء (409):
+  - `return_exceeds_sold`: الكمية أكثر من المتبقي.
+  - `imei_state_conflict`: الجهاز ليس مباعاً على هذه الفاتورة.
+  - `insufficient_drawer_cash`: كاش الصندوق لا يكفي للرد.
+- الفاتورة التي عليها مرتجع لا يمكن تعديلها أو إلغاؤها (409 `invoice_has_returns`).
+- تقرير الأرباح يخصم المرتجعات، ويُرجع الحقل `returns` لكل فرع وللإجمالي.
+
+## 11.4 الورديات
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/cash-sessions?user_id=&from=&to=&review=pending\|diff` | cash.open_close / cash.view_all | |
+| GET | `/cash-sessions/{id}` | | الملخص مع `breakdown` (بيع كاش، كي نت، آجل، تحصيلات، مرتجعات، مصاريف، دفعات موردين) |
+| POST | `/cash-sessions/{id}/review` | cash.review🔒 | `{ notes? }`. يرجع 409 إذا كانت الوردية مفتوحة أو تمت مراجعتها |
+
+## 11.5 طلبات التطبيق
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| POST | `/app-orders` | sales.create | `{ uuid, branch_id, customer_id?, items:[{product_id, quantity, imeis?[]}] }`. يحجز الكمية والأجهزة. الـ uuid يمنع تكرار الطلب |
+| GET | `/app-orders?status=` | orders.manage | |
+| POST | `/app-orders/{id}/accept` | orders.manage | يفك الحجز ويحوّل الطلب إلى فاتورة. يقبل نفس بيانات الدفع في البيع |
+| POST | `/app-orders/{id}/reject` | orders.manage | `{ reason? }`. يفك الحجز |
+
+## 11.6 التنبيهات وسجل الرقابة والإعدادات والنسخ الاحتياطي
+
+| Method | Endpoint | الصلاحية | الوصف |
+|---|---|---|---|
+| GET | `/notifications` | مسجّل الدخول | أصناف ناقصة، وفواتير موردين مستحقة، ونقل معلّق، وطلبات التطبيق، وورديات فيها فرق. تُفلتر حسب الصلاحية والفرع |
+| GET | `/audit-logs?action=&scope=sensitive&user_id=&from=&to=&search=` | audit.view🔒 | سجل غير قابل للتعديل أو الحذف (قبل/بعد) |
+| GET | `/audit-logs/actions` | audit.view🔒 | أسماء العمليات |
+| GET | `/settings` | مسجّل الدخول | العملة، والتقريب، وعرض الطابعة 58/80، ورأس الفاتورة وتذييلها، و QR |
+| PUT | `/settings` | settings.manage🔒 | |
+| GET/POST | `/backups` | المالك | القائمة، أو إنشاء نسخة zip |
+| GET | `/backups/{id}/download` | المالك | |
+| POST | `/backups/{id}/restore` | المالك | `{ confirm: "RESTORE" }`. يأخذ نسخة `pre_restore` قبل الاستعادة |
+
+النسخ الاحتياطي التلقائي يعمل يومياً الساعة 03:10 عبر `php artisan xpos:backup --keep=14`، ويحتاج cron الخاص بـ `schedule:run`.
+
+## 11.7 منع التكرار (Idempotency)
+
+عمليات POST الحساسة (البيع، النقل، المشتريات، دفعات الموردين، التحصيل، المصاريف، المرتجعات، طلبات التطبيق) تقبل الهيدر `Idempotency-Key`.
+
+- تكرار نفس المفتاح يرجع نفس الرد مع الهيدر `Idempotent-Replayed: true`.
+- إذا كان الطلب الأول ما زال قيد التنفيذ: 409 `request_in_progress`.
+- إذا استُخدم نفس المفتاح مع بيانات مختلفة: 422 `idempotency_key_reused`.
+- الرد الفاشل لا يُحفظ، فيمكن إعادة المحاولة بنفس المفتاح.
+
 ## 12. الواتساب (للمطوّر)
 
 يُفعَّل من `.env`:

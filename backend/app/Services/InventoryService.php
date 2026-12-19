@@ -70,10 +70,11 @@ class InventoryService
         $stock = $this->lockStock($branchId, $product->id);
         $allowNegative ??= (bool) config('xpos.allow_negative_stock') && ! $product->tracks_imei;
 
-        if (! $allowNegative && (float) $stock->quantity + 0.0005 < $qty) {
+        $available = (float) $stock->quantity - (float) $stock->reserved_quantity;
+        if (! $allowNegative && $available + 0.0005 < $qty) {
             throw new BusinessException(
-                "الكمية غير كافية للمنتج: {$product->name} (المتوفر {$stock->quantity})",
-                'insufficient_stock', 422, ['product_id' => $product->id, 'available' => (float) $stock->quantity]
+                "الكمية غير كافية للمنتج: {$product->name} (المتوفر {$available})",
+                'insufficient_stock', 422, ['product_id' => $product->id, 'available' => $available, 'reserved' => (float) $stock->reserved_quantity]
             );
         }
 
@@ -104,7 +105,7 @@ class InventoryService
 
             $this->record($branchId, $product->id, 'adjustment', $diff, $newQuantity, (float) $stock->avg_cost, $adjustment, $user, $reason);
 
-            app(ActivityLogger::class)->log('inventory.adjusted', $adjustment, compact('old', 'newQuantity', 'reason'));
+            app(ActivityLogger::class)->change('inventory.adjusted', $adjustment, ['quantity' => $old], ['quantity' => $newQuantity], ['product_id' => $product->id, 'reason' => $reason]);
 
             return $adjustment;
         });

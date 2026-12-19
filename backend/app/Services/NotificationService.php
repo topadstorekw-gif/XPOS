@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AppOrder;
+use App\Models\BranchStock;
+use App\Models\CashSession;
+use App\Models\PurchaseInvoice;
+use App\Models\StockTransfer;
+use App\Models\User;
+use App\Services\License\LicenseGuard;
+
+/**
+ * Live notification feed computed from the data (nothing to store, nothing to get out of sync).
+ * Each type shows only with its permission and only for the user's branches.
+ */
+class NotificationService
+{
+    public const DUE_SOON_DAYS = 3;
+
+    public function __construct(protected LicenseGuard $guard) {}
+
+    public function feed(User $user, ?int $branchId): array
+    {
+        $this->guard->require('reports');
+        $branches = $branchId ? [$branchId] : ($user->hasAllBranches() ? null : $user->branchIds());
+        $scope = fn ($q, string $col = 'branch_id') => $branches ? $q->whereIn($col, $branches) : $q;
+        $items = [];
+        $counts = ['low_stock' => 0, 'supplier_due' => 0, 'transfers' => 0, 'app_orders' => 0, 'shifts' => 0];
+
+        if ($user->hasPermission('inventory.view') || $user->hasPermission('products.view')) {
+            $low = $scope(BranchStock::query(), 'branch_stocks.branch_id')
+                ->join('products', 'products.id', '=', 'branch_stocks.product_id')
+                ->where('products.is_active', true)->whereNull('products.deleted_at')
+                ->where('products.alert_quantity', '>', 0)
+                ->whereRaw('(branch_stocks.quantity - branch_stocks.reserved_quantity) <= products.alert_quantity')
+                ->with('branch:id,name')
+                ->orderBy('branch_stocks.quantity')
+                ->get(['branch_stocks.*', 'products.name as product_name', 'products.alert_quantity']);
+            $counts['low_stock'] = $low->count();
+            foreach ($low->take(15) as $s) {
+                $qty = (float) $s->quantity - (float) $s->reserved_quantity;
+                $items[] = [
+                    'key' => "low:{$s->branch_id}:{$s->product_id}:".(int) $qty, 'type' => 'low_stock',
+                    'severity' => $qty <= 0 ? 'danger' : 'warning',
+                    'title' => $qty <= 0 ? "نفد: {$s->product_name}" : "مخزون منخفض: {$s->product_name}",
+                    'body' => "المتوفر {$qty} — حد التنبيه ".(float) $s->alert_quantity.' · '.$s->branch?->name,
+                    'link' => '/products?search='.urlencode($s->product_name), 'at' => $s->updated_at,
+                ];
+            }
+        }
+
+        if ($user->hasPermission('purchases.view')) {
+            $due = $scope(PurchaseInvoice::query())->where('status', PurchaseInvoice::POSTED)
+                ->where('due_amount', '>', 0)->whereNotNull('due_date')
+                ->whereDate('due_date', '<=', now()->addDays(self::DUE_SOON_DAYS)->toDateString())
+                ->with('supplier:id,name')->orderBy('due_date')->get();
+            $counts['supplier_due'] = $due->count();
+            foreach ($due->take(15) as $inv) {
+                $late = $inv->due_date->isPast() && ! $inv->due_date->isToday();
+                $items[] = [
+                    'key' => "due:{$inv->id}:".($late ? 'late' : 'soon'), 'type' => 'supplier_due', 'severity' => $late ? 'danger' : 'warning',
+                    'title' => ($late ? 'فاتورة مورد متأخرة: ' : 'فاتورة مورد مستحقة قريباً: ').$inv->number,
+                    'body' => ($inv->supplier?->name ?? '').' · المتبقي '.number_format((float) $inv->due_amount, 3).' · الاستحقاق '.$inv->due_date->toDateString(),
+                    'link' => "/suppliers/{$inv->supplier_id}", 'at' => $inv->due_date,
+                ];
+            }
+        }
+
+        if ($user->hasPermission('transfers.process') || $user->hasPermission('transfers.view')) {
+            $transfers = $scope(StockTransfer::query(), 'to_branch_id')->where('status', StockTransfer::PENDING)
+                ->with('fromBranch:id,name', 'toBranch:id,name')->latest('id')->get();
+            $counts['transfers'] = $transfers->count();
+            foreach ($transfers->take(15) as $t) {
+                $items[] = [
+                    'key' => "trf:{$t->id}", 'type' => 'transfers', 'severity' => 'info',
+                    'title' => "نقل بانتظار الاستلام: {$t->number}",
+                    'body' => ($t->fromBranch?->name ?? '').' ← '.($t->toBranch?->name ?? ''),
+                    'link' => '/branches', 'at' => $t->created_at,
+                ];
+            }
+        }
+
+        if ($user->hasPermission('orders.manage')) {
+            $orders = $scope(AppOrder::query())->where('status', AppOrder::PENDING)->latest('id')->get();
+            $counts['app_orders'] = $orders->count();
+            foreach ($orders->take(15) as $o) {
+                $items[] = [
+                    'key' => "app:{$o->id}", 'type' => 'app_orders', 'severity' => 'info',
+                    'title' => "طلب تطبيق جديد: {$o->number}",
+                    'body' => trim(($o->customer_name ?? '').' '.($o->customer_phone ?? '')).' · '.number_format((float) $o->total, 3),
+                    'link' => '/app-orders', 'at' => $o->created_at,
+                ];
+            }
+        }
+
+        if ($user->hasPermission('cash.review')) {
+            $shifts = $scope(CashSession::query())->where('status', CashSession::CLOSED)->whereNull('reviewed_at')
+                ->where('difference', '!=', 0)->with('user:id,name')->latest('id')->get();
+            $counts['shifts'] = $shifts->count();
+            foreach ($shifts->take(10) as $s) {
+                $items[] = [
+                    'key' => "shift:{$s->id}", 'type' => 'shifts', 'severity' => (float) $s->difference < 0 ? 'danger' : 'warning',
+                    'title' => ((float) $s->difference < 0 ? 'عجز في وردية ' : 'زيادة في وردية ').($s->user?->name ?? ''),
+                    'body' => 'الفرق '.number_format((float) $s->difference, 3).' · بانتظار مراجعة المدير',
+                    'link' => '/shifts', 'at' => $s->closed_at,
+                ];
+            }
+        }
+
+        $rank = ['danger' => 0, 'warning' => 1, 'info' => 2];
+        usort($items, fn ($a, $b) => [$rank[$a['severity']], -strtotime((string) $a['at'])] <=> [$rank[$b['severity']], -strtotime((string) $b['at'])]);
+
+        return ['total' => array_sum($counts), 'counts' => $counts, 'items' => $items];
+    }
+}

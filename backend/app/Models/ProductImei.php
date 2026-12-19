@@ -13,10 +13,13 @@ class ProductImei extends Model
     public const SOLD = 'sold';
     public const RETURNED = 'returned';
     public const DEFECTIVE = 'defective';
+    public const INSPECTION = 'inspection';
+    public const RESERVED = 'reserved';
+    public const RETURNED_SUPPLIER = 'returned_supplier';
 
     protected $fillable = [
         'product_id', 'imei', 'imei2', 'serial', 'branch_id', 'status', 'cost',
-        'purchase_invoice_id', 'purchase_item_id', 'sale_invoice_id', 'sale_item_id', 'customer_id', 'sold_at',
+        'purchase_invoice_id', 'purchase_item_id', 'sale_invoice_id', 'sale_item_id', 'customer_id', 'sold_at', 'app_order_id',
     ];
 
     protected $casts = ['cost' => 'float', 'sold_at' => 'datetime'];

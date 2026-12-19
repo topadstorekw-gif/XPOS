@@ -6,6 +6,11 @@ import { BranchesPage } from './pages/BranchesPage';
 import { LicenseAdminPage } from './pages/LicenseAdminPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { UsersPage } from './pages/UsersPage';
+import { ReturnsPage } from './pages/ReturnsPage';
+import { ShiftsPage } from './pages/ShiftsPage';
+import { AppOrdersPage } from './pages/AppOrdersPage';
+import { AuditPage } from './pages/AuditPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
@@ -37,8 +42,13 @@ export function App() {
         <Route path="/purchases/new" element={<RequireAuth permission="purchases.create"><PurchaseFormPage /></RequireAuth>} />
         <Route path="/branches" element={<RequireAuth permission="branches.view"><BranchesPage /></RequireAuth>} />
         <Route path="/users" element={<RequireAuth permission="users.view"><UsersPage /></RequireAuth>} />
-        <Route path="/reports" element={<RequireAuth><ReportsPage /></RequireAuth>} />
+        <Route path="/reports" element={<RequireAuth permission="reports.profit|reports.capital"><ReportsPage /></RequireAuth>} />
         <Route path="/license-admin" element={<RequireAuth permission="licenses.manage"><LicenseAdminPage /></RequireAuth>} />
+        <Route path="/returns" element={<RequireAuth permission="returns.view"><ReturnsPage /></RequireAuth>} />
+        <Route path="/shifts" element={<RequireAuth permission="cash.open_close|cash.view_all"><ShiftsPage /></RequireAuth>} />
+        <Route path="/app-orders" element={<RequireAuth permission="orders.manage"><AppOrdersPage /></RequireAuth>} />
+        <Route path="/audit" element={<RequireAuth permission="audit.view"><AuditPage /></RequireAuth>} />
+        <Route path="/settings" element={<RequireAuth permission="settings.manage"><SettingsPage /></RequireAuth>} />
         <Route path="*" element={<Navigate to={getSession() ? '/apps' : '/login'} replace />} />
       </Routes>
       <LicenseLockScreen />

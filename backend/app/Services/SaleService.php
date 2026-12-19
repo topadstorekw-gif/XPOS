@@ -44,7 +44,10 @@ class SaleService
     {
         $this->guard->require('sales');
         $result = DB::transaction(function () use ($data, $user) {
-            $branch = Branch::query()->where('is_active', true)->findOrFail($data['branch_id']);
+            $branch = Branch::query()->findOrFail($data['branch_id']);
+            if (! $branch->is_active) {
+                throw new BusinessException('الفرع موقوف — لا يمكن البيع حالياً، والبيانات محفوظة', 'branch_inactive', 409);
+            }
 
             $invoice = new SaleInvoice([
                 'number' => $this->numbers->next('SAL', $branch),
@@ -87,7 +90,8 @@ class SaleService
             $invoice->fill(['notes' => $data['notes'] ?? $invoice->notes, 'edited_at' => now(), 'edited_by' => $user->id]);
             $this->apply($invoice, $data, $user);
 
-            $this->logger->log('sale.updated', $invoice, ['before' => $before, 'reason' => $data['edit_reason'] ?? null]);
+            $after = $invoice->fresh(['items', 'payments'])->toArray();
+            $this->logger->change('sale.updated', $invoice, $before, $after, ['reason' => $data['edit_reason'] ?? null]);
 
             return $invoice->fresh(['items.product:id,name', 'items.imei:id,imei', 'payments', 'customer:id,name,balance']);
         });
@@ -102,6 +106,9 @@ class SaleService
             if ($invoice->status === SaleInvoice::VOIDED) {
                 throw new BusinessException('الفاتورة ملغاة بالفعل', 'already_voided');
             }
+            if ((float) $invoice->returned_total > 0) {
+                throw new BusinessException('لا يمكن إلغاء فاتورة عليها مرتجعات', 'invoice_has_returns', 409);
+            }
 
             $this->reverse($invoice, $user, 'sale_void', $reason);
 
@@ -109,7 +116,7 @@ class SaleService
                 'status' => SaleInvoice::VOIDED, 'voided_at' => now(), 'voided_by' => $user->id,
                 'void_reason' => $reason, 'due_amount' => 0, 'payment_status' => SaleInvoice::PAID,
             ]);
-            $this->logger->log('sale.voided', $invoice, ['reason' => $reason, 'total' => (float) $invoice->total]);
+            $this->logger->change('sale.voided', $invoice, ['status' => SaleInvoice::COMPLETED, 'total' => (float) $invoice->total], ['status' => SaleInvoice::VOIDED], ['reason' => $reason]);
 
             return $invoice;
         });
@@ -344,6 +351,9 @@ class SaleService
     {
         if ($invoice->status !== SaleInvoice::COMPLETED) {
             throw new BusinessException('لا يمكن تعديل فاتورة ملغاة', 'invoice_voided');
+        }
+        if ((float) $invoice->returned_total > 0) {
+            throw new BusinessException('لا يمكن تعديل فاتورة عليها مرتجعات', 'invoice_has_returns', 409);
         }
         if (ReceiptAllocation::query()->where('sale_invoice_id', $invoice->id)->exists()) {
             throw new BusinessException('لا يمكن تعديل فاتورة عليها سندات قبض، قم بإلغائها وإصدار فاتورة جديدة', 'invoice_has_receipts');

@@ -22,8 +22,8 @@
   .qr svg rect, .qr svg path { fill: #000; }
 @if ($thermal)
   /* ---------------- 80mm thermal receipt (72mm printable) ---------------- */
-  @page { size: 80mm auto; margin: 0; }
-  body { width: 80mm; padding: 4mm 4mm 6mm; font-size: 12.5px; line-height: 1.45; font-weight: 500; }
+  @page { size: {{ $width }}mm auto; margin: 0; }
+  body { width: {{ $width }}mm; padding: {{ $width == 58 ? '3mm 2mm 5mm' : '4mm 4mm 6mm' }}; font-size: 12.5px; line-height: 1.45; font-weight: 500; }
   @media screen { body { margin: 12px auto; outline: 1px solid #d5d9d9; } }
   .r-head { text-align: center; }
   .r-name { font-size: 18px; font-weight: 800; line-height: 1.25; }
@@ -46,7 +46,8 @@
   .due { margin-top: 6px; padding: 5px 8px; border: 2px dashed #000; font-weight: 900; }
   .r-foot { margin-top: 8px; text-align: center; font-size: 11px; }
   .r-terms { margin-top: 6px; font-size: 10px; line-height: 1.45; text-align: center; color: #222; }
-  .r-code { margin: 8px auto 0; width: 62mm; }
+  .r-code { margin: 8px auto 0; width: {{ $width == 58 ? 48 : 62 }}mm; }
+  .r-extra { margin: 4px 0; text-align: center; font-size: 11px; white-space: pre-line; }
   .r-code .num { text-align: center; font-weight: 800; font-size: 12px; letter-spacing: 1px; margin-top: 2px; }
   .voided { margin: 6px 0; padding: 4px; border: 2px solid #000; text-align: center; font-weight: 900; font-size: 15px; }
 @else
@@ -111,6 +112,7 @@
     @if ($company['address'])<p class="r-sub">{{ $company['address'] }}</p>@endif
     @if ($company['phone'])<p class="r-sub ltr">{{ $company['phone'] }}</p>@endif
   </div>
+  @if ($header)<p class="r-extra">{{ $header }}</p>@endif
   <p class="r-title">فاتورة مبيعات</p>
   @if ($voided)<p class="voided">*** فاتورة ملغاة ***</p>@endif
 
@@ -157,6 +159,7 @@
   <div class="r-foot">
     <p><b>شكراً لتسوقكم معنا</b></p>
     <p class="r-terms">{{ $terms }}</p>
+    @if ($footer)<p class="r-extra">{{ $footer }}</p>@endif
   </div>
   <div class="r-code">
     <div class="barcode">{!! $barcode !!}</div>
@@ -180,9 +183,10 @@
           <div class="barcode">{!! $barcode !!}</div>
           @unless ($voided)<span class="status status--{{ $invoice->payment_status }}">{{ $statuses[$invoice->payment_status] ?? '' }}</span>@endunless
         </div>
-        <div class="qr" title="رابط الفاتورة">{!! $qr !!}</div>
+        @if ($showQr)<div class="qr" title="رابط الفاتورة">{!! $qr !!}</div>@endif
       </div>
     </header>
+    @if ($header)<p style="margin:8px 0;text-align:center;white-space:pre-line">{{ $header }}</p>@endif
     @if ($voided)<p class="voided">فاتورة ملغاة @if ($invoice->void_reason) — {{ $invoice->void_reason }}@endif</p>@endif
 
     <section class="boxes">
@@ -255,6 +259,7 @@
         <p class="thanks">شكراً لتعاملكم مع {{ $company['name'] }}</p>
         <h4>سياسة الاستبدال والاسترجاع</h4>
         <p>{{ $terms }}</p>
+        @if ($footer)<p style="white-space:pre-line">{{ $footer }}</p>@endif
       </div>
       <div class="sign">توقيع المستلم<span></span></div>
     </footer>

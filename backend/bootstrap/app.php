@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'license' => \App\Http\Middleware\VerifyLicense::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
             'active' => \App\Http\Middleware\EnsureUserIsActive::class,
+            'idempotent' => \App\Http\Middleware\Idempotent::class,
         ]);
         $middleware->trustProxies(at: '*');
     })

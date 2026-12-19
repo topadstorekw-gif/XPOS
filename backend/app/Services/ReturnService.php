@@ -1,0 +1,323 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\BusinessException;
+use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\Payment;
+use App\Models\Product;
+use App\Models\ProductImei;
+use App\Models\PurchaseInvoice;
+use App\Models\PurchaseReturn;
+use App\Models\SaleInvoice;
+use App\Models\SaleItem;
+use App\Models\SaleReturn;
+use App\Models\Supplier;
+use App\Models\User;
+use App\Services\License\LicenseGuard;
+use App\Support\Money;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Returns & warranty (RMA).
+ *
+ * Sales return: full or partial, per line. The returned value first clears the invoice's unpaid part,
+ * the rest is refunded cash / KNET (from the active shift) or kept as customer credit.
+ * Condition of each returned unit:
+ *   resellable → back to sellable stock (IMEI in_stock)
+ *   inspection → IMEI "inspection", not sellable until a manager releases it
+ *   defective  → IMEI "defective", out of stock
+ *
+ * Purchase return: units / IMEIs leave stock back to the supplier, the supplier balance is debited.
+ */
+class ReturnService
+{
+    public function __construct(
+        protected LicenseGuard $guard,
+        protected InventoryService $inventory,
+        protected ImeiService $imeis,
+        protected CustomerAccountService $accounts,
+        protected SupplierAccountService $suppliers,
+        protected CashSessionService $cash,
+        protected NumberGenerator $numbers,
+        protected ActivityLogger $logger,
+    ) {}
+
+    /**
+     * $data = [sale_invoice_id, refund_method: cash|knet|credit, reason, notes?,
+     *          items: [{sale_item_id, quantity?, condition: resellable|inspection|defective}]]
+     */
+    public function saleReturn(array $data, User $user): SaleReturn
+    {
+        $this->guard->require('sales');
+
+        return DB::transaction(function () use ($data, $user) {
+            $invoice = SaleInvoice::query()->lockForUpdate()->findOrFail($data['sale_invoice_id']);
+            if ($invoice->status !== SaleInvoice::COMPLETED) {
+                throw new BusinessException('لا يمكن إرجاع فاتورة ملغاة', 'invoice_voided', 409);
+            }
+            if (! $user->canAccessBranch($invoice->branch_id)) {
+                throw new BusinessException('لا تملك صلاحية الوصول لهذا الفرع', 'branch_forbidden', 403);
+            }
+
+            $items = SaleItem::query()->where('sale_invoice_id', $invoice->id)->lockForUpdate()->get()->keyBy('id');
+            $linesTotal = (float) $items->sum('line_total');
+            // Invoice-level discount spread over the lines
+            $factor = $linesTotal > 0 ? (float) $invoice->total / $linesTotal : 1;
+
+            $return = SaleReturn::create([
+                'number' => $this->numbers->next('RET', Branch::find($invoice->branch_id)),
+                'branch_id' => $invoice->branch_id, 'sale_invoice_id' => $invoice->id, 'customer_id' => $invoice->customer_id,
+                'user_id' => $user->id, 'refund_method' => $data['refund_method'], 'reason' => $data['reason'], 'notes' => $data['notes'] ?? null,
+            ]);
+
+            $total = 0.0;
+            $cost = 0.0;
+            $seen = [];
+            foreach ($data['items'] as $idx => $row) {
+                $item = $items->get((int) $row['sale_item_id'])
+                    ?? throw new BusinessException('الصنف لا يتبع هذه الفاتورة', 'item_not_in_invoice', 422, ['item' => $idx]);
+                if (isset($seen[$item->id])) {
+                    throw new BusinessException('الصنف مكرر في طلب الإرجاع', 'duplicate_item', 422, ['item' => $idx]);
+                }
+                $seen[$item->id] = true;
+
+                $left = Money::round((float) $item->quantity - (float) $item->returned_quantity);
+                $qty = $item->product_imei_id ? 1.0 : (float) ($row['quantity'] ?? $left);
+                if ($qty <= 0 || $qty > $left + 0.0005) {
+                    throw new BusinessException('الكمية المرتجعة أكبر من المتبقي في الفاتورة ('.$left.')', 'return_exceeds_sold', 409, ['item' => $idx]);
+                }
+                $condition = $row['condition'] ?? 'resellable';
+                $value = Money::round((float) $item->line_total / (float) $item->quantity * $qty * $factor);
+                $product = Product::withTrashed()->findOrFail($item->product_id);
+
+                $imei = null;
+                if ($item->product_imei_id) {
+                    $imei = ProductImei::query()->lockForUpdate()->findOrFail($item->product_imei_id);
+                    if ($imei->status !== ProductImei::SOLD || (int) $imei->sale_invoice_id !== (int) $invoice->id) {
+                        throw new BusinessException("IMEI {$imei->imei} لم يعد مرتبطاً بهذه الفاتورة", 'imei_state_conflict', 409);
+                    }
+                }
+
+                if ($condition === 'resellable') {
+                    $this->inventory->increase($invoice->branch_id, $product, $qty, (float) $item->unit_cost, 'sale_return', $return, $user, $imei?->imei);
+                }
+                if ($imei) {
+                    $imei->update([
+                        'status' => match ($condition) {
+                            'resellable' => ProductImei::IN_STOCK,
+                            'inspection' => ProductImei::INSPECTION,
+                            default => ProductImei::DEFECTIVE,
+                        },
+                        'branch_id' => $invoice->branch_id, 'sale_invoice_id' => null, 'sale_item_id' => null, 'sold_at' => null,
+                    ]);
+                    $this->imeis->log($imei, 'returned', $return, $user, [
+                        'customer_id' => $invoice->customer_id, 'notes' => "{$condition}: {$data['reason']}",
+                    ]);
+                    $imei->update(['customer_id' => null]);
+                }
+
+                $return->items()->create([
+                    'sale_item_id' => $item->id, 'product_id' => $product->id, 'product_imei_id' => $imei?->id,
+                    'quantity' => $qty, 'unit_price' => (float) $item->unit_price, 'unit_cost' => (float) $item->unit_cost,
+                    'line_total' => $value, 'condition' => $condition,
+                ]);
+                $item->update(['returned_quantity' => Money::round((float) $item->returned_quantity + $qty)]);
+                $total += $value;
+                $cost += (float) $item->unit_cost * $qty;
+            }
+
+            $total = Money::round(min($total, (float) $invoice->total - (float) $invoice->returned_total));
+            if ($total < 0) {
+                throw new BusinessException('قيمة المرتجع غير صحيحة', 'invalid_return');
+            }
+
+            // 1) clear what the customer still owes on this invoice
+            $debtReduced = Money::round(min($total, (float) $invoice->due_amount));
+            // 2) refund the rest
+            $refund = Money::round($total - $debtReduced);
+            $customer = $invoice->customer_id ? Customer::query()->lockForUpdate()->find($invoice->customer_id) : null;
+
+            if ($debtReduced > 0 && $customer) {
+                $this->accounts->credit($customer, $debtReduced, 'sale_return', $return, $user, $invoice->branch_id, $return->number);
+            }
+
+            $session = null;
+            if ($refund > 0) {
+                if ($data['refund_method'] === 'credit') {
+                    if (! $customer) {
+                        throw new BusinessException('الاسترداد كرصيد يتطلب فاتورة عليها عميل', 'customer_required');
+                    }
+                    $this->accounts->credit($customer, $refund, 'sale_return', $return, $user, $invoice->branch_id, $return->number.' — رصيد للعميل');
+                } else {
+                    $session = $this->cash->sessionFor($user, $invoice->branch_id, $data['refund_method'] === Payment::CASH);
+                    if ($data['refund_method'] === Payment::CASH && ! $session) {
+                        throw new BusinessException('يجب فتح وردية لصرف المرتجع نقداً', 'cash_session_required');
+                    }
+                    if ($data['refund_method'] === Payment::CASH) {
+                        $inDrawer = $this->cash->summary($session)['expected_cash'];
+                        if ($refund > $inDrawer + 0.0005) {
+                            throw new BusinessException('الكاش في الدرج ('.number_format($inDrawer, 3).') لا يكفي للاسترداد — استخدم كي نت أو رصيد للعميل', 'insufficient_drawer_cash', 409, ['in_drawer' => $inDrawer]);
+                        }
+                    }
+                    Payment::create([
+                        'branch_id' => $invoice->branch_id, 'user_id' => $user->id, 'cash_session_id' => $session?->id,
+                        'sale_return_id' => $return->id, 'customer_id' => $invoice->customer_id,
+                        'method' => $data['refund_method'], 'amount' => -$refund, 'reference' => $return->number,
+                    ]);
+                }
+            }
+
+            $due = Money::round((float) $invoice->due_amount - $debtReduced);
+            $invoice->update([
+                'returned_total' => Money::round((float) $invoice->returned_total + $total),
+                'due_amount' => $due,
+                'payment_status' => Money::isZero($due) ? SaleInvoice::PAID : $invoice->payment_status,
+            ]);
+            $return->update([
+                'total' => $total, 'cost_total' => Money::round($cost), 'debt_reduced' => $debtReduced,
+                'refund_amount' => $refund, 'cash_session_id' => $session?->id,
+            ]);
+
+            $this->logger->change('sale.returned', $return, ['returned_total' => (float) $invoice->getOriginal('returned_total')],
+                ['returned_total' => (float) $invoice->returned_total], ['invoice' => $invoice->number, 'refund' => $refund, 'method' => $data['refund_method']]);
+
+            return $return->load('items.product:id,name', 'items.imei:id,imei,status', 'invoice:id,number', 'customer:id,name,phone,balance');
+        });
+    }
+
+    /**
+     * $data = [supplier_id, branch_id, purchase_invoice_id?, reason, notes?,
+     *          items: [{product_id, quantity?, imeis?: [], unit_cost?}]]
+     */
+    public function purchaseReturn(array $data, User $user): PurchaseReturn
+    {
+        $this->guard->require('purchases');
+
+        return DB::transaction(function () use ($data, $user) {
+            $supplier = Supplier::query()->lockForUpdate()->findOrFail($data['supplier_id']);
+            $branch = Branch::findOrFail($data['branch_id']);
+            $invoice = null;
+            if (! empty($data['purchase_invoice_id'])) {
+                $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($data['purchase_invoice_id']);
+                if ((int) $invoice->supplier_id !== (int) $supplier->id || $invoice->status !== PurchaseInvoice::POSTED) {
+                    throw new BusinessException('فاتورة الشراء لا تتبع هذا المورد أو ملغاة', 'invoice_mismatch', 409);
+                }
+            }
+
+            $return = PurchaseReturn::create([
+                'number' => $this->numbers->next('PRT', $branch), 'branch_id' => $branch->id, 'supplier_id' => $supplier->id,
+                'purchase_invoice_id' => $invoice?->id, 'user_id' => $user->id, 'reason' => $data['reason'], 'notes' => $data['notes'] ?? null,
+            ]);
+
+            $total = 0.0;
+            foreach ($data['items'] as $idx => $row) {
+                $product = Product::withTrashed()->findOrFail($row['product_id']);
+
+                if ($product->tracks_imei) {
+                    $list = array_values(array_unique(array_map(fn ($i) => strtoupper(trim((string) $i)), $row['imeis'] ?? [])));
+                    if (! $list) {
+                        throw new BusinessException("حدد أرقام IMEI للمنتج {$product->name}", 'imei_required', 422, ['item' => $idx]);
+                    }
+                    $rows = ProductImei::query()->whereIn('imei', $list)->lockForUpdate()->get()->keyBy('imei');
+                    foreach ($list as $code) {
+                        $imei = $rows->get($code) ?? throw new BusinessException("IMEI غير موجود: {$code}", 'imei_not_found', 404);
+                        if ((int) $imei->product_id !== (int) $product->id) {
+                            throw new BusinessException("IMEI {$code} لا يتبع هذا المنتج", 'imei_product_mismatch', 409);
+                        }
+                        if ((int) $imei->branch_id !== (int) $branch->id
+                            || ! in_array($imei->status, [ProductImei::IN_STOCK, ProductImei::DEFECTIVE, ProductImei::INSPECTION], true)) {
+                            throw new BusinessException("IMEI {$code} غير متاح للإرجاع من هذا الفرع (الحالة: {$imei->status})", 'imei_unavailable', 409);
+                        }
+                        if ($invoice && (int) $imei->purchase_invoice_id !== (int) $invoice->id) {
+                            throw new BusinessException("IMEI {$code} ليس من فاتورة الشراء المحددة", 'imei_not_in_invoice', 409);
+                        }
+                        if ($imei->status === ProductImei::IN_STOCK) {
+                            $this->inventory->decrease($branch->id, $product, 1, 'purchase_return', $return, $user, $code, false);
+                        }
+                        $from = $imei->status;
+                        $imei->update(['status' => ProductImei::RETURNED_SUPPLIER]);
+                        $this->imeis->log($imei, 'returned_supplier', $return, $user, ['notes' => "{$from}: {$data['reason']}"]);
+                        $return->items()->create([
+                            'product_id' => $product->id, 'product_imei_id' => $imei->id, 'quantity' => 1,
+                            'unit_cost' => (float) $imei->cost, 'line_total' => Money::round((float) $imei->cost),
+                        ]);
+                        $total += (float) $imei->cost;
+                    }
+                } else {
+                    $qty = (float) ($row['quantity'] ?? 0);
+                    if ($qty <= 0) {
+                        throw new BusinessException('الكمية يجب أن تكون أكبر من صفر', 'invalid_quantity', 422, ['item' => $idx]);
+                    }
+                    $avg = $this->inventory->decrease($branch->id, $product, $qty, 'purchase_return', $return, $user, $data['reason'], false);
+                    $unit = Money::round(isset($row['unit_cost']) ? (float) $row['unit_cost'] : $avg);
+                    $line = Money::round($unit * $qty);
+                    $return->items()->create(['product_id' => $product->id, 'quantity' => $qty, 'unit_cost' => $unit, 'line_total' => $line]);
+                    $total += $line;
+                }
+            }
+
+            $total = Money::round($total);
+            if ($invoice) {
+                $cut = Money::round(min($total, (float) $invoice->due_amount));
+                $invoice->update(['due_amount' => Money::round((float) $invoice->due_amount - $cut)]);
+            }
+            $return->update(['total' => $total]);
+            // We owe the supplier less (or the supplier now owes us)
+            $this->suppliers->debit($supplier, $total, 'purchase_return', $return, $user, $branch->id, $return->number);
+            $this->logger->change('purchase.returned', $return, ['supplier_balance' => (float) $supplier->getOriginal('balance')],
+                ['supplier_balance' => (float) $supplier->fresh()->balance], ['total' => $total]);
+
+            return $return->load('items.product:id,name', 'items.imei:id,imei,status', 'supplier:id,name,balance');
+        });
+    }
+
+    /** Warranty card of a device: sale date, remaining days, service state, returns. */
+    public function warranty(string $code): array
+    {
+        $this->guard->require('imei');
+        $trace = $this->imeis->trace(strtoupper(trim($code)));
+        /** @var ProductImei $imei */
+        $imei = $trace['imei'];
+        $soldEvent = $imei->histories->where('event', 'sold')->last();
+        $soldAt = $imei->sold_at ?? $soldEvent?->created_at;
+        $until = $soldAt ? $imei->product?->warrantyUntil($soldAt) : null;
+        $days = $until ? (int) max(now()->startOfDay()->diffInDays($until->copy()->startOfDay(), false), 0) : null;
+
+        $returns = \App\Models\SaleReturnItem::query()->where('product_imei_id', $imei->id)
+            ->with('product:id,name')->latest('id')->get()
+            ->map(function ($r) {
+                $ret = SaleReturn::with('invoice:id,number', 'user:id,name')->find($r->sale_return_id);
+
+                return [
+                    'number' => $ret?->number, 'invoice' => $ret?->invoice?->number, 'condition' => $r->condition,
+                    'reason' => $ret?->reason, 'amount' => (float) $r->line_total, 'by' => $ret?->user?->name, 'at' => $ret?->created_at,
+                ];
+            });
+
+        $service = match ($imei->status) {
+            ProductImei::INSPECTION => 'maintenance',
+            ProductImei::DEFECTIVE => 'defective',
+            ProductImei::RETURNED_SUPPLIER => 'replacement',
+            default => null,
+        };
+
+        return [
+            'imei' => $imei->only(['id', 'imei', 'imei2', 'serial', 'status']),
+            'product' => $imei->product?->only(['id', 'name', 'warranty_period', 'warranty_unit', 'warranty_type']),
+            'customer' => $imei->customer?->only(['id', 'name', 'phone']) ?? $soldEvent?->customer?->only(['id', 'name', 'phone']),
+            'sale' => $trace['summary']['went_to'] ?? ($soldEvent ? ['date' => $soldEvent->created_at, 'sale' => ['number' => $soldEvent->reference?->number ?? null]] : null),
+            'sold_at' => $soldAt,
+            'warranty' => [
+                'has' => (bool) $imei->product?->warranty_period,
+                'until' => $until?->toDateString(),
+                'days_left' => $days,
+                'active' => $until ? $until->endOfDay()->isFuture() && $imei->status === ProductImei::SOLD : false,
+            ],
+            'service' => $service,
+            'returns' => $returns,
+            'history' => $trace['history'],
+        ];
+    }
+}

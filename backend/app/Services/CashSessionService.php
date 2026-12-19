@@ -52,20 +52,74 @@ class CashSessionService
         ]);
     }
 
+    /**
+     * Shift summary: what came in / went out by source and method, and the cash expected in the drawer.
+     * Cash sales are net of change; refunds, expenses and supplier payments are stored as negative amounts.
+     */
     public function summary(CashSession $session): array
     {
         $this->guard->require('cash');
-        $byMethod = Payment::query()->where('cash_session_id', $session->id)
-            ->selectRaw('method, SUM(amount) as total, COUNT(*) as count')->groupBy('method')->get()
-            ->mapWithKeys(fn ($r) => [$r->method => ['total' => Money::round($r->total), 'count' => (int) $r->count]]);
+        $rows = Payment::query()->where('cash_session_id', $session->id)
+            ->selectRaw("method,
+                CASE
+                    WHEN sale_return_id IS NOT NULL THEN 'returns'
+                    WHEN expense_id IS NOT NULL THEN 'expenses'
+                    WHEN supplier_payment_id IS NOT NULL THEN 'suppliers'
+                    WHEN customer_receipt_id IS NOT NULL THEN 'receipts'
+                    WHEN sale_invoice_id IS NOT NULL AND amount < 0 THEN 'voids'
+                    WHEN sale_invoice_id IS NOT NULL THEN 'sales'
+                    ELSE 'other' END AS source,
+                SUM(amount) AS total, COUNT(*) AS count")
+            ->groupBy('method', 'source')->get();
 
+        $byMethod = $rows->groupBy('method')->map(fn ($g) => ['total' => Money::round($g->sum('total')), 'count' => (int) $g->sum('count')]);
+        $bySource = [];
+        foreach ($rows as $r) {
+            $bySource[$r->source][$r->method] = Money::round((float) $r->total);
+        }
+        $pick = fn (string $src, ?string $method = null) => Money::round($method
+            ? (float) ($bySource[$src][$method] ?? 0)
+            : array_sum($bySource[$src] ?? []));
+
+        $invoices = \App\Models\SaleInvoice::query()->where('cash_session_id', $session->id)->where('status', \App\Models\SaleInvoice::COMPLETED);
         $cashIn = (float) ($byMethod['cash']['total'] ?? 0);
 
         return [
-            'session' => $session,
+            'session' => $session->loadMissing('user:id,name', 'branch:id,code,name', 'reviewer:id,name'),
             'by_method' => $byMethod,
+            'breakdown' => [
+                'sales_cash' => $pick('sales', 'cash'),
+                'sales_knet' => $pick('sales', 'knet'),
+                'sales_credit' => Money::round((float) (clone $invoices)->sum('due_amount')),
+                'invoices' => (clone $invoices)->count(),
+                'sales_total' => Money::round((float) (clone $invoices)->sum('total')),
+                'receipts_cash' => $pick('receipts', 'cash'),
+                'receipts_knet' => $pick('receipts', 'knet'),
+                'returns_cash' => $pick('returns', 'cash'),
+                'returns_knet' => $pick('returns', 'knet'),
+                'returns_total' => Money::round((float) \App\Models\SaleReturn::query()->where('cash_session_id', $session->id)->sum('total')),
+                'voids' => $pick('voids'),
+                'expenses' => $pick('expenses'),
+                'supplier_payments' => $pick('suppliers'),
+            ],
             'expected_cash' => Money::round((float) $session->opening_cash + $cashIn),
         ];
+    }
+
+    /** Manager sign-off of a closed shift (notes, e.g. explanation of a shortage). */
+    public function review(CashSession $session, User $reviewer, ?string $notes): CashSession
+    {
+        $this->guard->require('cash');
+        if ($session->status !== CashSession::CLOSED) {
+            throw new BusinessException('لا يمكن مراجعة وردية مفتوحة', 'cash_session_open', 409);
+        }
+        if ($session->reviewed_at) {
+            throw new BusinessException('تمت مراجعة هذه الوردية مسبقاً', 'already_reviewed', 409);
+        }
+        $session->update(['reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_notes' => $notes]);
+        app(ActivityLogger::class)->change('cash.reviewed', $session, null, ['difference' => $session->difference], ['notes' => $notes]);
+
+        return $session->load('reviewer:id,name');
     }
 
     public function close(CashSession $session, float $countedCash, ?string $notes = null): CashSession
@@ -77,6 +131,10 @@ class CashSessionService
 
         return DB::transaction(function () use ($session, $countedCash, $notes) {
             $expected = $this->summary($session)['expected_cash'];
+            $session = CashSession::query()->lockForUpdate()->findOrFail($session->id);
+            if ($session->status !== CashSession::OPEN) {
+                throw new BusinessException('الصندوق مغلق بالفعل', 'cash_session_closed', 409);
+            }
             $session->update([
                 'closed_at' => now(),
                 'expected_cash' => $expected,
@@ -85,6 +143,9 @@ class CashSessionService
                 'status' => CashSession::CLOSED,
                 'notes' => $notes ?? $session->notes,
             ]);
+
+            app(ActivityLogger::class)->change('cash.closed', $session, ['status' => CashSession::OPEN],
+                ['status' => CashSession::CLOSED, 'expected' => $expected, 'counted' => (float) $session->counted_cash, 'difference' => (float) $session->difference]);
 
             return $session;
         });

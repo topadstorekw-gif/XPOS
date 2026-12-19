@@ -98,7 +98,7 @@ export interface HeldOrderDto {
   held_at: string;
   user: { id: number; name: string } | null;
   customer: Customer | null;
-  items: { product_id: number; quantity: number; imeis: string[]; product: Product | null }[];
+  items: { product_id: number; quantity: number; imeis: string[]; unavailable_imeis?: string[]; product: Product | null }[];
 }
 
 /** POST /held-orders */

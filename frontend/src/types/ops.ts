@@ -1,0 +1,107 @@
+/** Returns & warranty, shifts, app orders, notifications, audit, settings, backups */
+
+export type Condition = 'resellable' | 'inspection' | 'defective';
+export type RefundMethod = 'cash' | 'knet' | 'credit';
+
+export interface ReturnLookupRow {
+  id: number; number: string; total: number; returned_total: number; due_amount: number; created_at: string;
+  customer: { id: number; name: string; phone: string | null } | null; branch: { id: number; name: string } | null;
+}
+
+export interface ReturnableItem {
+  id: number; product_id: number; quantity: number; returned_quantity: number; returnable: number;
+  unit_price: number; discount: number; line_total: number;
+  product: { id: number; name: string; barcode: string | null } | null;
+  imei: { id: number; imei: string; status: string } | null;
+}
+
+export interface ReturnInvoice {
+  invoice: {
+    id: number; number: string; total: number; paid_amount: number; due_amount: number; returned_total: number; created_at: string;
+    customer: { id: number; name: string; phone: string | null; balance: number } | null; branch: { id: number; name: string }; user: { id: number; name: string } | null;
+    items: ReturnableItem[];
+  };
+  returns: SaleReturnRow[];
+}
+
+export interface SaleReturnRow {
+  id: number; number: string; total: number; refund_method: RefundMethod; refund_amount: number; debt_reduced: number; reason: string; created_at: string;
+  invoice?: { id: number; number: string } | null; customer?: { id: number; name: string; phone: string | null } | null;
+  user?: { id: number; name: string } | null; branch?: { id: number; name: string } | null;
+  items: { id: number; quantity: number; line_total: number; condition: Condition; product: { id: number; name: string } | null; imei: { id: number; imei: string } | null }[];
+}
+
+export interface PurchaseReturnRow {
+  id: number; number: string; total: number; reason: string; created_at: string;
+  supplier: { id: number; name: string } | null; invoice: { id: number; number: string } | null; user: { id: number; name: string } | null;
+  items: { id: number; quantity: number; unit_cost: number; line_total: number; product: { id: number; name: string } | null; imei: { id: number; imei: string } | null }[];
+}
+
+export interface WarrantyCard {
+  imei: { id: number; imei: string; imei2: string | null; serial: string | null; status: string };
+  product: { id: number; name: string; warranty_period: number | null; warranty_unit: string | null; warranty_type: string | null } | null;
+  customer: { id: number; name: string; phone: string | null } | null;
+  sale: { sale?: { id?: number; number: string } | null; branch?: string; cashier?: string; date?: string } | null;
+  sold_at: string | null;
+  warranty: { has: boolean; until: string | null; days_left: number | null; active: boolean };
+  service: 'maintenance' | 'defective' | 'replacement' | null;
+  returns: { number: string; invoice: string; condition: Condition; reason: string; amount: number; by: string; at: string }[];
+  history: { id: number; event: string; created_at: string; notes: string | null; user?: { name: string } | null; branch?: { name: string } | null }[];
+}
+
+export interface ShiftRow {
+  id: number; branch_id: number; user_id: number; opened_at: string; closed_at: string | null; status: 'open' | 'closed';
+  opening_cash: number; expected_cash: number | null; counted_cash: number | null; difference: number | null; notes: string | null;
+  reviewed_at: string | null; review_notes: string | null;
+  user?: { id: number; name: string } | null; branch?: { id: number; name: string } | null; reviewer?: { id: number; name: string } | null;
+}
+
+export interface ShiftSummary {
+  session: ShiftRow;
+  by_method: Record<string, { total: number; count: number }>;
+  breakdown: {
+    sales_cash: number; sales_knet: number; sales_credit: number; invoices: number; sales_total: number;
+    receipts_cash: number; receipts_knet: number; returns_cash: number; returns_knet: number; returns_total: number;
+    voids: number; expenses: number; supplier_payments: number;
+  };
+  expected_cash: number;
+}
+
+export interface AppOrderRow {
+  id: number; number: string; uuid: string; status: 'pending' | 'accepted' | 'rejected'; order_type: 'pickup' | 'delivery';
+  customer_name: string | null; customer_phone: string | null; delivery_address: string | null; total: number; notes: string | null;
+  reject_reason: string | null; created_at: string; decided_at: string | null;
+  items: { product_id: number; name: string; quantity: number; unit_price: number; imeis: string[] }[];
+  branch?: { id: number; name: string } | null; customer?: { id: number; name: string; phone: string | null } | null;
+  invoice?: { id: number; number: string } | null; decider?: { id: number; name: string } | null;
+}
+
+export interface NotificationItem {
+  key: string; type: 'low_stock' | 'supplier_due' | 'transfers' | 'app_orders' | 'shifts';
+  severity: 'danger' | 'warning' | 'info'; title: string; body: string; link: string; at: string | null;
+}
+export interface NotificationFeed {
+  total: number; counts: Record<NotificationItem['type'], number>; items: NotificationItem[];
+}
+
+export interface AuditRow {
+  id: number; action: string; subject_type: string | null; subject_id: number | null; ip_address: string | null; created_at: string;
+  properties: { before?: unknown; after?: unknown; [k: string]: unknown } | null;
+  user: { id: number; name: string } | null; branch: { id: number; name: string } | null;
+}
+
+export interface AppSettings {
+  'company.currency': string; 'money.decimals': number; 'money.rounding': string; 'printer.width': string;
+  'invoice.header': string; 'invoice.footer': string; 'invoice.terms': string; 'invoice.show_qr': boolean; 'invoice.default_format': '80mm' | 'a4';
+  whatsapp: { driver: string; enabled: boolean };
+}
+
+export interface WhatsappRow {
+  id: number; phone: string; status: string; attempts: number; provider: string; sale_invoice_id: number | null; created_at: string; sent_at: string | null;
+  response: unknown;
+}
+
+export interface BackupRow {
+  id: number; type: 'manual' | 'scheduled' | 'pre_restore' | 'restore'; status: 'success' | 'failed' | 'expired';
+  size: number; tables: number; rows: number; files: number; message: string | null; created_at: string; user: { id: number; name: string } | null;
+}

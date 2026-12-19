@@ -80,7 +80,7 @@ $bindings = [
     'app/Http/Controllers/Api/V1/BrandController.php' => ['inventory', ['index', 'store']],
     'app/Http/Controllers/Api/V1/CategoryController.php' => ['inventory', ['index', 'store', 'update', 'destroy']],
     'app/Http/Controllers/Api/V1/ImeiController.php' => ['imei', ['index', 'history', 'updateStatus']],
-    'app/Services/CashSessionService.php' => ['cash', ['current', 'sessionFor', 'open', 'summary', 'close']],
+    'app/Services/CashSessionService.php' => ['cash', ['current', 'sessionFor', 'open', 'summary', 'review', 'close']],
     'app/Services/ReportService.php' => ['reports', ['profit', 'capital', 'capitalBreakdown', 'paymentMethods', 'stockMovements', 'imeiReport', 'dashboard']],
     'app/Http/Controllers/Api/V1/AuthController.php' => ['auth', ['login', 'me']],
     'app/Http/Controllers/Api/V1/LicenseController.php' => ['settings', ['refresh']],
@@ -92,6 +92,15 @@ $bindings = [
     'app/Http/Controllers/Api/V1/ExpenseController.php' => ['reports', ['index', 'store', 'destroy']],
     'app/Services/License/LicenseAdminService.php' => ['settings', ['create', 'update', 'setStatus', 'renew', 'regenerate']],
     'app/Http/Controllers/Api/V1/LicenseAdminController.php' => ['settings', ['owner']],
+    'app/Services/ReturnService.php' => ['sales', ['saleReturn']],
+    'app/Http/Controllers/Api/V1/ReturnController.php' => ['sales', ['lookup', 'invoice', 'sales', 'storeSale']],
+    'app/Services/AppOrderService.php' => ['sales', ['create', 'accept', 'reject']],
+    'app/Http/Controllers/Api/V1/AppOrderController.php' => ['sales', ['index', 'store', 'accept', 'reject']],
+    'app/Services/NotificationService.php' => ['reports', ['feed']],
+    'app/Http/Controllers/Api/V1/AuditLogController.php' => ['settings', ['index', 'actions']],
+    'app/Http/Controllers/Api/V1/SettingsController.php' => ['settings', ['show', 'update']],
+    'app/Services/BackupService.php' => ['settings', ['create', 'path', 'restore']],
+    'app/Http/Controllers/Api/V1/BackupController.php' => ['settings', ['owner']],
 ];
 
 foreach ($bindings as $file => [$module, $methods]) {

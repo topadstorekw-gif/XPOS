@@ -62,6 +62,11 @@ const svg = (d: React.ReactNode) => (
 const BranchesIcon = svg(<><path d="M6 20 24 8l18 12" /><path d="M10 18v22h28V18" /><path d="M20 40V28h8v12" /></>);
 const UsersIcon = svg(<><circle cx="18" cy="16" r="6" /><path d="M6 38c0-6.6 5.4-11 12-11 3 0 5.8.9 7.9 2.5" /><path d="M36 26l7 3v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8v-6z" /></>);
 const ReportsIcon = svg(<><path d="M8 40V8" /><path d="M8 40h32" /><rect x="14" y="24" width="6" height="12" /><rect x="24" y="16" width="6" height="20" /><rect x="34" y="10" width="6" height="26" /></>);
+const ReturnsIcon = svg(<><path d="M10 14 4 20l6 6" /><path d="M4 20h24a12 12 0 0 1 0 24h-6" /><path d="M30 6l8 4v8c0 5-3.5 8-8 10" /></>);
+const ShiftsIcon = svg(<><rect x="6" y="18" width="36" height="22" rx="3" /><path d="M6 26h36" /><circle cx="24" cy="10" r="6" /><path d="M24 7v3l2 2" /><path d="M14 33h6" /></>);
+const OrdersIcon = svg(<><rect x="14" y="4" width="20" height="40" rx="4" /><path d="M21 38h6" /><path d="M19 14h10M19 20h10M19 26h6" /></>);
+const AuditIcon = svg(<><path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V10z" /><path d="M17 23l5 5 9-10" /></>);
+const SettingsIcon = svg(<><circle cx="24" cy="24" r="6" /><path d="M24 4v6M24 38v6M4 24h6M38 24h6M9.9 9.9l4.2 4.2M33.9 33.9l4.2 4.2M9.9 38.1l4.2-4.2M33.9 14.1l4.2-4.2" /></>);
 const LicenseIcon = svg(<><circle cx="16" cy="24" r="8" /><path d="M24 24h18v6M36 24v5" /><path d="M14 22h4" /></>);
 
 /** Apps are added step by step; each tile shows only with its permission. */
@@ -75,6 +80,11 @@ const APPS: AppTile[] = [
   { to: '/branches', label: 'الفروع', permission: 'branches.view', color: '#146eb4', icon: BranchesIcon },
   { to: '/users', label: 'المستخدمون والصلاحيات', permission: 'users.view', color: '#37475a', icon: UsersIcon },
   { to: '/reports', label: 'التقارير المالية', permission: 'reports.profit|reports.capital', color: '#1b7f3b', icon: ReportsIcon },
+  { to: '/returns', label: 'المرتجعات والكفالة', permission: 'returns.view', color: '#c45500', icon: ReturnsIcon },
+  { to: '/shifts', label: 'الورديات والصندوق', permission: 'cash.open_close|cash.view_all', color: '#0f6e6e', icon: ShiftsIcon },
+  { to: '/app-orders', label: 'طلبات التطبيق', permission: 'orders.manage', color: '#7b3f00', icon: OrdersIcon },
+  { to: '/audit', label: 'سجل الرقابة', permission: 'audit.view', color: '#4a4f57', icon: AuditIcon },
+  { to: '/settings', label: 'الإعدادات', permission: 'settings.manage', color: '#565959', icon: SettingsIcon },
   { to: '/license-admin', label: 'التراخيص', permission: 'licenses.manage', color: '#232f3e', icon: LicenseIcon },
 ];
 

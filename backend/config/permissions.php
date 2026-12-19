@@ -59,6 +59,15 @@ return [
         // Cash register
         'cash.open_close'        => ['cash', 'فتح وإغلاق الصندوق', false],
         'cash.view_all'          => ['cash', 'عرض صناديق جميع المستخدمين', false],
+        'cash.review'            => ['cash', 'مراجعة الورديات واعتماد العجز / الزيادة', true],
+
+        // Returns & warranty
+        'returns.view'           => ['returns', 'عرض المرتجعات وفحص الكفالة', false],
+        'returns.sales'          => ['returns', 'تسجيل مرتجع مبيعات واسترداد', false],
+        'returns.purchases'      => ['returns', 'إرجاع بضاعة للمورد', true],
+
+        // App orders
+        'orders.manage'          => ['sales', 'قبول / رفض طلبات التطبيق', false],
 
         // Customers
         'customers.view'         => ['customers', 'عرض العملاء', false],
@@ -77,6 +86,7 @@ return [
 
         // Settings
         'settings.manage'        => ['settings', 'إعدادات النظام', true],
+        'audit.view'             => ['settings', 'سجل الرقابة (العمليات الحساسة)', true],
         'licenses.manage'        => ['settings', 'لوحة التراخيص والتحكم المركزي (المالك فقط)', true],
     ],
 
@@ -102,6 +112,7 @@ return [
                 'suppliers.view', 'suppliers.manage', 'suppliers.payments', 'purchases.view', 'purchases.create',
                 'sales.view', 'customers.view', 'customers.statement',
                 'reports.sales', 'reports.profit', 'reports.inventory', 'expenses.view', 'expenses.manage',
+                'returns.view', 'returns.purchases', 'cash.view_all',
             ],
         ],
         'cashier' => [
@@ -110,7 +121,7 @@ return [
                 'products.view', 'inventory.view', 'imei.view',
                 'transfers.view',
                 'sales.view', 'sales.create', 'sales.discount', 'sales.credit', 'sales.send_whatsapp', 'sales.hold',
-                'cash.open_close',
+                'cash.open_close', 'returns.view', 'orders.manage',
                 'customers.view', 'customers.manage', 'customers.statement', 'receipts.create',
             ],
         ],

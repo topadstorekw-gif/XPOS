@@ -60,9 +60,16 @@ class ProductService
         }
 
         return DB::transaction(function () use ($product, $fields, $stock, $user, $branchId) {
+            $original = $product->only(array_keys($fields));
             $product->update($fields);
+            $changed = array_keys(array_diff_key($product->getChanges(), ['updated_at' => 1]));
+            if ($changed) {
+                $this->logger->change('product.updated', $product, array_intersect_key($original, array_flip($changed)), $product->only($changed));
+            }
+            if (in_array('cost_price', $changed, true)) {
+                $this->logger->change('product.cost_changed', $product, ['cost_price' => $original['cost_price'] ?? null], ['cost_price' => $product->cost_price]);
+            }
             $purchase = $stock['quantity'] > 0 ? $this->receive($product->fresh(), $stock, $user, $branchId, 'إضافة كمية من شاشة المنتج') : null;
-            $this->logger->log('product.updated', $product, ['changed' => array_keys($product->getChanges()), 'added' => $stock['quantity']]);
 
             return ['product' => $product->fresh(), 'purchase' => $purchase];
         });
@@ -74,7 +81,7 @@ class ProductService
         $this->guard->require('inventory');
         if ($product->is_active !== $active) {
             $product->update(['is_active' => $active]);
-            $this->logger->log($active ? 'product.activated' : 'product.deactivated', $product, ['by' => $user->id]);
+            $this->logger->change($active ? 'product.activated' : 'product.deactivated', $product, ['is_active' => ! $active], ['is_active' => $active]);
         }
 
         return $product;

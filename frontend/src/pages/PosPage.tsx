@@ -37,7 +37,11 @@ const fromDto = (d: HeldOrderDto): HeldOrder => ({
   serverId: d.id,
   at: d.held_at,
   user: d.user?.name,
-  lines: d.items.filter((i) => i.product).map((i) => ({ product: i.product!, quantity: Number(i.quantity), imeis: i.imeis ?? [] })),
+  lines: d.items.filter((i) => i.product).map((i) => {
+    const gone = new Set(i.unavailable_imeis ?? []);
+    const imeis = (i.imeis ?? []).filter((c) => !gone.has(c));
+    return { product: i.product!, quantity: i.product!.tracks_imei ? imeis.length : Number(i.quantity), imeis, dropped: gone.size };
+  }),
   customer: d.customer,
   orderType: d.order_type,
   deliveryAddress: d.delivery_address ?? '',
@@ -238,14 +242,19 @@ export function PosPage() {
     if (lines.length) await hold();
 
     let clamped = false;
+    const issues: string[] = [];
     const fitted = order.lines.flatMap((l) => {
-      if (l.product.tracks_imei) return [l];
+      const { dropped, ...line } = l as typeof l & { dropped?: number };
+      if (!l.product.is_active) { issues.push(`«${l.product.name}» موقوف وتم حذفه من الطلب`); return []; }
+      if (dropped) issues.push(`${dropped} IMEI من «${l.product.name}» لم يعد متاحاً وتم حذفه`);
+      if (l.product.tracks_imei) return line.imeis.length ? [line] : [];
       const q = Math.min(l.quantity, l.product.quantity);
       if (q !== l.quantity) clamped = true;
-      return q > 0 ? [{ ...l, quantity: q }] : [];
+      return q > 0 ? [{ ...line, quantity: q }] : [];
     });
     restore({ ...order, lines: fitted });
-    setNotice(clamped ? { tone: 'warning', text: 'تم تعديل بعض الكميات حسب المخزون الحالي.' } : null);
+    if (clamped) issues.push('تم تعديل بعض الكميات حسب المخزون الحالي');
+    setNotice(issues.length ? { tone: 'warning', text: issues.join(' · ') } : null);
     setView('cart');
   }
 

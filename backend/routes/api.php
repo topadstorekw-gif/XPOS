@@ -99,7 +99,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('transfers', [V1\StockTransferController::class, 'index'])->middleware('permission:transfers.view');
             Route::get('transfers/{transfer}', [V1\StockTransferController::class, 'show'])->middleware('permission:transfers.view');
-            Route::post('transfers', [V1\StockTransferController::class, 'store'])->middleware('permission:transfers.create');
+            Route::post('transfers', [V1\StockTransferController::class, 'store'])->middleware(['permission:transfers.create', 'idempotent']);
             Route::post('transfers/{transfer}/receive', [V1\StockTransferController::class, 'receive'])->middleware('permission:transfers.process');
             Route::post('transfers/{transfer}/reject', [V1\StockTransferController::class, 'reject'])->middleware('permission:transfers.process');
 
@@ -119,12 +119,12 @@ Route::prefix('v1')->group(function () {
                 Route::patch('suppliers/{supplier}/status', [V1\SupplierController::class, 'status']);
             });
             Route::delete('suppliers/{supplier}', [V1\SupplierController::class, 'destroy'])->middleware('permission:suppliers.delete');
-            Route::post('suppliers/{supplier}/payments', [V1\SupplierController::class, 'payment'])->middleware('permission:suppliers.payments');
+            Route::post('suppliers/{supplier}/payments', [V1\SupplierController::class, 'payment'])->middleware(['permission:suppliers.payments', 'idempotent']);
 
             Route::get('purchases', [V1\PurchaseController::class, 'index'])->middleware('permission:purchases.view');
             Route::get('purchases/{purchase}', [V1\PurchaseController::class, 'show'])->middleware('permission:purchases.view');
             Route::get('purchases/{purchase}/attachment', [V1\PurchaseController::class, 'attachment'])->middleware('permission:purchases.view');
-            Route::post('purchases', [V1\PurchaseController::class, 'store'])->middleware('permission:purchases.create');
+            Route::post('purchases', [V1\PurchaseController::class, 'store'])->middleware(['permission:purchases.create', 'idempotent']);
             Route::post('purchases/{purchase}/cancel', [V1\PurchaseController::class, 'cancel'])->middleware('permission:purchases.cancel');
 
             // ---------------------------------------------- POS / sales
@@ -132,7 +132,7 @@ Route::prefix('v1')->group(function () {
             Route::get('sales/counts', [V1\SaleController::class, 'counts'])->middleware('permission:sales.view');
             Route::get('sales/sellers', [V1\SaleController::class, 'sellers'])->middleware('permission:sales.view');
             Route::get('sales/{sale}', [V1\SaleController::class, 'show'])->middleware('permission:sales.view');
-            Route::post('sales', [V1\SaleController::class, 'store'])->middleware('permission:sales.create');
+            Route::post('sales', [V1\SaleController::class, 'store'])->middleware(['permission:sales.create', 'idempotent']);
             Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE
             Route::delete('sales/{sale}', [V1\SaleController::class, 'destroy'])->middleware('permission:sales.void'); // SENSITIVE
             Route::get('sales/{sale}/print', [V1\SaleController::class, 'print'])->middleware('permission:sales.view');
@@ -153,6 +153,39 @@ Route::prefix('v1')->group(function () {
                 Route::get('cash-sessions/{cashSession}', [V1\CashSessionController::class, 'show']);
                 Route::post('cash-sessions/{cashSession}/close', [V1\CashSessionController::class, 'close']);
             });
+            Route::post('cash-sessions/{cashSession}/review', [V1\CashSessionController::class, 'review'])->middleware('permission:cash.review');
+
+            // ---------------------------------------------- returns & warranty
+            Route::middleware('permission:returns.view')->group(function () {
+                Route::get('returns/lookup', [V1\ReturnController::class, 'lookup']);
+                Route::get('returns/invoice/{sale}', [V1\ReturnController::class, 'invoice']);
+                Route::get('returns/sales', [V1\ReturnController::class, 'sales']);
+                Route::get('returns/purchases', [V1\ReturnController::class, 'purchases']);
+                Route::get('warranty/{imei}', [V1\ReturnController::class, 'warranty']);
+            });
+            Route::post('returns/sales', [V1\ReturnController::class, 'storeSale'])->middleware(['permission:returns.sales', 'idempotent']);
+            Route::post('returns/purchases', [V1\ReturnController::class, 'storePurchase'])->middleware(['permission:returns.purchases', 'idempotent']);
+
+            // ---------------------------------------------- app orders (store app)
+            Route::post('app-orders', [V1\AppOrderController::class, 'store'])->middleware(['permission:sales.create', 'idempotent']);
+            Route::middleware('permission:orders.manage')->group(function () {
+                Route::get('app-orders', [V1\AppOrderController::class, 'index']);
+                Route::post('app-orders/{appOrder}/accept', [V1\AppOrderController::class, 'accept'])->middleware('idempotent');
+                Route::post('app-orders/{appOrder}/reject', [V1\AppOrderController::class, 'reject']);
+            });
+
+            // ---------------------------------------------- notifications, audit, settings, backups
+            Route::get('notifications', [V1\NotificationController::class, 'index']);
+            Route::get('audit-logs', [V1\AuditLogController::class, 'index'])->middleware('permission:audit.view');
+            Route::get('audit-logs/actions', [V1\AuditLogController::class, 'actions'])->middleware('permission:audit.view');
+            Route::get('settings', [V1\SettingsController::class, 'show']);
+            Route::put('settings', [V1\SettingsController::class, 'update'])->middleware('permission:settings.manage');
+            Route::middleware('permission:settings.manage')->group(function () {
+                Route::get('backups', [V1\BackupController::class, 'index']);
+                Route::post('backups', [V1\BackupController::class, 'store']);
+                Route::get('backups/{backup}/download', [V1\BackupController::class, 'download']);
+                Route::post('backups/restore', [V1\BackupController::class, 'restore']);
+            });
 
             Route::get('whatsapp/messages', [V1\WhatsappController::class, 'index'])->middleware('permission:sales.send_whatsapp');
             Route::post('whatsapp/messages/{message}/retry', [V1\WhatsappController::class, 'retry'])->middleware('permission:sales.send_whatsapp');
@@ -171,7 +204,7 @@ Route::prefix('v1')->group(function () {
             Route::put('customers/{customer}', [V1\CustomerController::class, 'update'])->middleware('permission:customers.manage');
             Route::delete('customers/{customer}', [V1\CustomerController::class, 'destroy'])->middleware('permission:customers.delete');
 
-            Route::post('customers/{customer}/receipts', [V1\CustomerReceiptController::class, 'store'])->middleware('permission:receipts.create');
+            Route::post('customers/{customer}/receipts', [V1\CustomerReceiptController::class, 'store'])->middleware(['permission:receipts.create', 'idempotent']);
             Route::get('receipts', [V1\CustomerReceiptController::class, 'index'])->middleware('permission:customers.view');
             Route::get('receipts/{receipt}', [V1\CustomerReceiptController::class, 'show'])->middleware('permission:customers.view');
 
@@ -188,7 +221,7 @@ Route::prefix('v1')->group(function () {
 
             // ---------------------------------------------- expenses
             Route::get('expenses', [V1\ExpenseController::class, 'index'])->middleware('permission:expenses.view');
-            Route::post('expenses', [V1\ExpenseController::class, 'store'])->middleware('permission:expenses.manage');
+            Route::post('expenses', [V1\ExpenseController::class, 'store'])->middleware(['permission:expenses.manage', 'idempotent']);
             Route::delete('expenses/{expense}', [V1\ExpenseController::class, 'destroy'])->middleware('permission:expenses.manage');
 
             // ---------------------------------------------- license admin (owner only)

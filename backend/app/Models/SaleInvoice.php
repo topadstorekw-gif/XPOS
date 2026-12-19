@@ -22,7 +22,7 @@ class SaleInvoice extends Model
     protected $fillable = [
         'number', 'branch_id', 'user_id', 'customer_id', 'cash_session_id', 'subtotal', 'discount', 'total',
         'cost_total', 'paid_amount', 'due_amount', 'payment_status', 'status', 'voided_at', 'voided_by',
-        'void_reason', 'edited_at', 'edited_by', 'notes', 'public_token', 'order_type', 'delivery_address', 'source',
+        'void_reason', 'edited_at', 'edited_by', 'notes', 'public_token', 'order_type', 'delivery_address', 'source', 'returned_total',
     ];
 
     public const ORDER_TYPES = ['in_store', 'pickup', 'delivery'];
@@ -30,7 +30,7 @@ class SaleInvoice extends Model
 
     protected $casts = [
         'subtotal' => 'float', 'discount' => 'float', 'total' => 'float', 'cost_total' => 'float',
-        'paid_amount' => 'float', 'due_amount' => 'float',
+        'paid_amount' => 'float', 'due_amount' => 'float', 'returned_total' => 'float',
         'voided_at' => 'datetime', 'edited_at' => 'datetime',
     ];
 

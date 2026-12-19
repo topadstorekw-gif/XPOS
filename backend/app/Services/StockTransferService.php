@@ -37,7 +37,10 @@ class StockTransferService
 
         return DB::transaction(function () use ($data, $user) {
             $from = Branch::findOrFail($data['from_branch_id']);
-            $to = Branch::query()->where('is_active', true)->findOrFail($data['to_branch_id']);
+            $to = Branch::query()->findOrFail($data['to_branch_id']);
+            if (! $to->is_active) {
+                throw new BusinessException('الفرع المستلم موقوف — لا يمكن النقل إليه', 'branch_inactive', 409);
+            }
 
             $transfer = StockTransfer::create([
                 'number' => $this->numbers->next('TRF', $from),
@@ -118,7 +121,7 @@ class StockTransferService
                 'status' => $accept ? StockTransfer::RECEIVED : StockTransfer::REJECTED,
                 'processed_by' => $user->id, 'processed_at' => now(), 'reject_reason' => $reason,
             ]);
-            $this->logger->log($accept ? 'transfer.received' : 'transfer.rejected', $transfer, ['reason' => $reason]);
+            $this->logger->change($accept ? 'transfer.received' : 'transfer.rejected', $transfer, ['status' => StockTransfer::PENDING], ['status' => $transfer->status], ['reason' => $reason, 'branch_id' => $transfer->to_branch_id]);
 
             return $transfer->load('items.product:id,name', 'items.imeis:id,imei,status,branch_id');
         });

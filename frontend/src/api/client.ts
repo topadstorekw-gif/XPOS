@@ -41,28 +41,43 @@ interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
+  /** Stable key for one logical operation (e.g. one checkout). Generated automatically for sensitive creates. */
+  idempotencyKey?: string;
 }
+
+/** Create calls that must never run twice (invoice, transfer, vouchers, returns, app orders...). */
+const IDEMPOTENT = [/^\/sales$/, /^\/transfers$/, /^\/purchases$/, /^\/expenses$/, /^\/suppliers\/\d+\/payments$/, /^\/customers\/\d+\/receipts$/,
+  /^\/returns\/(sales|purchases)$/, /^\/app-orders$/, /^\/app-orders\/\d+\/accept$/];
+
+export const newKey = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   return (await requestEnvelope<T>(path, opts)).data;
 }
 
 /** Same as request() but returns the whole success envelope (paginated lists carry `meta`). */
-export async function requestEnvelope<T>(path: string, { method = 'GET', body, auth = true, signal }: RequestOptions = {}): Promise<ApiSuccess<T> & { meta?: unknown }> {
+export async function requestEnvelope<T>(path: string, { method = 'GET', body, auth = true, signal, idempotencyKey }: RequestOptions = {}): Promise<ApiSuccess<T> & { meta?: unknown }> {
   const headers: Record<string, string> = { Accept: 'application/json' };
+  const idem = idempotencyKey ?? (method === 'POST' && IDEMPOTENT.some((r) => r.test(path.split('?')[0])) ? newKey() : undefined);
+  if (idem) headers['Idempotency-Key'] = idem;
   const isForm = body instanceof FormData; // multipart (image upload): the browser sets the boundary
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
   const token = auth ? getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  let res: Response;
-  try {
-    res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), signal });
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+  let res: Response | undefined;
+  // With an Idempotency-Key a lost answer is retried safely: the server replays instead of doing it twice
+  for (let attempt = 0; attempt < (idem ? 2 : 1) && !res; attempt++) {
+    try {
+      res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), signal });
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      if (attempt + 1 >= (idem ? 2 : 1)) throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+      await new Promise((r) => setTimeout(r, 800));
+    }
   }
+  if (!res) throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
 
   const json = (await res.json().catch(() => null)) as ApiSuccess<T> | ApiFailure | null;
 
@@ -132,7 +147,9 @@ function toApiError(status: number, json: ApiFailure | null): ApiError {
     401: 'انتهت الجلسة، يرجى تسجيل الدخول',
     403: 'ليس لديك صلاحية لتنفيذ هذه العملية',
     404: 'غير موجود',
+    409: 'تعارض: البيانات تغيّرت أو العملية تمت مسبقاً — حدّث الصفحة',
     423: 'تم إيقاف النظام: يرجى التحقق من الترخيص أو إعادة ربط الـ API الرسمي',
+    426: 'يجب تحديث التطبيق إلى آخر إصدار',
     429: 'محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى',
     500: 'حدث خطأ في الخادم، حاول لاحقاً',
   };

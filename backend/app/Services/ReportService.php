@@ -39,23 +39,47 @@ class ReportService
             ->whereBetween('created_at', [$start, $end])
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->selectRaw('branch_id, COUNT(*) as invoices, SUM(subtotal) as gross_sales, SUM(discount) as discounts, SUM(total) as net_sales, SUM(cost_total) as cogs, SUM(due_amount) as receivables')
-            ->groupBy('branch_id')->with('branch:id,code,name')->get()
-            ->map(fn ($r) => [
+            ->groupBy('branch_id')->with('branch:id,code,name')->get()->keyBy('branch_id');
+
+        // Returns in the period: value leaves sales; only restocked (resellable) units give their cost back
+        $returns = \App\Models\SaleReturn::query()
+            ->whereBetween('sale_returns.created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('sale_returns.branch_id', $branchId))
+            ->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
+            ->selectRaw("sale_returns.branch_id,
+                SUM(sale_return_items.line_total) as returned,
+                SUM(CASE WHEN sale_return_items.condition = 'resellable' THEN sale_return_items.unit_cost * sale_return_items.quantity ELSE 0 END) as restocked_cost")
+            ->groupBy('sale_returns.branch_id')->get()->keyBy('branch_id');
+        foreach ($returns->keys()->diff($rows->keys()) as $missing) {
+            $rows[$missing] = new SaleInvoice(['branch_id' => $missing]);
+            $rows[$missing]->setRelation('branch', \App\Models\Branch::find($missing));
+        }
+
+        $rows = $rows->map(function ($r, $bid) use ($returns) {
+            $ret = (float) ($returns[$bid]->returned ?? 0);
+            $back = (float) ($returns[$bid]->restocked_cost ?? 0);
+            $net = (float) $r->net_sales - $ret;
+            $cogs = (float) $r->cogs - $back;
+
+            return [
                 'branch' => $r->branch?->only(['id', 'code', 'name']),
                 'invoices' => (int) $r->invoices,
                 'gross_sales' => Money::round($r->gross_sales),
                 'discounts' => Money::round($r->discounts),
-                'net_sales' => Money::round($r->net_sales),
-                'cogs' => Money::round($r->cogs),
-                'gross_profit' => Money::round($r->net_sales - $r->cogs),
-                'margin_percent' => $r->net_sales > 0 ? round((($r->net_sales - $r->cogs) / $r->net_sales) * 100, 2) : 0,
+                'returns' => Money::round($ret),
+                'net_sales' => Money::round($net),
+                'cogs' => Money::round($cogs),
+                'gross_profit' => Money::round($net - $cogs),
+                'margin_percent' => $net > 0 ? round((($net - $cogs) / $net) * 100, 2) : 0,
                 'outstanding_receivables' => Money::round($r->receivables),
-            ]);
+            ];
+        });
 
         $totals = [
             'invoices' => $rows->sum('invoices'),
             'gross_sales' => Money::round($rows->sum('gross_sales')),
             'discounts' => Money::round($rows->sum('discounts')),
+            'returns' => Money::round($rows->sum('returns')),
             'net_sales' => Money::round($rows->sum('net_sales')),
             'cogs' => Money::round($rows->sum('cogs')),
             'gross_profit' => Money::round($rows->sum('gross_profit')),

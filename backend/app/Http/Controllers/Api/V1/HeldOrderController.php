@@ -81,13 +81,20 @@ class HeldOrderController extends Controller
         $products = Product::query()->whereIn('id', $ids)
             ->with(['stocks' => fn ($q) => $q->where('branch_id', $branchId)])->get()->keyBy('id');
 
-        return $orders->map(function (HeldOrder $o) use ($products) {
+        // Suspended-cart check: which held IMEIs are still sellable in this branch
+        $codes = $orders->flatMap(fn ($o) => collect($o->items)->flatMap(fn ($i) => $i['imeis'] ?? []))->unique()->values();
+        $sellable = $codes->isEmpty() ? [] : \App\Models\ProductImei::query()->whereIn('imei', $codes->all())
+            ->where('branch_id', $branchId)->where('status', \App\Models\ProductImei::IN_STOCK)->pluck('imei')->map(fn ($c) => (string) $c)->all();
+
+        return $orders->map(function (HeldOrder $o) use ($products, $sellable) {
             $data = $o->only(['id', 'uuid', 'branch_id', 'cash_session_id', 'order_type', 'delivery_address', 'discount', 'total', 'note', 'status', 'held_at']);
             $data['user'] = $o->user?->only(['id', 'name']);
             $data['customer'] = $o->customer;
-            $data['items'] = collect($o->items)->map(function ($i) use ($products) {
+            $data['items'] = collect($o->items)->map(function ($i) use ($products, $sellable) {
                 $p = $products[$i['product_id']] ?? null;
                 $stock = $p?->stocks->first();
+
+                $i['unavailable_imeis'] = array_values(array_filter($i['imeis'] ?? [], fn ($c) => ! in_array((string) $c, $sellable, true)));
 
                 return $i + ['product' => $p ? [
                     'id' => $p->id, 'name' => $p->name, 'sku' => $p->sku, 'barcode' => $p->barcode,

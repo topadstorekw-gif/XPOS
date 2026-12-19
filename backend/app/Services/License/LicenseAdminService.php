@@ -74,6 +74,7 @@ class LicenseAdminService
     public function audit(?License $license, string $action, ?User $user, ?array $before, ?array $after, ?string $ip, ?string $notes = null): void
     {
         LicenseAuditLog::create(['license_id' => $license?->id, 'action' => $action, 'user_id' => $user?->id, 'before' => $before, 'after' => $after, 'ip' => $ip, 'notes' => $notes]);
+        app(\App\Services\ActivityLogger::class)->change('license.'.$action, $license, $before, $after, ['notes' => $notes]);
     }
 
     protected function uniqueKey(): string

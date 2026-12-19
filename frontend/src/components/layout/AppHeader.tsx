@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../api/auth';
 import { clearSession, getSession } from '../../auth/session';
+import { NotificationBell } from './NotificationBell';
 
 /** Dark top bar (Amazon-style nav) for signed-in screens. */
 export function AppHeader({ title, back }: { title?: string; back?: ReactNode }) {
@@ -25,6 +26,7 @@ export function AppHeader({ title, back }: { title?: string; back?: ReactNode })
         {title && <span className="appbar__title">{title}</span>}
       </div>
       <div className="appbar__end">
+        <NotificationBell />
         <div className="appbar__user">
           <span className="appbar__user-name">{session?.user.name}</span>
           <span className="appbar__user-meta">{session?.branch?.name ?? (session?.all_branches ? 'كل الأفرع' : '')} · {session?.role.name}</span>
