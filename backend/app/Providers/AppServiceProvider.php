@@ -21,7 +21,10 @@ class AppServiceProvider extends ServiceProvider
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
-        RateLimiter::for('login', fn (Request $r) => Limit::perMinute(10)->by($r->input('username').'|'.$r->ip()));
-        RateLimiter::for('api', fn (Request $r) => Limit::perMinute(300)->by($r->user()?->id ?: $r->ip()));
+        $rate = config('xpos.rate_limits');
+        RateLimiter::for('login', fn (Request $r) => Limit::perMinute($rate['login'])->by($r->input('username').'|'.$r->ip()));
+        RateLimiter::for('api', fn (Request $r) => Limit::perMinute($rate['api'])->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('search', fn (Request $r) => Limit::perMinute($rate['search'])->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('sensitive', fn (Request $r) => Limit::perMinute($rate['sensitive'])->by($r->user()?->id ?: $r->ip()));
     }
 }

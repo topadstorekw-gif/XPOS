@@ -288,7 +288,7 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 - `GET /imeis/statuses`
 - `GET /imeis/{imei}/history`
 - `PATCH /imeis/{id}/status`
-- `GET /returns/warranty/{imei}`
+- `GET /warranty/{imei}`
 - `GET /customers/{id}/imeis`
 - `GET /reports/imeis`
 
@@ -562,7 +562,7 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | POST | `/returns/sales` | returns.sales | `{ sale_invoice_id, items:[{sale_item_id, quantity, imei?, condition: resellable\|inspection\|defective}], refund_method: cash\|knet\|credit, reason? }` |
 | GET | `/returns/purchases` | returns.view | سجل مرتجعات الشراء |
 | POST | `/returns/purchases` | returns.purchases🔒 | `{ supplier_id, branch_id, purchase_invoice_id?, items:[{product_id, quantity?, imeis?[], unit_cost?}], notes? }` |
-| GET | `/returns/warranty/{imei}` | returns.view | `sold_at`، `until`، `days_left`، `active`، والسجل |
+| GET | `/warranty/{imei}` | returns.view | `sold_at`، `until`، `days_left`، `active`، والسجل |
 
 - المرتجع يخصم أولاً من المبلغ المتبقي على الفاتورة، والباقي يُرد للعميل كاش أو كي نت أو رصيد.
 - الحالة `resellable` ترجع البضاعة للمخزون. الحالة `inspection` تضع الجهاز للفحص، و`defective` تسجله معطوباً بدون إرجاعه للمخزون.

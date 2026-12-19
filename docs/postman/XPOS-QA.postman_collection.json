@@ -1,0 +1,913 @@
+{
+  "info": {
+    "name": "XPOS — QA",
+    "description": "سيناريوهات فحص الإنتاج: 409 / 403 / 423 / Idempotency. عدّل المتغيرات أولاً (base_url، بيانات الدخول، المنتج والأجهزة). شغّل المجلدات بالترتيب من Runner.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://pos.example.com/api/v1"
+    },
+    {
+      "key": "owner_user",
+      "value": "owner"
+    },
+    {
+      "key": "owner_pass",
+      "value": ""
+    },
+    {
+      "key": "cashier_user",
+      "value": "cashier1"
+    },
+    {
+      "key": "cashier_pass",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "branch_id",
+      "value": "1"
+    },
+    {
+      "key": "other_branch_id",
+      "value": "2"
+    },
+    {
+      "key": "phone_id",
+      "value": "1"
+    },
+    {
+      "key": "inactive_product_id",
+      "value": ""
+    },
+    {
+      "key": "price",
+      "value": "300"
+    },
+    {
+      "key": "imei_free",
+      "value": ""
+    },
+    {
+      "key": "imei_reserved",
+      "value": ""
+    },
+    {
+      "key": "idem_key",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. الدخول",
+      "item": [
+        {
+          "name": "دخول المالك",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{owner_user}}\",\n  \"password\": \"{{owner_pass}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "حالة الترخيص",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/license/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "حالات الـ IMEI",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/imeis/statuses"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1. IMEI مكرر أو محجوز → 409 بدون حركة مخزون",
+      "item": [
+        {
+          "name": "مخزون قبل",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/inventory?branch_id={{branch_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set(\"stock_before\", JSON.stringify(pm.response.json().data));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "شراء بـ IMEI موجود → 409 imei_exists",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/purchases",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"supplier_id\": 1,\n  \"branch_id\": \"{{branch_id}}\",\n  \"paid_amount\": 0,\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"quantity\": 1,\n      \"unit_cost\": 200,\n      \"imeis\": [\n        \"{{imei_free}}\"\n      ]\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "pm.test(\"imei_exists\", () => pm.expect(pm.response.json().error_code).to.eql(\"imei_exists\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "بيع جهاز محجوز (نقل/تطبيق) → 409 imei_unavailable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"imeis\": [\n        \"{{imei_reserved}}\"\n      ]\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": \"{{price}}\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.expect(pm.response.code).to.be.oneOf([409]));",
+                  "pm.test(\"imei_unavailable\", () => pm.expect(pm.response.json().error_code).to.eql(\"imei_unavailable\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "بيع الجهاز من فرع آخر → 409/403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{other_branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"imeis\": [\n        \"{{imei_free}}\"\n      ]\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": \"{{price}}\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409/403\", () => pm.expect(pm.response.code).to.be.oneOf([409, 403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "مخزون بعد = قبل",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/inventory?branch_id={{branch_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"stock unchanged\", () => pm.expect(JSON.stringify(pm.response.json().data)).to.eql(pm.collectionVariables.get(\"stock_before\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. بيع متزامن لنفس الجهاز + Idempotency-Key",
+      "item": [
+        {
+          "name": "توليد مفتاح",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"idem_key\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/license/status"
+          }
+        },
+        {
+          "name": "بيع (المحاولة الأولى) → 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_key}}"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"imeis\": [\n        \"{{imei_free}}\"\n      ]\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": \"{{price}}\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.collectionVariables.set(\"first_invoice\", pm.response.json().data.invoice.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "نفس الطلب بنفس المفتاح → نفس الفاتورة",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idem_key}}"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"imeis\": [\n        \"{{imei_free}}\"\n      ]\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": \"{{price}}\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "pm.test(\"replayed\", () => pm.expect(pm.response.headers.get(\"Idempotent-Replayed\")).to.eql(\"true\"));\npm.test(\"same invoice\", () => pm.expect(pm.response.json().data.invoice.id).to.eql(pm.collectionVariables.get(\"first_invoice\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "نفس الجهاز بمفتاح جديد → 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"imeis\": [\n        \"{{imei_free}}\"\n      ]\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": \"{{price}}\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.expect(pm.response.code).to.be.oneOf([409]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. منتج موقوف → 409/422",
+      "item": [
+        {
+          "name": "بيع منتج موقوف",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{inactive_product_id}}\",\n      \"quantity\": 1\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": 1\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409/422\", () => pm.expect(pm.response.code).to.be.oneOf([409, 422]));",
+                  "pm.test(\"product_inactive\", () => pm.expect(pm.response.json().error_code).to.eql(\"product_inactive\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. الكاشير: الصلاحيات وعزل الفرع → 403",
+      "item": [
+        {
+          "name": "دخول الكاشير",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{cashier_user}}\",\n  \"password\": \"{{cashier_pass}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.collectionVariables.set(\"token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "تقرير الأرباح → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/reports/profit"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "رأس المال → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/reports/capital"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "أجهزة فرع آخر → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/imeis?branch_id={{other_branch_id}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "تغيير حالة جهاز → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/imeis/1/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"defective\",\n  \"notes\": \"qa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "سجل الرقابة → 403",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/audit-logs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "المشتريات → 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/purchases",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. إيقاف الترخيص → 423 والبيانات سليمة",
+      "description": "أوقف الترخيص من لوحة التراخيص (Kill-switch) ثم شغّل هذا المجلد. بعد إعادة التفعيل شغّل «عدد الفواتير» مرة ثانية للتأكد أن البيانات كما هي.",
+      "item": [
+        {
+          "name": "حالة الترخيص → 423",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/license/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 423\", () => pm.expect(pm.response.code).to.be.oneOf([423]));",
+                  "pm.test(\"LICENSE_LOCKED\", () => pm.expect(pm.response.json().error_code).to.eql(\"LICENSE_LOCKED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "بيع → 423",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/sales",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"branch_id\": \"{{branch_id}}\",\n  \"items\": [\n    {\n      \"product_id\": \"{{phone_id}}\",\n      \"imeis\": [\n        \"{{imei_free}}\"\n      ]\n    }\n  ],\n  \"payments\": [\n    {\n      \"method\": \"knet\",\n      \"amount\": \"{{price}}\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 423\", () => pm.expect(pm.response.code).to.be.oneOf([423]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "المنتجات → 423",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 423\", () => pm.expect(pm.response.code).to.be.oneOf([423]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "الأجهزة → 423",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/imeis"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 423\", () => pm.expect(pm.response.code).to.be.oneOf([423]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "عدد الفواتير (بعد إعادة التفعيل) → 200",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{base_url}}/sales?per_page=1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"data intact\", () => pm.expect(pm.response.json().meta.total).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

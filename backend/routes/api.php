@@ -30,7 +30,7 @@ Route::prefix('v1')->group(function () {
         Route::post('licenses/verify', [V1\LicenseServerController::class, 'verify'])->middleware('throttle:120,1');
         Route::post('auth/login', [V1\AuthController::class, 'login'])->middleware('throttle:login');
 
-        Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
 
             // ---------------------------------------------------------- auth
             Route::get('auth/me', [V1\AuthController::class, 'me']);
@@ -93,14 +93,14 @@ Route::prefix('v1')->group(function () {
             Route::get('inventory/adjustments', [V1\InventoryController::class, 'adjustments'])->middleware('permission:inventory.view');
             Route::post('inventory/adjust', [V1\InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust');
 
-            Route::get('imeis', [V1\ImeiController::class, 'index'])->middleware('permission:imei.view');
+            Route::get('imeis', [V1\ImeiController::class, 'index'])->middleware(['permission:imei.view', 'throttle:search']);
             Route::get('imeis/statuses', [V1\ImeiController::class, 'statuses'])->middleware('permission:imei.view');
-            Route::get('imeis/{imei}/history', [V1\ImeiController::class, 'history'])->middleware('permission:imei.view');
+            Route::get('imeis/{imei}/history', [V1\ImeiController::class, 'history'])->middleware(['permission:imei.view', 'throttle:search']);
             Route::patch('imeis/{productImei}/status', [V1\ImeiController::class, 'updateStatus'])->middleware('permission:inventory.adjust');
 
             Route::get('transfers', [V1\StockTransferController::class, 'index'])->middleware('permission:transfers.view');
             Route::get('transfers/{transfer}', [V1\StockTransferController::class, 'show'])->middleware('permission:transfers.view');
-            Route::post('transfers', [V1\StockTransferController::class, 'store'])->middleware(['permission:transfers.create', 'idempotent']);
+            Route::post('transfers', [V1\StockTransferController::class, 'store'])->middleware(['permission:transfers.create', 'idempotent', 'throttle:sensitive']);
             Route::post('transfers/{transfer}/receive', [V1\StockTransferController::class, 'receive'])->middleware('permission:transfers.process');
             Route::post('transfers/{transfer}/reject', [V1\StockTransferController::class, 'reject'])->middleware('permission:transfers.process');
 
@@ -120,12 +120,12 @@ Route::prefix('v1')->group(function () {
                 Route::patch('suppliers/{supplier}/status', [V1\SupplierController::class, 'status']);
             });
             Route::delete('suppliers/{supplier}', [V1\SupplierController::class, 'destroy'])->middleware('permission:suppliers.delete');
-            Route::post('suppliers/{supplier}/payments', [V1\SupplierController::class, 'payment'])->middleware(['permission:suppliers.payments', 'idempotent']);
+            Route::post('suppliers/{supplier}/payments', [V1\SupplierController::class, 'payment'])->middleware(['permission:suppliers.payments', 'idempotent', 'throttle:sensitive']);
 
             Route::get('purchases', [V1\PurchaseController::class, 'index'])->middleware('permission:purchases.view');
             Route::get('purchases/{purchase}', [V1\PurchaseController::class, 'show'])->middleware('permission:purchases.view');
             Route::get('purchases/{purchase}/attachment', [V1\PurchaseController::class, 'attachment'])->middleware('permission:purchases.view');
-            Route::post('purchases', [V1\PurchaseController::class, 'store'])->middleware(['permission:purchases.create', 'idempotent']);
+            Route::post('purchases', [V1\PurchaseController::class, 'store'])->middleware(['permission:purchases.create', 'idempotent', 'throttle:sensitive']);
             Route::post('purchases/{purchase}/cancel', [V1\PurchaseController::class, 'cancel'])->middleware('permission:purchases.cancel');
 
             // ---------------------------------------------- POS / sales
@@ -133,7 +133,7 @@ Route::prefix('v1')->group(function () {
             Route::get('sales/counts', [V1\SaleController::class, 'counts'])->middleware('permission:sales.view');
             Route::get('sales/sellers', [V1\SaleController::class, 'sellers'])->middleware('permission:sales.view');
             Route::get('sales/{sale}', [V1\SaleController::class, 'show'])->middleware('permission:sales.view');
-            Route::post('sales', [V1\SaleController::class, 'store'])->middleware(['permission:sales.create', 'idempotent']);
+            Route::post('sales', [V1\SaleController::class, 'store'])->middleware(['permission:sales.create', 'idempotent', 'throttle:sensitive']);
             Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE
             Route::delete('sales/{sale}', [V1\SaleController::class, 'destroy'])->middleware('permission:sales.void'); // SENSITIVE
             Route::get('sales/{sale}/print', [V1\SaleController::class, 'print'])->middleware('permission:sales.view');
@@ -158,20 +158,20 @@ Route::prefix('v1')->group(function () {
 
             // ---------------------------------------------- returns & warranty
             Route::middleware('permission:returns.view')->group(function () {
-                Route::get('returns/lookup', [V1\ReturnController::class, 'lookup']);
+                Route::get('returns/lookup', [V1\ReturnController::class, 'lookup'])->middleware('throttle:search');
                 Route::get('returns/invoice/{sale}', [V1\ReturnController::class, 'invoice']);
                 Route::get('returns/sales', [V1\ReturnController::class, 'sales']);
                 Route::get('returns/purchases', [V1\ReturnController::class, 'purchases']);
-                Route::get('warranty/{imei}', [V1\ReturnController::class, 'warranty']);
+                Route::get('warranty/{imei}', [V1\ReturnController::class, 'warranty'])->middleware('throttle:search');
             });
-            Route::post('returns/sales', [V1\ReturnController::class, 'storeSale'])->middleware(['permission:returns.sales', 'idempotent']);
-            Route::post('returns/purchases', [V1\ReturnController::class, 'storePurchase'])->middleware(['permission:returns.purchases', 'idempotent']);
+            Route::post('returns/sales', [V1\ReturnController::class, 'storeSale'])->middleware(['permission:returns.sales', 'idempotent', 'throttle:sensitive']);
+            Route::post('returns/purchases', [V1\ReturnController::class, 'storePurchase'])->middleware(['permission:returns.purchases', 'idempotent', 'throttle:sensitive']);
 
             // ---------------------------------------------- app orders (store app)
-            Route::post('app-orders', [V1\AppOrderController::class, 'store'])->middleware(['permission:sales.create', 'idempotent']);
+            Route::post('app-orders', [V1\AppOrderController::class, 'store'])->middleware(['permission:sales.create', 'idempotent', 'throttle:sensitive']);
             Route::middleware('permission:orders.manage')->group(function () {
                 Route::get('app-orders', [V1\AppOrderController::class, 'index']);
-                Route::post('app-orders/{appOrder}/accept', [V1\AppOrderController::class, 'accept'])->middleware('idempotent');
+                Route::post('app-orders/{appOrder}/accept', [V1\AppOrderController::class, 'accept'])->middleware(['idempotent', 'throttle:sensitive']);
                 Route::post('app-orders/{appOrder}/reject', [V1\AppOrderController::class, 'reject']);
             });
 
@@ -205,7 +205,7 @@ Route::prefix('v1')->group(function () {
             Route::put('customers/{customer}', [V1\CustomerController::class, 'update'])->middleware('permission:customers.manage');
             Route::delete('customers/{customer}', [V1\CustomerController::class, 'destroy'])->middleware('permission:customers.delete');
 
-            Route::post('customers/{customer}/receipts', [V1\CustomerReceiptController::class, 'store'])->middleware(['permission:receipts.create', 'idempotent']);
+            Route::post('customers/{customer}/receipts', [V1\CustomerReceiptController::class, 'store'])->middleware(['permission:receipts.create', 'idempotent', 'throttle:sensitive']);
             Route::get('receipts', [V1\CustomerReceiptController::class, 'index'])->middleware('permission:customers.view');
             Route::get('receipts/{receipt}', [V1\CustomerReceiptController::class, 'show'])->middleware('permission:customers.view');
 
@@ -222,7 +222,7 @@ Route::prefix('v1')->group(function () {
 
             // ---------------------------------------------- expenses
             Route::get('expenses', [V1\ExpenseController::class, 'index'])->middleware('permission:expenses.view');
-            Route::post('expenses', [V1\ExpenseController::class, 'store'])->middleware(['permission:expenses.manage', 'idempotent']);
+            Route::post('expenses', [V1\ExpenseController::class, 'store'])->middleware(['permission:expenses.manage', 'idempotent', 'throttle:sensitive']);
             Route::delete('expenses/{expense}', [V1\ExpenseController::class, 'destroy'])->middleware('permission:expenses.manage');
 
             // ---------------------------------------------- license admin (owner only)

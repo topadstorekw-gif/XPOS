@@ -225,7 +225,7 @@ class ProductController extends Controller
             'alert_quantity' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
-            'image' => 'nullable|image|max:4096',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'quantity' => $product ? 'prohibited' : 'required|numeric|min:0',
             'add_quantity' => $product ? 'nullable|numeric|min:0' : 'prohibited',
             'imeis' => 'nullable|array|max:1000',

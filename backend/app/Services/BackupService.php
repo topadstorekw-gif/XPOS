@@ -44,6 +44,7 @@ class BackupService
                 throw new \RuntimeException('cannot create zip');
             }
             $tables = $this->tables();
+            $sums = [];
             $rows = 0;
             $counts = [];
             foreach ($tables as $table) {
@@ -51,23 +52,36 @@ class BackupService
                 foreach (DB::table($table)->orderBy($this->orderColumn($table))->cursor() as $row) {
                     $lines[] = json_encode($row, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
                 }
-                $zip->addFromString("db/{$table}.jsonl", implode("\n", $lines));
+                $data = implode("\n", $lines);
+                $zip->addFromString("db/{$table}.jsonl", $data);
+                $sums["db/{$table}.jsonl"] = hash('sha256', $data);
                 $counts[$table] = count($lines);
                 $rows += count($lines);
             }
 
             $files = 0;
-            foreach (['private', 'public'] as $root) {
-                foreach ($disk->allFiles($root) as $file) {
-                    $zip->addFile($disk->path($file), 'files/'.$file);
+            // attachments: local disk (supplier invoices…) + public disk (product / category images)
+            foreach (['private' => $disk, 'public' => Storage::disk('public')] as $root => $from) {
+                foreach ($from->allFiles() as $file) {
+                    if ($root === 'private' && str_starts_with($file, self::DIR.'/')) {
+                        continue; // never put older backups inside a backup
+                    }
+                    $zip->addFile($from->path($file), "files/{$root}/{$file}");
+                    $sums["files/{$root}/{$file}"] = hash_file('sha256', $from->path($file));
                     $files++;
                 }
             }
             $zip->addFromString('manifest.json', json_encode([
-                'app' => 'XPOS', 'format' => 1, 'created_at' => now()->toIso8601String(),
-                'driver' => DB::getDriverName(), 'tables' => $counts, 'files' => $files,
+                'app' => 'XPOS', 'format' => 2, 'created_at' => now()->toIso8601String(), 'version' => config('app.version'),
+                'driver' => DB::getDriverName(), 'tables' => $counts, 'files' => $files, 'sha256' => $sums,
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
             $zip->close();
+
+            // re-open and check every entry before calling it a success
+            $check = $this->verify($path);
+            if (! $check['ok']) {
+                throw new \RuntimeException('verification failed: '.implode('; ', $check['errors']));
+            }
 
             $backup = Backup::create([
                 'file' => self::DIR.'/'.$name, 'size' => filesize($path), 'type' => $type, 'status' => 'success',
@@ -93,6 +107,50 @@ class BackupService
         return Storage::disk('local')->path($backup->file);
     }
 
+    /**
+     * Checks a backup zip: manifest, row counts and SHA-256 of every entry.
+     *
+     * @return array{ok: bool, errors: string[], tables: int, rows: int, files: int}
+     */
+    public function verify(string $zipPath): array
+    {
+        $this->guard->require('settings');
+        $errors = [];
+        $zip = new ZipArchive();
+        if ($zip->open($zipPath) !== true) {
+            return ['ok' => false, 'errors' => ['cannot open zip'], 'tables' => 0, 'rows' => 0, 'files' => 0];
+        }
+        $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+        if (! is_array($manifest) || ($manifest['app'] ?? null) !== 'XPOS') {
+            $zip->close();
+
+            return ['ok' => false, 'errors' => ['manifest missing'], 'tables' => 0, 'rows' => 0, 'files' => 0];
+        }
+        $rows = 0;
+        foreach ($manifest['tables'] ?? [] as $table => $count) {
+            $data = $zip->getFromName("db/{$table}.jsonl");
+            if ($data === false) {
+                $errors[] = "missing db/{$table}.jsonl";
+
+                continue;
+            }
+            $lines = count(preg_split('/\n/', $data, -1, PREG_SPLIT_NO_EMPTY));
+            if ($lines !== (int) $count) {
+                $errors[] = "{$table}: {$lines} rows, manifest says {$count}";
+            }
+            $rows += $lines;
+        }
+        foreach ($manifest['sha256'] ?? [] as $entry => $sum) {
+            $data = $zip->getFromName($entry);
+            if ($data === false || ! hash_equals($sum, hash('sha256', $data))) {
+                $errors[] = "checksum mismatch: {$entry}";
+            }
+        }
+        $zip->close();
+
+        return ['ok' => ! $errors, 'errors' => $errors, 'tables' => count($manifest['tables'] ?? []), 'rows' => $rows, 'files' => (int) ($manifest['files'] ?? 0)];
+    }
+
     /** Restore a backup zip (already on disk). Takes a safety backup first; everything runs in one transaction. */
     public function restore(string $zipPath, User $user): Backup
     {
@@ -101,6 +159,11 @@ class BackupService
         if ($zip->open($zipPath) !== true || ($manifest = json_decode((string) $zip->getFromName('manifest.json'), true)) === null
             || ($manifest['app'] ?? null) !== 'XPOS') {
             throw new BusinessException('الملف ليس نسخة XPOS صالحة', 'backup_invalid');
+        }
+
+        $check = $this->verify($zipPath);
+        if (! $check['ok']) {
+            throw new BusinessException('النسخة تالفة أو معدّلة — لم يتم أي تغيير', 'backup_corrupt', 422, ['errors' => array_slice($check['errors'], 0, 10)]);
         }
 
         $current = $this->tables();
@@ -146,14 +209,16 @@ class BackupService
         }
 
         // attachments: add / overwrite, never delete existing files
-        $disk = Storage::disk('local');
         $files = 0;
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = (string) $zip->getNameIndex($i);
-            if (str_starts_with($name, 'files/') && ! str_ends_with($name, '/') && ! str_contains($name, '..')) {
-                $disk->put(substr($name, 6), (string) $zip->getFromIndex($i));
-                $files++;
+            // data files only: no path tricks, no scripts (the public disk is web reachable)
+            if (! preg_match('#^files/(private|public)/(.+[^/])$#', $name, $m) || str_contains($name, '..')
+                || preg_match('/\.(php\d?|phtml|phar|pl|py|cgi|sh|htaccess)$/i', $name)) {
+                continue;
             }
+            Storage::disk($m[1] === 'public' ? 'public' : 'local')->put($m[2], (string) $zip->getFromIndex($i));
+            $files++;
         }
         $zip->close();
         \App\Support\CompanySettings::flush();

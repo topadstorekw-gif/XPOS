@@ -69,4 +69,12 @@ return [
         'private_key'       => env('XPOS_LICENSE_PRIVATE_KEY'), // base64 Ed25519 secret key (64 bytes)
         'answer_valid_hours' => (int) env('XPOS_LICENSE_ANSWER_HOURS', 72),
     ],
+
+    // Requests per minute (per user, or per IP before login)
+    'rate_limits' => [
+        'login' => (int) env('XPOS_RATE_LOGIN', 10),
+        'api' => (int) env('XPOS_RATE_API', 300),
+        'search' => (int) env('XPOS_RATE_SEARCH', 120),
+        'sensitive' => (int) env('XPOS_RATE_SENSITIVE', 60),
+    ],
 ];
