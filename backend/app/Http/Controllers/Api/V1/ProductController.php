@@ -87,6 +87,10 @@ class ProductController extends Controller
             ->when($request->filled('brand_id'), fn ($q) => $q->where('brand_id', $request->brand_id))
             ->when($request->has('tracks_imei'), fn ($q) => $q->where('tracks_imei', $request->boolean('tracks_imei')))
             ->when($request->boolean('active_only', false), fn ($q) => $q->where('is_active', true))
+            ->when($request->filled('condition'), fn ($q) => $q->where('condition', $request->condition === 'used' ? 'used' : 'new'))
+            // POS: a used device shows only while it is in stock in the branch (sold ones leave the grid)
+            ->when($request->boolean('pos') && $branchId, fn ($q) => $q->where(fn ($w) => $w->where('condition', '!=', 'used')
+                ->orWhereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0))))
             ->when($request->boolean('in_stock') && $branchId, fn ($q) => $q->whereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0)));
     }
 
@@ -123,6 +127,22 @@ class ProductController extends Controller
             ->with(['stocks' => fn ($q) => $q->where('branch_id', $branchId)])->first();
 
         if (! $product) {
+            // the last digits of an IMEI1 / IMEI2 / serial — sellable devices in this branch only
+            $tail = strtoupper(preg_replace('/\s+/', '', $code));
+            $matches = strlen($tail) >= 4 ? ProductImei::query()->where('branch_id', $branchId)->where('status', ProductImei::IN_STOCK)
+                ->where(fn ($w) => $w->where('imei', 'like', "%{$tail}")->orWhere('imei2', 'like', "%{$tail}")->orWhere('serial', 'like', "%{$tail}"))
+                ->with('product:id,name')->limit(20)->get() : collect();
+            if ($matches->count() === 1) {
+                $imei = $matches->first();
+                $product = $imei->product()->with(['stocks' => fn ($q) => $q->where('branch_id', $branchId)])->first();
+
+                return $this->ok(['type' => 'imei', 'imei' => $imei->only(['id', 'imei', 'imei2', 'serial']), 'product' => $this->present($product, $canSeeCost, $branchId)]);
+            }
+            if ($matches->count() > 1) {
+                return $this->ok(['type' => 'imei_matches', 'matches' => $matches->map(fn ($m) => [
+                    'id' => $m->id, 'imei' => $m->imei, 'imei2' => $m->imei2, 'serial' => $m->serial, 'product' => $m->product?->only(['id', 'name']),
+                ])->values()]);
+            }
             throw new BusinessException('المنتج غير موجود', 'product_not_found', 404);
         }
 
@@ -184,14 +204,36 @@ class ProductController extends Controller
         $data = $request->validate(['branch_id' => 'required|exists:branches,id', 'sale_price' => 'nullable|numeric|min:0']);
         $this->authorizeBranch($request, (int) $data['branch_id']);
 
-        $stock = \Illuminate\Support\Facades\DB::transaction(function () use ($inventory, $data, $product) {
+        $stock = \Illuminate\Support\Facades\DB::transaction(function () use ($inventory, $data, $product, $request) {
             $stock = $inventory->lockStock((int) $data['branch_id'], $product->id);
+            $old = $stock->sale_price;
             $stock->update(['sale_price' => $data['sale_price']]);
+            app(\App\Services\PriceHistoryService::class)->record($product, 'branch_price', $old !== null ? (float) $old : (float) $product->sale_price,
+                $data['sale_price'] !== null ? (float) $data['sale_price'] : (float) $product->sale_price, $request->user(), null, (int) $data['branch_id'], 'سعر الفرع');
 
             return $stock;
         });
 
         return $this->ok($stock, 'تم تحديث سعر الفرع');
+    }
+
+    /** GET /products/{product}/price-history — cost & price changes (who, when, reference). Cost rows need products.view_cost. */
+    public function priceHistory(Request $request, Product $product)
+    {
+        app(LicenseGuard::class)->require('inventory');
+        $branchId = $this->branchId($request, true);
+        $rows = \App\Models\ProductPriceHistory::query()->where('product_id', $product->id)
+            ->when($branchId, fn ($q) => $q->where(fn ($w) => $w->whereNull('branch_id')->orWhere('branch_id', $branchId)))
+            ->with('user:id,name', 'branch:id,code,name', 'reference')
+            ->latest('id')->limit(200)->get()
+            ->map(fn ($h) => [
+                'id' => $h->id, 'field' => $h->field, 'label' => \App\Models\ProductPriceHistory::FIELDS[$h->field] ?? $h->field,
+                'old_value' => $h->old_value, 'new_value' => $h->new_value,
+                'user' => $h->user?->name, 'branch' => $h->branch?->name, 'notes' => $h->notes, 'created_at' => $h->created_at,
+                'reference' => $h->reference ? ['type' => class_basename($h->reference_type), 'id' => $h->reference_id, 'number' => $h->reference->number ?? null] : null,
+            ]);
+
+        return $this->ok(['product' => $product->only(['id', 'name', 'cost_price', 'sale_price']), 'history' => $rows]);
     }
 
     public function destroy(Product $product)

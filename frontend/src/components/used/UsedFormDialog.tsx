@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import type { ApiError } from '../../api/client';
+import { usedApi } from '../../api/used';
+import type { Money } from '../../auth/company';
+import type { UsedDevice } from '../../types/used';
+import { Alert } from '../ui/Alert';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+
+const SOURCES = ['عميل (زبون)', 'محل آخر', 'أونلاين', 'تبديل جهاز'];
+const MAX_PHOTOS = 6;
+
+/**
+ * إضافة شراء مستعمل: photos, name, purchase price, IMEI1 / IMEI2 / serial, sale price, RAM, source, seller.
+ * The device goes into the branch stock (capital) as "قسم المستعمل" and its cost leaves the drawer (Idempotency-Key).
+ */
+export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: Money; cashOpen: boolean | null; onSaved: (d: UsedDevice) => void; onClose: () => void }) {
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [f, setF] = useState({ name: '', cost: '', sale_price: '', imei: '', imei2: '', serial: '', ram: '', source: '', seller_name: '', seller_phone: '', inspection_notes: '' });
+  const [method, setMethod] = useState<'cash' | 'knet'>('cash');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const urls = photos.map((p) => URL.createObjectURL(p));
+    setPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [photos]);
+
+  const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErrors((e) => ({ ...e, [k]: '' })); };
+  const cost = Number(f.cost || 0);
+  const price = Number(f.sale_price || 0);
+
+  async function submit(e?: { preventDefault(): void }) {
+    e?.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!f.name.trim()) errs.name = 'اسم الجهاز مطلوب';
+    if (!(cost > 0)) errs.cost = 'أدخل سعر الشراء';
+    if (f.sale_price === '' || !(price >= 0)) errs.sale_price = 'أدخل سعر البيع';
+    if (!f.imei.trim() && !f.serial.trim()) errs.imei = 'أدخل IMEI1 أو السيريال';
+    if (f.imei2.trim() && !f.imei.trim()) errs.imei2 = 'أدخل IMEI1 أولاً';
+    if (f.imei2.trim() && f.imei2.trim().toUpperCase() === f.imei.trim().toUpperCase()) errs.imei2 = 'IMEI2 مكرر مع IMEI1';
+    if (!f.seller_name.trim()) errs.seller_name = 'اسم العميل الذي اشترينا منه مطلوب';
+    if (method === 'cash' && cashOpen === false) errs.method = 'افتح الوردية للصرف نقداً، أو اختر كي نت / تحويل';
+    setErrors(errs);
+    if (Object.values(errs).some(Boolean)) return;
+
+    const form = new FormData();
+    Object.entries(f).forEach(([k, v]) => { if (v.trim() !== '') form.append(k, v.trim()); });
+    form.append('payment_method', method);
+    photos.forEach((p) => form.append('photos[]', p));
+    setBusy(true);
+    setApiError(null);
+    try {
+      onSaved(await usedApi.create(form));
+    } catch (err) {
+      const a = err as ApiError;
+      setApiError(a.message);
+      if (Object.keys(a.fieldErrors).length) setErrors(a.fieldErrors);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const field = (k: keyof typeof f, label: string, opts: { ltr?: boolean; required?: boolean; mode?: 'decimal' | 'numeric' | 'tel' | 'text'; hint?: string } = {}) => (
+    <div className="field">
+      <label className="field__label" htmlFor={`u_${k}`}>{label}{opts.required && <span className="field__req" aria-hidden="true">*</span>}</label>
+      <input id={`u_${k}`} className={`input${opts.ltr ? ' input--ltr' : ''}`} value={f[k]} onChange={(e) => set(k)(e.target.value)} inputMode={opts.mode}
+        aria-invalid={!!errors[k]} autoComplete="off" />
+      {opts.hint && !errors[k] && <small className="muted">{opts.hint}</small>}
+      {errors[k] && <span className="field__error">{errors[k]}</span>}
+    </div>
+  );
+
+  return (
+    <Dialog title="إضافة شراء مستعمل" onClose={onClose} xl
+      footer={<Button block className="btn--lg" loading={busy} loadingText="جارٍ الحفظ…" onClick={submit}>حفظ الشراء{cost > 0 ? ` · صرف ${money.format(cost)}` : ''}</Button>}>
+      <form className="uform" onSubmit={submit} noValidate>
+        {apiError && <Alert tone="error">{apiError}</Alert>}
+
+        <section className="uform__sec">
+          <h3>صور الجهاز</h3>
+          <div className="uform__photos">
+            {previews.map((u, i) => (
+              <figure key={u}><img src={u} alt={`صورة ${i + 1}`} /><button type="button" aria-label="حذف الصورة" onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>✕</button></figure>
+            ))}
+            {photos.length < MAX_PHOTOS && (
+              <label className="uform__add" aria-label="إضافة صورة">＋
+                <input type="file" accept="image/jpeg,image/png,image/webp" multiple
+                  onChange={(e) => { const list = Array.from(e.target.files ?? []); setPhotos((p) => [...p, ...list].slice(0, MAX_PHOTOS)); e.target.value = ''; }} />
+              </label>
+            )}
+          </div>
+        </section>
+
+        <section className="uform__sec">
+          <h3>الجهاز</h3>
+          <div className="uform__grid">
+            {field('name', 'اسم الجهاز', { required: true, hint: 'مثال: iPhone 13 Pro 256GB أزرق' })}
+            {field('ram', 'سعة الرام (RAM)', { hint: 'مثال: 8GB' })}
+            {field('imei', 'IMEI1', { ltr: true, mode: 'numeric' })}
+            {field('imei2', 'IMEI2 (شريحتين)', { ltr: true, mode: 'numeric' })}
+            {field('serial', 'السيريال', { ltr: true })}
+          </div>
+        </section>
+
+        <section className="uform__sec">
+          <h3>السعر</h3>
+          <div className="uform__grid">
+            {field('cost', `سعر الشراء — بكم شريناه (${money.currency})`, { ltr: true, required: true, mode: 'decimal' })}
+            {field('sale_price', `سعر البيع (${money.currency})`, { ltr: true, required: true, mode: 'decimal', hint: cost > 0 && price > 0 ? `الربح المتوقع ${money.format(price - cost)}` : undefined })}
+          </div>
+          <div className="seg" role="radiogroup" aria-label="طريقة الصرف">
+            <button type="button" role="radio" aria-checked={method === 'cash'} className="seg__btn" onClick={() => setMethod('cash')}>كاش من الدرج</button>
+            <button type="button" role="radio" aria-checked={method === 'knet'} className="seg__btn" onClick={() => setMethod('knet')}>كي نت / تحويل</button>
+          </div>
+          {errors.method && <span className="field__error">{errors.method}</span>}
+        </section>
+
+        <section className="uform__sec">
+          <h3>من وين شريناه</h3>
+          <div className="chips" role="group" aria-label="مصدر الشراء">
+            {SOURCES.map((s) => <button key={s} type="button" className={`chip${f.source === s ? ' is-on' : ''}`} onClick={() => set('source')(s)}>{s}</button>)}
+          </div>
+          <div className="uform__grid">
+            {field('source', 'مصدر الشراء')}
+            {field('seller_name', 'اسم العميل الذي اشترينا منه', { required: true })}
+            {field('seller_phone', 'هاتف العميل', { ltr: true, mode: 'tel' })}
+            {field('inspection_notes', 'ملاحظة الفحص', { hint: 'البطارية، الشاشة، الكاميرا…' })}
+          </div>
+        </section>
+      </form>
+    </Dialog>
+  );
+}

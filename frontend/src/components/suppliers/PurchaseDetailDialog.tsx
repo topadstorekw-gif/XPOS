@@ -5,6 +5,7 @@ import type { Money } from '../../auth/company';
 import { can } from '../../auth/RequireAuth';
 import type { PurchaseDetail } from '../../types/suppliers';
 import { IMEI_STATUS } from '../products/ImeiTrace';
+import { ImeiLabelButton } from '../products/ImeiLabelButton';
 import { Alert } from '../ui/Alert';
 import { Dialog } from '../ui/Dialog';
 import { PAY_METHOD, PurchaseBadge } from './PurchaseBadge';
@@ -76,7 +77,12 @@ export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: nu
                     {it.product?.barcode && <small dir="ltr" className="mono">{it.product.barcode}</small>}
                     {it.imeis.length > 0 && (
                       <ul className="imeilist">
-                        {it.imeis.map((m) => <li key={m.id}><span className="mono" dir="ltr">{m.imei}</span><small>{IMEI_STATUS[m.status]?.[0] ?? m.status}</small></li>)}
+                        {it.imeis.map((m) => (
+                          <li key={m.id}>
+                            <span className="mono" dir="ltr">{m.imei}{m.imei2 && <> · <small>IMEI2</small> {m.imei2}</>}{m.serial && <> · <small>S/N</small> {m.serial}</>}</span>
+                            <small>{IMEI_STATUS[m.status]?.[0] ?? m.status}</small>
+                          </li>
+                        ))}
                       </ul>
                     )}
                   </td>
@@ -87,6 +93,10 @@ export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: nu
               ))}
             </tbody>
           </table>
+
+          {p.items.some((it) => it.imeis.length > 0) && (
+            <div className="sact"><ImeiLabelButton by={{ purchase_id: p.id }} label="طباعة ملصقات الكراتين" onError={setError} /></div>
+          )}
 
           <dl className="totals">
             <dt>المجموع</dt><dd>{money.format(p.subtotal)}</dd>

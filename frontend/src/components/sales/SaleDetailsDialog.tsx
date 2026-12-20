@@ -147,7 +147,11 @@ export function SaleDetailsDialog({ row, money, canPay, canWhatsapp, canEdit, ca
                 <li key={i.id}>
                   <div className="sdet__item-name">
                     <b><bdi>{i.product?.name ?? '—'}</bdi></b>
-                    {i.imei && <span className="sdet__imei">IMEI <bdi className="mono">{i.imei.imei}</bdi></span>}
+                    {i.imei && <span className="sdet__imei">IMEI1 <bdi className="mono">{i.imei.imei}</bdi></span>}
+                    {i.imei?.imei2 && <span className="sdet__imei">IMEI2 <bdi className="mono">{i.imei.imei2}</bdi></span>}
+                    {i.imei?.serial && <span className="sdet__imei">S/N <bdi className="mono">{i.imei.serial}</bdi></span>}
+                    {i.product.condition === 'used' && <span className="badge badge--used">مستعمل</span>}
+                    {!!i.warranty_days && <span className="sdet__imei">الضمان {i.warranty_days} يوم حتى <bdi>{String(i.warranty_until ?? '').slice(0, 10)}</bdi></span>}
                   </div>
                   <span className="sdet__qty"><bdi>{i.quantity}</bdi> × <bdi>{money.format(i.unit_price)}</bdi>{i.discount > 0 && <small> (خصم {money.format(i.discount)})</small>}</span>
                   <b className="sdet__line">{money.format(i.line_total)}</b>

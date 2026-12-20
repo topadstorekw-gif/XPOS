@@ -48,6 +48,7 @@ function PrintTab() {
       setS(await settingsApi.save({
         company: { currency: s['company.currency'] }, money: { rounding: s['money.rounding'] }, printer: { width: s['printer.width'] },
         invoice: { header: s['invoice.header'] ?? '', footer: s['invoice.footer'] ?? '', terms: s['invoice.terms'] ?? '', show_qr: s['invoice.show_qr'], default_format: s['invoice.default_format'] },
+        pricing: { target_margin: s['pricing.target_margin'] ?? '' },
       }));
       setMsg({ tone: 'success', text: 'تم الحفظ — يطبَّق على الشاشة وفاتورة A4 والإيصال الحراري' });
     } catch (e) { setMsg({ tone: 'error', text: (e as ApiError).message }); } finally { setBusy(false); }
@@ -75,6 +76,9 @@ function PrintTab() {
           <div className="seg" role="radiogroup">{(['80mm', 'a4'] as const).map((f) => (
             <button key={f} type="button" role="radio" disabled={ro} aria-checked={s['invoice.default_format'] === f} className="seg__btn" onClick={() => set('invoice.default_format', f)}>{f === 'a4' ? 'A4' : 'حراري'}</button>
           ))}</div></div>
+        <div className="field"><label className="field__label" htmlFor="st_mg">هامش الربح المستهدف % (للسعر المقترح)</label>
+          <input id="st_mg" className="input input--ltr" inputMode="decimal" disabled={ro} value={s['pricing.target_margin'] ?? ''} onChange={(e) => set('pricing.target_margin', e.target.value)} placeholder="فارغ = هامش المنتج الحالي" />
+          <span className="field__hint">عند تغيّر تكلفة الشراء يصل للمدير تنبيه بسعر بيع يحافظ على هذا الهامش</span></div>
       </div>
       <div className="field"><label className="field__label" htmlFor="st_h">نص رأس الفاتورة</label>
         <textarea id="st_h" className="input" rows={2} disabled={ro} value={s['invoice.header'] ?? ''} onChange={(e) => set('invoice.header', e.target.value)} placeholder="مثال: الرقم الضريبي / عرض الأسبوع" /></div>

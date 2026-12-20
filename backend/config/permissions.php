@@ -32,6 +32,10 @@ return [
         'inventory.view'         => ['inventory', 'عرض المخزون', false],
         'inventory.adjust'       => ['inventory', 'تعديل كميات المخزون يدوياً', true],
         'imei.view'              => ['inventory', 'عرض وتتبع IMEI', false],
+        // Used devices (قسم المستعمل)
+        'used.view'              => ['used', 'عرض قسم المستعمل', false],
+        'used.create'            => ['used', 'شراء جهاز مستعمل (صرف من الصندوق)', false],
+        'used.update'            => ['used', 'تعديل بيانات وسعر الجهاز المستعمل', false],
         'transfers.view'         => ['inventory', 'عرض نقل المخزون', false],
         'transfers.create'       => ['inventory', 'إنشاء نقل مخزون', false],
         'transfers.process'      => ['inventory', 'استلام / رفض نقل مخزون', false],
@@ -50,6 +54,7 @@ return [
         'sales.create'           => ['sales', 'إنشاء فاتورة بيع (نقطة البيع)', false],
         'sales.discount'         => ['sales', 'منح خصم', false],
         'sales.below_min_price'  => ['sales', 'البيع بأقل من الحد الأدنى للسعر', true],
+        'sales.price_override'   => ['sales', 'موافقة المدير: تعديل السعر يدوياً / البيع بأقل من التكلفة', true],
         'sales.credit'           => ['sales', 'البيع الآجل / الجزئي', false],
         'sales.update'           => ['sales', 'تعديل الفاتورة بعد إصدارها', true],
         'sales.void'             => ['sales', 'إلغاء / حذف الفاتورة', true],
@@ -113,12 +118,13 @@ return [
                 'sales.view', 'customers.view', 'customers.statement',
                 'reports.sales', 'reports.profit', 'reports.inventory', 'expenses.view', 'expenses.manage',
                 'returns.view', 'returns.purchases', 'cash.view_all',
+                'used.view', 'used.create', 'used.update',
             ],
         ],
         'cashier' => [
             'name' => 'كاشير / بائع', 'level' => 20, 'all_branches' => false,
             'permissions' => [
-                'products.view', 'inventory.view', 'imei.view',
+                'products.view', 'inventory.view', 'imei.view', 'used.view',
                 'transfers.view',
                 'sales.view', 'sales.create', 'sales.discount', 'sales.credit', 'sales.send_whatsapp', 'sales.hold',
                 'cash.open_close', 'returns.view', 'orders.manage',

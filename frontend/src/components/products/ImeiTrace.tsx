@@ -1,4 +1,5 @@
 import type { ImeiTrace } from '../../types/products';
+import { ImeiLabelButton } from './ImeiLabelButton';
 
 export const IMEI_STATUS: Record<string, [string, string]> = {
   in_stock: ['في المخزون', 'badge--paid'], reserved_transfer: ['محجوز للنقل', 'badge--voided'], reserved_app: ['محجوز لطلب تطبيق', 'badge--voided'],
@@ -24,6 +25,8 @@ export function ImeiSourceCard({ trace, onDetails }: { trace: ImeiTrace; onDetai
         <div>
           <span className="isrc__kicker">نتيجة IMEI</span>
           <b className="isrc__imei" dir="ltr">{trace.imei.imei}</b>
+          {trace.imei.imei2 && <span className="isrc__imei2 mono" dir="ltr">IMEI2 {trace.imei.imei2}</span>}
+          {trace.imei.serial && <span className="isrc__imei2 mono" dir="ltr">S/N {trace.imei.serial}</span>}
           <span className="muted">{trace.imei.product?.name}</span>
         </div>
         <span className={`badge ${cls}`}>{label}</span>
@@ -57,7 +60,10 @@ export function ImeiSourceCard({ trace, onDetails }: { trace: ImeiTrace; onDetai
           )}
         </div>
       </div>
-      {onDetails && <button type="button" className="link-btn" onClick={onDetails}>عرض تفاصيل حركة الـ IMEI ({trace.history.length})</button>}
+      <div className="sact">
+        <ImeiLabelButton by={{ ids: [trace.imei.id] }} />
+        {onDetails && <button type="button" className="link-btn" onClick={onDetails}>عرض تفاصيل حركة الـ IMEI ({trace.history.length})</button>}
+      </div>
     </section>
   );
 }

@@ -14,11 +14,23 @@ import { ImeiDialog } from '../components/pos/ImeiDialog';
 import { PaymentDialog } from '../components/pos/PaymentDialog';
 import { ReceiptDialog } from '../components/pos/ReceiptDialog';
 import { ProductGrid, formatQty } from '../components/pos/ProductGrid';
+import { DrawerDialog } from '../components/pos/DrawerDialog';
+import { MatchesDialog } from '../components/pos/MatchesDialog';
+import { OverrideDialog } from '../components/pos/OverrideDialog';
+import { PriceDialog } from '../components/pos/PriceDialog';
+import { EditSaleDialog } from '../components/sales/EditSaleDialog';
+import { SaleDetailsDialog } from '../components/sales/SaleDetailsDialog';
+import { VoidDialog } from '../components/sales/VoidDialog';
+import type { SaleDetail } from '../types/sales';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
-import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, OrderType, Product } from '../types/pos';
+import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, LookupResult, OrderType, OverrideLine, Product } from '../types/pos';
 
-type DialogName = 'customer' | 'discount' | 'pay' | 'holds' | 'cash' | { imei: number } | null;
+type DialogName = 'customer' | 'discount' | 'pay' | 'holds' | 'cash' | 'drawer' | { imei: number } | { price: number } | null;
+type Matches = Extract<LookupResult, { type: 'imei_matches' }>;
+/** the last invoice reopened from the POS: details / edit / void, the cart stays as it is */
+type LastModal = { kind: 'details' | 'edit' | 'void'; sale: SaleDetail } | null;
+type OverrideAsk = { lines: OverrideLine[]; resolve: (token: string | null) => void } | null;
 
 /** Offline fallback only: holds that could not reach the server yet. Synced automatically, then removed. */
 const PENDING_KEY = 'xpos.pos.holds.pending';
@@ -95,6 +107,10 @@ export function PosPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [cash, setCash] = useState<CashSessionSummary | null | undefined>(undefined);
   const [view, setView] = useState<'products' | 'cart'>('products'); // phones only
+  const [section, setSection] = useState<'all' | 'used'>('all');
+  const [matches, setMatches] = useState<(Matches & { code: string }) | null>(null);
+  const [last, setLast] = useState<LastModal>(null);
+  const [overrideAsk, setOverrideAsk] = useState<OverrideAsk>(null);
 
   // ---- data --------------------------------------------------------------
   useEffect(() => {
@@ -155,7 +171,7 @@ export function PosPage() {
   }, [refreshHolds, syncPending]);
 
   // ---- totals ------------------------------------------------------------
-  const subtotal = useMemo(() => round(lines.reduce((s, l) => s + l.product.price * l.quantity, 0), money.decimals), [lines, money.decimals]);
+  const subtotal = useMemo(() => round(lines.reduce((s, l) => s + (l.price ?? l.product.price) * l.quantity, 0), money.decimals), [lines, money.decimals]);
   const appliedDiscount = Math.min(discount, subtotal);
   const total = round(subtotal - appliedDiscount, money.decimals);
   const inCart = useMemo(() => Object.fromEntries(lines.map((l) => [l.product.id, l.quantity])), [lines]);
@@ -175,8 +191,24 @@ export function PosPage() {
     });
   }
 
+  /** anti-fraud: every scanned item taken out of the cart is reported (manager alert over the limit) */
+  function reportRemoval(p: Product, quantity: number, imei?: string) {
+    posApi.event({ type: 'scanned_item_removed', product_id: p.id, product: p.name, quantity, imei }).catch(() => {});
+  }
+
+  function removeLine(id: number) {
+    const l = lines.find((x) => x.product.id === id);
+    if (l) reportRemoval(l.product, l.quantity, l.imeis.join(', ') || undefined);
+    setLines((ls) => ls.filter((x) => x.product.id !== id));
+  }
+
+  const setLinePrice = (id: number, price: number | undefined) => setLines((ls) => ls.map((l) => (l.product.id === id ? { ...l, price } : l)));
+  const setLineWarranty = (id: number, warrantyDays: number) => setLines((ls) => ls.map((l) => (l.product.id === id ? { ...l, warrantyDays } : l)));
+
   function setQty(id: number, qty: number) {
     if (Number.isNaN(qty)) return;
+    const cur = lines.find((l) => l.product.id === id);
+    if (cur && qty < cur.quantity) reportRemoval(cur.product, cur.quantity - Math.max(qty, 0));
     setLines((ls) => ls.flatMap((l) => {
       if (l.product.id !== id) return [l];
       const q = Math.min(Math.max(qty, 0), l.product.quantity);
@@ -184,9 +216,10 @@ export function PosPage() {
     }));
   }
 
-  function addImei(id: number, imei: string) {
-    const p = products.find((x) => x.id === id) ?? lines.find((l) => l.product.id === id)?.product;
+  function addImei(id: number, imei: string, known?: Product) {
+    const p = known ?? products.find((x) => x.id === id) ?? lines.find((l) => l.product.id === id)?.product;
     if (!p) return;
+    if (lines.some((l) => l.imeis.includes(imei))) { setDialog(null); return setNotice({ tone: 'warning', text: `IMEI ${imei} مضاف بالفعل في السلة` }); }
     setLines((ls) => {
       const found = ls.find((l) => l.product.id === id);
       if (!found) return [...ls, { product: p, quantity: 1, imeis: [imei] }];
@@ -197,6 +230,8 @@ export function PosPage() {
   }
 
   function removeImei(id: number, imei: string) {
+    const cur = lines.find((l) => l.product.id === id);
+    if (cur) reportRemoval(cur.product, 1, imei);
     setLines((ls) => ls.flatMap((l) => {
       if (l.product.id !== id) return [l];
       const imeis = l.imeis.filter((x) => x !== imei);
@@ -287,21 +322,75 @@ export function PosPage() {
   }
 
   async function checkout(payments: CheckoutPayload['payments']) {
-    const result = await posApi.checkout({
+    const body: CheckoutPayload = {
       customer_id: customer?.id,
       send_whatsapp: false, // sent from the receipt modal on demand
       source: 'pos',
       order_type: orderType,
       delivery_address: orderType === 'delivery' ? deliveryAddress.trim() : undefined,
       discount: appliedDiscount || undefined,
-      items: lines.map((l) => (l.product.tracks_imei ? { product_id: l.product.id, imeis: l.imeis } : { product_id: l.product.id, quantity: l.quantity })),
+      items: lines.map((l) => ({
+        product_id: l.product.id,
+        ...(l.product.tracks_imei ? { imeis: l.imeis } : { quantity: l.quantity }),
+        ...(l.price !== undefined ? { unit_price: l.price } : {}),
+        ...(l.product.condition === 'used' ? { warranty_days: l.warrantyDays ?? 0 } : {}),
+      })),
       payments,
-    });
+    };
+    let result: CheckoutResult;
+    try {
+      result = await posApi.checkout(body);
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.code !== 'manager_override_required') throw err;
+      // manual price / below cost: the manager approves on this screen, then the same sale goes through once
+      const token = await new Promise<string | null>((resolve) => setOverrideAsk({ lines: (err.context?.lines ?? []) as OverrideLine[], resolve }));
+      setOverrideAsk(null);
+      if (!token) throw err;
+      result = await posApi.checkout({ ...body, override_token: token });
+    }
     refreshCash();
     return result;
   }
 
-  const imeiProduct = dialog && typeof dialog === 'object' ? (products.find((p) => p.id === dialog.imei) ?? lines.find((l) => l.product.id === dialog.imei)?.product) : undefined;
+  // ---- quick scan: Enter in the search box (full barcode / IMEI, or the last 4+ digits of an IMEI / serial)
+  async function scan(code: string) {
+    const c = code.trim();
+    if (!c) return;
+    try {
+      const r = await posApi.lookup(c);
+      if (r.type === 'imei') { addImei(r.product.id, r.imei.imei, r.product); setSearch(''); return; }
+      if (r.type === 'product') { add(r.product); setSearch(''); return; }
+      setMatches({ ...r, code: c });
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.code !== 'product_not_found') setNotice({ tone: 'error', text: err.message });
+    }
+  }
+
+  async function pickMatch(m: Matches['matches'][number]) {
+    setMatches(null);
+    try {
+      const r = await posApi.lookup(m.imei);
+      if (r.type === 'imei') { addImei(r.product.id, r.imei.imei, r.product); setSearch(''); }
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as ApiError).message });
+    }
+  }
+
+  async function openLast() {
+    try {
+      setLast({ kind: 'details', sale: await posApi.lastSale() });
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as ApiError).message });
+    }
+  }
+
+  const shown = useMemo(() => (section === 'used' ? products.filter((p) => p.condition === 'used') : products), [products, section]);
+  const hasUsed = useMemo(() => products.some((p) => p.condition === 'used'), [products]);
+  const priceLine = dialog && typeof dialog === 'object' && 'price' in dialog ? lines.find((l) => l.product.id === dialog.price) : undefined;
+
+  const imeiProduct = dialog && typeof dialog === 'object' && 'imei' in dialog ? (products.find((p) => p.id === dialog.imei) ?? lines.find((l) => l.product.id === dialog.imei)?.product) : undefined;
 
   return (
     <div className="app app--pos">
@@ -311,8 +400,19 @@ export function PosPage() {
         {/* Part 1: products */}
         <section className="pos__products" aria-label="المنتجات">
           <div className="pos__toolbar">
-            <input className="input" type="search" placeholder="ابحث بالاسم أو الباركود" value={search}
-              onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن منتج" />
+            <input className="input" type="search" placeholder="ابحث بالاسم أو امسح الباركود / آخر أرقام IMEI ثم Enter" value={search}
+              onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(search); } }}
+              aria-label="بحث عن منتج أو مسح باركود / IMEI" enterKeyHint="search" />
+            <div className="pos__tools">
+              {can('sales.view') && <button type="button" className="btn btn--secondary btn--sm" onClick={openLast}>↺ آخر فاتورة</button>}
+              {can('cash.open_close') && cash && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setDialog('drawer')}>فتح الدرج</button>}
+            </div>
+            {hasUsed && (
+              <div className="pos__filter chips" role="radiogroup" aria-label="القسم">
+                <button type="button" role="radio" aria-checked={section === 'all'} className={`chip${section === 'all' ? ' is-on' : ''}`} onClick={() => setSection('all')}>الكل</button>
+                <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}>📱 قسم المستعمل</button>
+              </div>
+            )}
           </div>
           {cash === null && can('cash.open_close') && (
             <div className="pos__cashbar">
@@ -330,7 +430,7 @@ export function PosPage() {
           ) : products.length === 0 ? (
             <p className="pos__state">{search ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات بعد'}</p>
           ) : (
-            <ProductGrid products={products} inCart={inCart} money={money} onAdd={add} />
+            <ProductGrid products={shown} inCart={inCart} money={money} onAdd={add} />
           )}
         </section>
 
@@ -344,8 +444,9 @@ export function PosPage() {
             onCustomer={() => setDialog('customer')} onClearCustomer={() => setCustomer(null)}
             onOrderType={(t) => { setOrderType(t); setAddressError(undefined); }}
             onAddress={(v) => { setDeliveryAddress(v); setAddressError(undefined); }}
-            onQty={setQty} onRemove={(id) => setLines((ls) => ls.filter((l) => l.product.id !== id))}
+            onQty={setQty} onRemove={removeLine}
             onImei={(id) => setDialog({ imei: id })} onRemoveImei={removeImei}
+            onPrice={(id) => setDialog({ price: id })} onWarranty={setLineWarranty}
             onHold={hold} onHolds={() => { refreshHolds(); setDialog('holds'); }} onDiscount={() => setDialog('discount')} onPay={openPay}
           />
         </div>
@@ -380,8 +481,27 @@ export function PosPage() {
       {dialog === 'cash' && (
         <CashOpenDialog money={money} onOpened={() => { refreshCash(); setDialog(null); setNotice({ tone: 'success', text: 'تم فتح الصندوق.' }); }} onClose={() => setDialog(null)} />
       )}
+      {priceLine && (
+        <PriceDialog money={money} name={priceLine.product.name} listPrice={priceLine.product.price} current={priceLine.price}
+          onApply={(v) => { setLinePrice(priceLine.product.id, v); setDialog(null); }} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'drawer' && (
+        <DrawerDialog onDone={(m) => { setDialog(null); setNotice({ tone: 'success', text: m }); }} onClose={() => setDialog(null)} />
+      )}
+      {matches && <MatchesDialog code={matches.code} matches={matches.matches} onPick={pickMatch} onClose={() => setMatches(null)} />}
+      {overrideAsk && (
+        <OverrideDialog money={money} lines={overrideAsk.lines} onApproved={(t) => overrideAsk.resolve(t)} onClose={() => overrideAsk.resolve(null)} />
+      )}
+      {last?.kind === 'details' && (
+        <SaleDetailsDialog row={last.sale} money={money} canPay={can('receipts.create')} canWhatsapp={can('sales.send_whatsapp')}
+          canEdit={can('sales.update') && last.sale.status === 'completed'} canVoid={can('sales.void') && last.sale.status === 'completed'}
+          onEdit={(sale) => setLast({ kind: 'edit', sale })} onVoid={(sale) => setLast({ kind: 'void', sale })}
+          onChanged={() => refreshCash()} onClose={() => setLast(null)} />
+      )}
+      {last?.kind === 'edit' && <EditSaleDialog sale={last.sale} money={money} onClose={() => setLast(null)} onDone={() => { setLast(null); setReload((n) => n + 1); setNotice({ tone: 'success', text: `تم تعديل الفاتورة ${last.sale.number}.` }); }} />}
+      {last?.kind === 'void' && <VoidDialog sale={last.sale} money={money} onClose={() => setLast(null)} onDone={() => { setLast(null); setReload((n) => n + 1); refreshCash(); setNotice({ tone: 'success', text: `تم إلغاء الفاتورة ${last.sale.number}.` }); }} />}
       {imeiProduct && (
-        <ImeiDialog productName={imeiProduct.name} taken={lines.find((l) => l.product.id === imeiProduct.id)?.imeis ?? []}
+        <ImeiDialog productId={imeiProduct.id} productName={imeiProduct.name} taken={lines.find((l) => l.product.id === imeiProduct.id)?.imeis ?? []}
           onAdd={(im) => addImei(imeiProduct.id, im)} onClose={() => setDialog(null)} />
       )}
       {dialog === 'pay' && (

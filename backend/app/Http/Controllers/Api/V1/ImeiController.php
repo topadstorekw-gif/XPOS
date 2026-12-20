@@ -49,6 +49,53 @@ class ImeiController extends Controller
         ])->values());
     }
 
+    /**
+     * GET /imeis/labels?ids[]=|purchase_id=|imei=&size=50x30|a4 — printable carton labels
+     * (product, IMEI1 + IMEI2 barcodes, serial). Read-only; branch-scoped.
+     */
+    public function labels(Request $request)
+    {
+        app(LicenseGuard::class)->require('imei');
+        $data = $request->validate([
+            'ids' => 'nullable|array|max:500', 'ids.*' => 'integer',
+            'purchase_id' => 'nullable|integer',
+            'imei' => 'nullable|string|max:64',
+            'size' => 'nullable|in:50x30,a4',
+            'copies' => 'nullable|integer|min:1|max:5',
+        ]);
+        if (empty($data['ids']) && empty($data['purchase_id']) && empty($data['imei'])) {
+            throw new BusinessException('حدد الأجهزة المطلوب طباعة ملصقاتها', 'validation_error', 422);
+        }
+        $branchId = $this->branchId($request, true);
+        $code = ImeiService::clean($data['imei'] ?? null);
+
+        $rows = ProductImei::query()->with('product:id,name,barcode,sku')
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when(! empty($data['ids']), fn ($q) => $q->whereIn('id', $data['ids']))
+            ->when(! empty($data['purchase_id']), fn ($q) => $q->where('purchase_invoice_id', $data['purchase_id']))
+            ->when($code, fn ($q) => $q->where(fn ($w) => $w->where('imei', $code)->orWhere('imei2', $code)))
+            ->orderBy('product_id')->orderBy('id')->limit(500)->get();
+        if ($rows->isEmpty()) {
+            throw new BusinessException('لا توجد أجهزة مطابقة في فرعك', 'not_found', 404);
+        }
+        $copies = (int) ($data['copies'] ?? 1);
+        $labels = $rows->flatMap(fn (ProductImei $r) => array_fill(0, $copies, [
+            'name' => $r->product?->name,
+            'sku' => $r->product?->sku ?: $r->product?->barcode,
+            'imei' => $r->imei, 'imei2' => $r->imei2, 'serial' => $r->serial,
+            'bar1' => \App\Support\Barcode::code128($r->imei, 300, 44),
+            'bar2' => $r->imei2 ? \App\Support\Barcode::code128($r->imei2, 300, 44) : null,
+        ]))->all();
+
+        $html = view('imeis.labels', [
+            'labels' => $labels,
+            'size' => $data['size'] ?? '50x30',
+            'company' => \App\Support\CompanySettings::get('company.name', config('app.name')),
+        ])->render();
+
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']);
+    }
+
     /** PATCH /imeis/{productImei}/status { status: in_stock|defective|returned_inspect, notes } — SENSITIVE (inventory.adjust) */
     public function updateStatus(Request $request, ProductImei $productImei, ImeiService $service, ActivityLogger $logger)
     {

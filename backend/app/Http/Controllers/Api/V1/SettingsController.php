@@ -24,6 +24,7 @@ class SettingsController extends Controller
         'invoice.terms' => '',
         'invoice.show_qr' => '1',
         'invoice.default_format' => '80mm',
+        'pricing.target_margin' => '',    // % margin for the suggested price when a purchase cost changes ('' = keep the product's margin)
     ];
 
     public function show()
@@ -45,6 +46,7 @@ class SettingsController extends Controller
             'invoice.terms' => 'sometimes|nullable|string|max:2000',
             'invoice.show_qr' => 'sometimes|boolean',
             'invoice.default_format' => 'sometimes|in:80mm,a4',
+            'pricing.target_margin' => 'sometimes|nullable|numeric|min:0|max:95',
         ]);
         $flat = [];
         foreach (\Illuminate\Support\Arr::dot($data) as $k => $v) {

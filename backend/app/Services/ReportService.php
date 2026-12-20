@@ -147,7 +147,7 @@ class ReportService
             ->get()->keyBy('product_id');
 
         $ids = $sold->keys()->merge($returned->keys())->unique();
-        $products = \App\Models\Product::withTrashed()->whereIn('id', $ids)->get(['id', 'name', 'barcode'])->keyBy('id');
+        $products = \App\Models\Product::withTrashed()->whereIn('id', $ids)->get(['id', 'name', 'barcode', 'condition'])->keyBy('id');
 
         $rows = $ids->map(function ($id) use ($sold, $returned, $products) {
             $s = $sold->get($id);
@@ -156,7 +156,7 @@ class ReportService
             $cost = (float) ($s->cost ?? 0) - (float) ($r->cost ?? 0);
 
             return [
-                'product' => $products->get($id)?->only(['id', 'name', 'barcode']) ?? ['id' => $id, 'name' => '#'.$id, 'barcode' => null],
+                'product' => $products->get($id)?->only(['id', 'name', 'barcode', 'condition']) ?? ['id' => $id, 'name' => '#'.$id, 'barcode' => null, 'condition' => 'new'],
                 'quantity' => round((float) ($s->qty ?? 0) - (float) ($r->qty ?? 0), 3),
                 'returned_quantity' => round((float) ($r->qty ?? 0), 3),
                 'sales' => Money::round($sales),
@@ -174,6 +174,13 @@ class ReportService
                 'cost' => Money::round($rows->sum('cost')),
                 'profit' => Money::round($rows->sum('profit')),
             ],
+            // قسم المستعمل: the same totals for used devices only
+            'used' => (function () use ($rows) {
+                $u = $rows->filter(fn ($r) => ($r['product']['condition'] ?? 'new') === 'used');
+
+                return ['count' => $u->count(), 'quantity' => round($u->sum('quantity'), 3), 'sales' => Money::round($u->sum('sales')),
+                    'cost' => Money::round($u->sum('cost')), 'profit' => Money::round($u->sum('profit'))];
+            })(),
         ];
     }
 
@@ -218,9 +225,14 @@ class ReportService
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->groupBy('branch_id')->selectRaw('branch_id, SUM(cost) as cost, COUNT(*) as devices')->get()->keyBy('branch_id');
 
+        $usedCost = ProductImei::query()->where('product_imeis.status', ProductImei::IN_STOCK)
+            ->join('products', 'products.id', '=', 'product_imeis.product_id')->where('products.condition', 'used')
+            ->when($branchId, fn ($q) => $q->where('product_imeis.branch_id', $branchId))
+            ->groupBy('product_imeis.branch_id')->selectRaw('product_imeis.branch_id, SUM(product_imeis.cost) as cost, COUNT(*) as devices')->get()->keyBy('branch_id');
+
         $branches = \App\Models\Branch::query()->when($branchId, fn ($q) => $q->whereKey($branchId))->get(['id', 'code', 'name']);
 
-        $result = $branches->map(function ($b) use ($rows, $imeiCost) {
+        $result = $branches->map(function ($b) use ($rows, $imeiCost, $usedCost) {
             $r = $rows->get($b->id);
             $cost = (float) ($r->cost_value_regular ?? 0) + (float) ($imeiCost->get($b->id)->cost ?? 0);
             $retail = (float) ($r->retail_value ?? 0);
@@ -230,6 +242,8 @@ class ReportService
                 'products' => (int) ($r->products ?? 0),
                 'units' => Money::round($r->units ?? 0),
                 'imei_devices_in_stock' => (int) ($imeiCost->get($b->id)->devices ?? 0),
+                'used_devices_in_stock' => (int) ($usedCost->get($b->id)->devices ?? 0),
+                'used_value_at_cost' => Money::round($usedCost->get($b->id)->cost ?? 0),
                 'value_at_cost' => Money::round($cost),
                 'value_at_retail' => Money::round($retail),
                 'expected_profit' => Money::round($retail - $cost),
@@ -245,6 +259,8 @@ class ReportService
                 'value_at_retail' => Money::round($result->sum('value_at_retail')),
                 'expected_profit' => Money::round($result->sum('expected_profit')),
                 'imei_in_transit_cost' => Money::round($inTransit),
+                'used_value_at_cost' => Money::round($result->sum('used_value_at_cost')),
+                'used_devices_in_stock' => (int) $result->sum('used_devices_in_stock'),
             ],
             'receivables' => Money::round(Customer::query()->where('balance', '>', 0)->sum('balance')),
         ];

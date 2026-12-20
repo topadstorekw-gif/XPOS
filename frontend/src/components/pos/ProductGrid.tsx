@@ -34,6 +34,7 @@ export function ProductGrid({ products, inCart, money, onAdd }: Props) {
                 {BoxIcon}{out ? 'نفدت الكمية' : `متوفر: ${formatQty(left)}`}
               </span>
               {p.tracks_imei && <span className="pcard__tag">IMEI</span>}
+              {p.condition === 'used' && <span className="pcard__tag pcard__tag--used">مستعمل</span>}
               {inCart[p.id] ? <span className="pcard__badge" aria-hidden="true">{formatQty(inCart[p.id])}</span> : null}
             </button>
           </li>

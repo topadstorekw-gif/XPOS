@@ -10,6 +10,8 @@ export interface Product {
   is_active: boolean;
   image_url: string | null;
   category: { id: number; name: string } | null;
+  /** used = قسم المستعمل (one device per product) */
+  condition?: 'new' | 'used';
 }
 
 export interface Customer {
@@ -28,6 +30,10 @@ export interface CartLine {
   quantity: number;
   /** Serialized products: one IMEI per unit. */
   imeis: string[];
+  /** Manual unit price (needs the manager approval on the server) — undefined = list price. */
+  price?: number;
+  /** Warranty chosen at sale for a used device: 0 = none, 7 / 30 / 60 / custom days. */
+  warrantyDays?: number;
 }
 
 /** POST /sales */
@@ -38,9 +44,20 @@ export interface CheckoutPayload {
   order_type: OrderType;
   delivery_address?: string;
   discount?: number;
-  items: { product_id: number; quantity?: number; imeis?: string[] }[];
+  items: { product_id: number; quantity?: number; imeis?: string[]; unit_price?: number; warranty_days?: number }[];
   payments: { method: PaymentMethod; amount: number; reference?: string }[];
+  /** one-time manager approval (manual price / below cost) */
+  override_token?: string;
 }
+
+/** 403 manager_override_required → context.lines */
+export interface OverrideLine { product_id: number; product: string; imei: string | null; list_price: number; price: number; net: number; cost?: number; manual: boolean; below_cost: boolean }
+
+/** GET /products/lookup/{code} */
+export type LookupResult =
+  | { type: 'product'; product: Product }
+  | { type: 'imei'; product: Product; imei: { id: number; imei: string; imei2: string | null; serial: string | null } }
+  | { type: 'imei_matches'; matches: { id: number; imei: string; imei2: string | null; serial: string | null; product: { id: number; name: string } | null }[] };
 
 export interface CheckoutResult {
   invoice: {

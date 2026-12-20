@@ -85,6 +85,7 @@
   .prod { font-weight: 700; }
   .meta { color: #565959; font-size: 11px; }
   .imei { display: inline-block; margin-top: 3px; padding: 0 6px; border: 1px solid #565959; border-radius: 3px; font-size: 11px; font-weight: 700; color: #0f1111; background: #fff; }
+  .imeis { display: flex; flex-wrap: wrap; gap: 4px; }
   .bottom { display: grid; grid-template-columns: 1fr 300px; gap: 16px; margin-top: 14px; align-items: start; }
   .paybox { border: 1px solid #888c8c; border-radius: 6px; padding: 10px 12px; }
   .paybox h3 { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
@@ -135,7 +136,13 @@
         <b class="ltr">{{ $money($item->line_total) }}</b>
       </div>
       @if ((float) $item->discount > 0)<div class="item-row"><span>خصم</span><span class="ltr">-{{ $money($item->discount) }}</span></div>@endif
-      @if ($item->imei)<span class="imei ltr">IMEI {{ $item->imei->imei }}</span>@endif
+      @if ($item->imei)
+        <span class="imei ltr">IMEI1 {{ $item->imei->imei }}</span>
+        @if ($item->imei->imei2)<br><span class="imei ltr">IMEI2 {{ $item->imei->imei2 }}</span>@endif
+        @if ($item->imei->serial)<br><span class="imei ltr">S/N {{ $item->imei->serial }}</span>@endif
+      @endif
+      @if (($item->product->condition ?? 'new') === 'used')<div class="item-row"><span>جهاز مستعمل</span></div>@endif
+      @if ($item->warranty_days)<div class="item-row"><span>الضمان {{ $item->warranty_days }} يوم</span><span>حتى <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span></span></div>@endif
     </div>
   @endforeach
   <hr class="sep sep--solid">
@@ -225,7 +232,12 @@
           <td>
             <div class="prod">{{ $item->product->name }}</div>
             @if ($item->product->barcode || $item->product->sku)<div class="meta ltr" style="text-align:right">{{ $item->product->sku ?: $item->product->barcode }}</div>@endif
-            @if ($item->imei)<span class="imei ltr">IMEI {{ $item->imei->imei }}@if ($item->imei->imei2) / {{ $item->imei->imei2 }}@endif</span>@endif
+            @if ($item->imei)
+              <div class="imeis"><span class="imei ltr">IMEI1 {{ $item->imei->imei }}</span>@if ($item->imei->imei2)<span class="imei ltr">IMEI2 {{ $item->imei->imei2 }}</span>@endif @if ($item->imei->serial)<span class="imei ltr">S/N {{ $item->imei->serial }}</span>@endif</div>
+            @endif
+            @if (($item->product->condition ?? 'new') === 'used' || $item->warranty_days)
+              <div class="meta">@if (($item->product->condition ?? 'new') === 'used')جهاز مستعمل @endif @if ($item->warranty_days)· الضمان {{ $item->warranty_days }} يوم حتى <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span>@endif</div>
+            @endif
           </td>
           <td class="n ltr">{{ (float) $item->quantity }}</td>
           <td class="n ltr">{{ $money($item->unit_price) }}</td>

@@ -22,12 +22,14 @@ class PurchaseService
         protected NumberGenerator $numbers,
         protected ActivityLogger $logger,
         protected SupplierAccountService $accounts,
+        protected PriceHistoryService $prices,
     ) {}
 
     /**
      * $data = [
      *   supplier_id, branch_id, invoice_date, supplier_reference?, discount?, paid_amount?, notes?,
-     *   items: [ { product_id, quantity, unit_cost, imeis?: ["35...", ...] } ]
+     *   items: [ { product_id, quantity, unit_cost, imeis?: ["35...", ...], imeis2?: ["35...", null, ...] } ]
+     *   imeis2[i] = IMEI2 of the dual-SIM device imeis[i] (optional)
      * ]
      */
     public function create(array $data, User $user): PurchaseInvoice
@@ -43,6 +45,7 @@ class PurchaseService
 
             // Validate IMEI items before touching anything
             $allImeis = [];
+            $allImeis2 = [];
             foreach ($data['items'] as $i => $item) {
                 $product = $products[$item['product_id']] ?? throw new BusinessException('منتج غير موجود', 'product_not_found');
                 if ($product->tracks_imei) {
@@ -50,10 +53,14 @@ class PurchaseService
                     if (count($list) !== (int) $item['quantity'] || (float) $item['quantity'] != (int) $item['quantity']) {
                         throw new BusinessException("المنتج {$product->name} يتطلب إدخال IMEI لكل قطعة (العدد = الكمية)", 'imei_count_mismatch', 422, ['item' => $i]);
                     }
+                    if (count($item['imeis2'] ?? []) > count($list)) {
+                        throw new BusinessException("عدد IMEI2 أكبر من عدد الأجهزة للمنتج {$product->name}", 'imei_count_mismatch', 422, ['item' => $i]);
+                    }
                     $allImeis = array_merge($allImeis, $list);
+                    $allImeis2 = array_merge($allImeis2, $item['imeis2'] ?? []);
                 }
             }
-            $this->imeis->assertNew($allImeis);
+            $this->imeis->assertNew($allImeis, $allImeis2);
 
             $subtotal = Money::round(collect($data['items'])->sum(fn ($it) => $it['quantity'] * $it['unit_cost']));
             $discount = Money::round($data['discount'] ?? 0);
@@ -86,13 +93,25 @@ class PurchaseService
                     'line_total' => Money::round($item['quantity'] * $item['unit_cost']),
                 ]);
 
+                // cost / price history + manager alert when the purchase cost moved (suggested price keeps the margin)
+                $oldAvg = (float) $product->cost_price;
+                $previous = $this->prices->lastPurchaseCost($product->id, $invoice->id) ?? ($oldAvg > 0 ? $oldAvg : null);
+                $salePrice = (float) (\App\Models\BranchStock::query()->where('branch_id', $branch->id)->where('product_id', $product->id)->value('sale_price') ?? $product->sale_price);
+                if ($previous !== null) {
+                    $this->prices->purchaseCost($product, $previous, $netCost, $salePrice, $user, $invoice, $branch->id, $invoice->number);
+                } else {
+                    $this->prices->record($product, 'purchase_cost', null, $netCost, $user, $invoice, $branch->id, $invoice->number);
+                }
+
                 // Weighted average: (oldQty×oldCost + newQty×newCost) / (oldQty+newQty) → product cost price
                 $stock = $this->inventory->increase($branch->id, $product, (float) $item['quantity'], $netCost, 'purchase', $invoice, $user);
                 $product->update(['cost_price' => (float) $stock->avg_cost]);
+                $this->prices->record($product, 'cost', $oldAvg, (float) $stock->avg_cost, $user, $invoice, $branch->id, $invoice->number);
 
-                foreach ($product->tracks_imei ? $item['imeis'] : [] as $raw) {
+                foreach ($product->tracks_imei ? $item['imeis'] : [] as $n => $raw) {
+                    $second = ImeiService::clean($item['imeis2'][$n] ?? '');
                     $imei = ProductImei::create([
-                        'product_id' => $product->id, 'imei' => strtoupper(trim($raw)), 'branch_id' => $branch->id,
+                        'product_id' => $product->id, 'imei' => ImeiService::clean($raw), 'imei2' => $second !== '' ? $second : null, 'branch_id' => $branch->id,
                         'status' => ProductImei::IN_STOCK, 'cost' => $netCost,
                         'purchase_invoice_id' => $invoice->id, 'purchase_item_id' => $line->id,
                     ]);

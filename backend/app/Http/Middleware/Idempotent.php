@@ -29,7 +29,7 @@ class Idempotent
         }
 
         $route = $request->method().' '.($request->route()?->uri() ?? $request->path());
-        $hash = hash('sha256', $route.'|'.json_encode($request->except(['attachment'])));
+        $hash = hash('sha256', $route.'|'.json_encode($request->except(['attachment', 'photos'])));
 
         try {
             $row = IdempotencyKey::create(['key' => $key, 'user_id' => $user->id, 'route' => $route, 'request_hash' => $hash]);

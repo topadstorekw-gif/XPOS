@@ -74,7 +74,7 @@ export interface PurchaseDetail extends PurchaseRow {
   items: {
     id: number; quantity: number; unit_cost: number; line_total: number;
     product: { id: number; name: string; barcode: string | null; tracks_imei: boolean } | null;
-    imeis: { id: number; imei: string; status: string }[];
+    imeis: { id: number; imei: string; imei2?: string | null; serial?: string | null; status: string }[];
   }[];
 }
 

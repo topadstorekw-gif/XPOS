@@ -6,6 +6,7 @@ import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { AppHeader } from '../components/layout/AppHeader';
 import { ImeiSourceCard, ImeiTimeline } from '../components/products/ImeiTrace';
+import { PriceHistoryDialog } from '../components/products/PriceHistoryDialog';
 import { ProductFormDialog } from '../components/products/ProductFormDialog';
 import { Alert } from '../components/ui/Alert';
 import { Dialog } from '../components/ui/Dialog';
@@ -41,7 +42,10 @@ export function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [toggling, setToggling] = useState<number | null>(null);
-  const [modal, setModal] = useState<{ kind: 'form'; product?: CatalogProduct } | { kind: 'trace' } | null>(null);
+  const [modal, setModal] = useState<{ kind: 'form'; product?: CatalogProduct } | { kind: 'trace' } | { kind: 'prices'; id: number } | null>(() => {
+    const id = Number(new URLSearchParams(location.search).get('price_history'));
+    return id > 0 && can('products.view_cost') ? { kind: 'prices', id } : null; // opened from a cost-change alert
+  });
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -108,6 +112,7 @@ export function ProductsPage() {
   const badges = (p: CatalogProduct) => (
     <span className="ptags">
       {p.tracks_imei && <span className="ptag ptag--imei">IMEI</span>}
+      {p.condition === 'used' && <span className="badge badge--used">مستعمل</span>}
       {p.warranty_period && <span className="ptag ptag--war">كفالة {W_TYPE[p.warranty_type ?? ''] ?? ''} {p.warranty_period}{p.warranty_unit === 'months' ? 'ش' : 'ي'}</span>}
     </span>
   );
@@ -193,7 +198,8 @@ export function ProductsPage() {
                       <td className="num"><span className={qtyCls(p)}>{num.format(p.quantity)}</span></td>
                       {canCost && <td className="num">{costTotal(p)}</td>}
                       <td>{statusCtl(p)}</td>
-                      {canEdit && <td><button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'form', product: p })}>تعديل</button></td>}
+                      {canEdit && <td><button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'form', product: p })}>تعديل</button>
+                        {canCost && <button type="button" className="link-btn" onClick={() => setModal({ kind: 'prices', id: p.id })}>سجل الأسعار</button>}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -213,6 +219,7 @@ export function ProductsPage() {
                     <div className="prow__foot">
                       {statusCtl(p)}
                       {canEdit && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'form', product: p })}>تعديل</button>}
+                      {canCost && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'prices', id: p.id })}>سجل الأسعار</button>}
                     </div>
                   </li>
                 ))}
@@ -234,6 +241,7 @@ export function ProductsPage() {
         <ProductFormDialog product={modal.product} onClose={() => setModal(null)}
           onSaved={(m) => { setModal(null); setNotice(m); setReload((n) => n + 1); }} />
       )}
+      {modal?.kind === 'prices' && <PriceHistoryDialog productId={modal.id} money={money} onClose={() => setModal(null)} />}
       {modal?.kind === 'trace' && trace && (
         <Dialog title={`حركة IMEI ${trace.imei.imei}`} onClose={() => setModal(null)} wide>
           <ImeiSourceCard trace={trace} />

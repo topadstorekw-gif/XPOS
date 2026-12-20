@@ -169,3 +169,4 @@
 /* An older XPOS app floats its scan button over the page bottom (start side): leave room for it */
 .has-fab .sales { padding-bottom: 96px; }
 .has-fab .dialog__foot { padding-bottom: 84px; }
+.badge--used { background: #fff4e5; border-color: #c45500; color: #8a3b00; }

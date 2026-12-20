@@ -66,6 +66,7 @@ class CashSessionService
                     WHEN expense_id IS NOT NULL THEN 'expenses'
                     WHEN supplier_payment_id IS NOT NULL THEN 'suppliers'
                     WHEN customer_receipt_id IS NOT NULL THEN 'receipts'
+                    WHEN used_purchase_id IS NOT NULL THEN 'used'
                     WHEN sale_invoice_id IS NOT NULL AND amount < 0 THEN 'voids'
                     WHEN sale_invoice_id IS NOT NULL THEN 'sales'
                     ELSE 'other' END AS source,
@@ -101,6 +102,8 @@ class CashSessionService
                 'voids' => $pick('voids'),
                 'expenses' => $pick('expenses'),
                 'supplier_payments' => $pick('suppliers'),
+                'used_purchases' => $pick('used'),
+                'drawer_opens' => \App\Models\DrawerOpen::query()->where('cash_session_id', $session->id)->count(),
             ],
             'expected_cash' => Money::round((float) $session->opening_cash + $cashIn),
         ];

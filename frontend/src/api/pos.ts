@@ -1,5 +1,6 @@
 import { request, requestHtml } from './client';
-import type { CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrderDto, HoldPayload, InvoiceFormat, Product } from '../types/pos';
+import type { CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrderDto, HoldPayload, InvoiceFormat, LookupResult, Product } from '../types/pos';
+import type { SaleDetail } from '../types/sales';
 
 const qs = (params: Record<string, string | number | boolean | undefined>) =>
   '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
@@ -8,7 +9,28 @@ export const posApi = {
   /** Paginated lists: `data` is the page's items (meta is ignored here). */
   /** GET /products?search=&active_only=1&per_page=200 */
   products: (search: string, signal?: AbortSignal) =>
-    request<Product[]>('/products' + qs({ search, active_only: 1, per_page: 200 }), { signal }),
+    request<Product[]>('/products' + qs({ search, active_only: 1, pos: 1, per_page: 200 }), { signal }),
+
+  /** GET /products/lookup/{code} — full barcode / IMEI, or the last 4+ digits of an IMEI / serial in stock */
+  lookup: (code: string) => request<LookupResult>(`/products/lookup/${encodeURIComponent(code)}`),
+
+  /** GET /imeis?product_id=&status=in_stock&search= — devices of a product in stock (IMEI picker) */
+  stockImeis: (productId: number, search: string, signal?: AbortSignal) =>
+    request<{ id: number; imei: string; imei2: string | null; serial: string | null }[]>('/imeis' + qs({ product_id: productId, status: 'in_stock', search, per_page: 20 }), { signal }),
+
+  /** GET /sales/last — my last invoice in this branch */
+  lastSale: () => request<SaleDetail>('/sales/last'),
+
+  /** POST /auth/manager-override → one-time token */
+  managerOverride: (body: { username: string; password: string; reason: string; details?: Record<string, unknown> }) =>
+    request<{ token: string; manager: { id: number; name: string }; expires_at: string }>('/auth/manager-override', { method: 'POST', body }),
+
+  /** POST /cash-sessions/drawer-open { reason } — No-Sale (idempotent) */
+  drawerOpen: (reason: string) => request<{ id: number; reason: string; created_at: string; user: { name: string } | null; branch: { name: string } | null }>('/cash-sessions/drawer-open', { method: 'POST', body: { reason } }),
+
+  /** POST /pos/events — scanned item removed from the cart (anti-fraud) */
+  event: (body: { type: 'scanned_item_removed' | 'cart_cleared'; product_id?: number; product?: string; imei?: string; quantity?: number }) =>
+    request<{ count: number; alerted: boolean }>('/pos/events', { method: 'POST', body }),
 
   /** GET /customers?search= */
   customers: (search: string, signal?: AbortSignal) =>

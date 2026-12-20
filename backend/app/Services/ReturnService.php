@@ -220,7 +220,7 @@ class ReturnService
                     if (! $list) {
                         throw new BusinessException("حدد أرقام IMEI للمنتج {$product->name}", 'imei_required', 422, ['item' => $idx]);
                     }
-                    $rows = ProductImei::query()->whereIn('imei', $list)->lockForUpdate()->get()->keyBy('imei');
+                    $rows = $this->imeis->resolve($list, true); // IMEI1 or IMEI2
                     foreach ($list as $code) {
                         $imei = $rows->get($code) ?? throw new BusinessException("IMEI غير موجود: {$code}", 'imei_not_found', 404);
                         if ((int) $imei->product_id !== (int) $product->id) {
@@ -273,6 +273,60 @@ class ReturnService
         });
     }
 
+    /**
+     * Quick warranty lookup without the paper invoice: by customer phone, or by IMEI1 / IMEI2 / serial
+     * (full or the last 4+ characters). One row per sold line that has a warranty or a device number.
+     */
+    public function warrantySearch(string $q, ?int $branchId): array
+    {
+        $this->guard->require('sales');
+        $q = trim($q);
+        $code = strtoupper(preg_replace('/\s+/', '', $q));
+        if (mb_strlen($code) < 4) {
+            throw new BusinessException('اكتب رقم الهاتف أو آخر 4 أرقام على الأقل من IMEI / السيريال', 'validation_error', 422);
+        }
+        $digits = preg_replace('/\D+/', '', $q);
+
+        $items = \App\Models\SaleItem::query()
+            ->whereHas('invoice', fn ($i) => $i->where('status', \App\Models\SaleInvoice::COMPLETED)->when($branchId, fn ($b) => $b->where('branch_id', $branchId)))
+            ->where(function ($w) use ($code, $digits) {
+                $w->whereHas('imei', fn ($i) => $i->where('imei', 'like', "%{$code}")->orWhere('imei2', 'like', "%{$code}")->orWhere('serial', 'like', "%{$code}"));
+                if (strlen($digits) >= 6) {
+                    $w->orWhereHas('invoice.customer', fn ($c) => $c->where('phone', 'like', "%{$digits}%")->orWhere('phone_alt', 'like', "%{$digits}%"));
+                }
+            })
+            ->with('invoice:id,number,branch_id,user_id,customer_id,created_at', 'invoice.branch:id,code,name', 'invoice.user:id,name',
+                'invoice.customer:id,name,phone', 'product:id,name,condition,warranty_period,warranty_unit,warranty_type', 'imei:id,imei,imei2,serial,status')
+            ->latest('id')->limit(60)->get();
+
+        $today = now()->startOfDay();
+
+        return $items->map(function (\App\Models\SaleItem $it) use ($today) {
+            $w = $it->warranty();
+            $until = $w ? \Illuminate\Support\Carbon::parse($w['until']) : null;
+            $returned = (float) $it->returned_quantity >= (float) $it->quantity - 0.0005;
+
+            return [
+                'id' => $it->id,
+                'product' => $it->product?->only(['id', 'name', 'condition']),
+                'imei' => $it->imei?->only(['id', 'imei', 'imei2', 'serial', 'status']),
+                'invoice' => ['id' => $it->invoice->id, 'number' => $it->invoice->number],
+                'purchased_at' => $it->invoice->created_at,
+                'branch' => $it->invoice->branch?->name,
+                'cashier' => $it->invoice->user?->name,
+                'customer' => $it->invoice->customer?->only(['id', 'name', 'phone']),
+                'returned' => $returned,
+                'warranty' => [
+                    'has' => $w !== null,
+                    'period' => $w['period'] ?? null, 'unit' => $w['unit'] ?? null, 'type' => $w['type'] ?? null, 'source' => $w['source'] ?? null,
+                    'until' => $until?->toDateString(),
+                    'days_left' => $until ? (int) max($today->diffInDays($until->copy()->startOfDay(), false), 0) : null,
+                    'active' => $until !== null && ! $returned && $until->copy()->endOfDay()->isFuture(),
+                ],
+            ];
+        })->filter(fn ($r) => $r['imei'] || $r['warranty']['has'])->values()->all();
+    }
+
     /** Warranty card of a device: sale date, remaining days, service state, returns. */
     public function warranty(string $code): array
     {
@@ -282,7 +336,10 @@ class ReturnService
         $imei = $trace['imei'];
         $soldEvent = $imei->histories->where('event', 'sold')->last();
         $soldAt = $imei->sold_at ?? $soldEvent?->created_at;
-        $until = $soldAt ? $imei->product?->warrantyUntil($soldAt) : null;
+        $saleItem = $imei->sale_item_id ? \App\Models\SaleItem::with('invoice:id,created_at', 'product')->find($imei->sale_item_id) : null;
+        $lineWarranty = $saleItem?->warranty();
+        $until = $saleItem ? $lineWarranty['until'] ?? null : ($soldAt ? $imei->product?->warrantyUntil($soldAt) : null);
+        $until = $until ? \Illuminate\Support\Carbon::parse($until) : null;
         $days = $until ? (int) max(now()->startOfDay()->diffInDays($until->copy()->startOfDay(), false), 0) : null;
 
         $returns = \App\Models\SaleReturnItem::query()->where('product_imei_id', $imei->id)
@@ -310,7 +367,10 @@ class ReturnService
             'sale' => $trace['summary']['went_to'] ?? ($soldEvent ? ['date' => $soldEvent->created_at, 'sale' => ['number' => $soldEvent->reference?->number ?? null]] : null),
             'sold_at' => $soldAt,
             'warranty' => [
-                'has' => (bool) $imei->product?->warranty_period,
+                'has' => $saleItem ? $lineWarranty !== null : (bool) $imei->product?->warranty_period,
+                'period' => $lineWarranty['period'] ?? $imei->product?->warranty_period,
+                'unit' => $lineWarranty['unit'] ?? $imei->product?->warranty_unit,
+                'type' => $lineWarranty['type'] ?? $imei->product?->warranty_type,
                 'until' => $until?->toDateString(),
                 'days_left' => $days,
                 'active' => $until ? $until->endOfDay()->isFuture() && $imei->status === ProductImei::SOLD : false,

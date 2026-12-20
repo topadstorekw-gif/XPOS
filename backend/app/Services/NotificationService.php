@@ -17,6 +17,7 @@ use App\Services\License\LicenseGuard;
 class NotificationService
 {
     public const DUE_SOON_DAYS = 3;
+    public const ALERT_DAYS = 3;
 
     public function __construct(protected LicenseGuard $guard) {}
 
@@ -26,7 +27,7 @@ class NotificationService
         $branches = $branchId ? [$branchId] : ($user->hasAllBranches() ? null : $user->branchIds());
         $scope = fn ($q, string $col = 'branch_id') => $branches ? $q->whereIn($col, $branches) : $q;
         $items = [];
-        $counts = ['low_stock' => 0, 'supplier_due' => 0, 'transfers' => 0, 'app_orders' => 0, 'shifts' => 0];
+        $counts = ['low_stock' => 0, 'supplier_due' => 0, 'transfers' => 0, 'app_orders' => 0, 'shifts' => 0, 'alerts' => 0];
 
         if ($user->hasPermission('inventory.view') || $user->hasPermission('products.view')) {
             $low = $scope(BranchStock::query(), 'branch_stocks.branch_id')
@@ -104,6 +105,24 @@ class NotificationService
                     'title' => ((float) $s->difference < 0 ? 'عجز في وردية ' : 'زيادة في وردية ').($s->user?->name ?? ''),
                     'body' => 'الفرق '.number_format((float) $s->difference, 3).' · بانتظار مراجعة المدير',
                     'link' => '/shifts', 'at' => $s->closed_at,
+                ];
+            }
+        }
+
+        // Stored manager alerts (last days): cost changes → who sees costs; anti-fraud → audit / shift reviewers
+        $types = array_merge(
+            $user->hasPermission('products.view_cost') ? ['cost_change'] : [],
+            $user->hasPermission('audit.view') || $user->hasPermission('cash.review') ? ['fraud_cart_removals', 'fraud_voids', 'manager_override', 'no_sale_drawer'] : [],
+        );
+        if ($types) {
+            $alerts = $scope(\App\Models\Alert::query())->whereIn('type', $types)
+                ->where('created_at', '>=', now()->subDays(self::ALERT_DAYS))->with('branch:id,name')->latest('id')->limit(30)->get();
+            $counts['alerts'] = $alerts->count();
+            foreach ($alerts as $a) {
+                $items[] = [
+                    'key' => "alert:{$a->id}", 'type' => $a->type, 'severity' => in_array($a->severity, ['danger', 'warning', 'info'], true) ? $a->severity : 'warning',
+                    'title' => $a->title, 'body' => trim(($a->body ?? '').($a->branch ? ' · '.$a->branch->name : '')),
+                    'link' => $a->link ?? '/audit', 'at' => $a->created_at,
                 ];
             }
         }

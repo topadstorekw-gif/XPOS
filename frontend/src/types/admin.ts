@@ -40,8 +40,10 @@ export interface ProfitReport { from: string; to: string; cashier: Ref | null; t
 /** GET /reports/profit/products — products sold (by one cashier or all) */
 export interface ProductSalesReport {
   from: string; to: string;
-  products: { product: { id: number; name: string; barcode: string | null }; quantity: number; returned_quantity: number; sales: number; cost: number; profit: number }[];
+  products: { product: { id: number; name: string; barcode: string | null; condition?: 'new' | 'used' }; quantity: number; returned_quantity: number; sales: number; cost: number; profit: number }[];
   totals: { quantity: number; sales: number; cost: number; profit: number };
+  /** قسم المستعمل: the same totals for used devices only */
+  used?: { count: number; quantity: number; sales: number; cost: number; profit: number };
 }
 /** GET /reports/cashiers — cashier filter options of a branch */
 export interface CashierOption { id: number; name: string; role: string | null; branch: string | null; is_active: boolean }

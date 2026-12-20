@@ -36,6 +36,7 @@ Route::prefix('v1')->group(function () {
             Route::get('auth/me', [V1\AuthController::class, 'me']);
             Route::post('auth/logout', [V1\AuthController::class, 'logout']);
             Route::put('auth/password', [V1\AuthController::class, 'changePassword']);
+            Route::post('auth/manager-override', [V1\ControlController::class, 'override'])->middleware(['permission:sales.create', 'throttle:login']);
             Route::post('license/refresh', [V1\LicenseController::class, 'refresh']);
 
             // ------------------------------------------------------ branches
@@ -85,6 +86,7 @@ Route::prefix('v1')->group(function () {
             Route::post('products/{product}', [V1\ProductController::class, 'update'])->middleware('permission:products.update'); // multipart
             Route::put('products/{product}', [V1\ProductController::class, 'update'])->middleware('permission:products.update');
             Route::put('products/{product}/branch-price', [V1\ProductController::class, 'branchPrice'])->middleware('permission:products.update');
+            Route::get('products/{product}/price-history', [V1\ProductController::class, 'priceHistory'])->middleware('permission:products.view_cost');
             Route::delete('products/{product}', [V1\ProductController::class, 'destroy'])->middleware('permission:products.delete');
 
             // ---------------------------------------------- inventory & IMEI
@@ -93,8 +95,16 @@ Route::prefix('v1')->group(function () {
             Route::get('inventory/adjustments', [V1\InventoryController::class, 'adjustments'])->middleware('permission:inventory.view');
             Route::post('inventory/adjust', [V1\InventoryController::class, 'adjust'])->middleware('permission:inventory.adjust');
 
+            // ---------------------------------------------- used devices (قسم المستعمل)
+            Route::get('used-devices', [V1\UsedDeviceController::class, 'index'])->middleware(['permission:used.view', 'throttle:search']);
+            Route::get('used-devices/counts', [V1\UsedDeviceController::class, 'counts'])->middleware('permission:used.view');
+            Route::get('used-devices/{usedDevice}', [V1\UsedDeviceController::class, 'show'])->middleware('permission:used.view');
+            Route::post('used-devices', [V1\UsedDeviceController::class, 'store'])->middleware(['permission:used.create', 'idempotent', 'throttle:sensitive']);
+            Route::put('used-devices/{usedDevice}', [V1\UsedDeviceController::class, 'update'])->middleware('permission:used.update');
+
             Route::get('imeis', [V1\ImeiController::class, 'index'])->middleware(['permission:imei.view', 'throttle:search']);
             Route::get('imeis/statuses', [V1\ImeiController::class, 'statuses'])->middleware('permission:imei.view');
+            Route::get('imeis/labels', [V1\ImeiController::class, 'labels'])->middleware('permission:imei.view');
             Route::get('imeis/{imei}/history', [V1\ImeiController::class, 'history'])->middleware(['permission:imei.view', 'throttle:search']);
             Route::patch('imeis/{productImei}/status', [V1\ImeiController::class, 'updateStatus'])->middleware('permission:inventory.adjust');
 
@@ -132,6 +142,7 @@ Route::prefix('v1')->group(function () {
             Route::get('sales', [V1\SaleController::class, 'index'])->middleware('permission:sales.view');
             Route::get('sales/counts', [V1\SaleController::class, 'counts'])->middleware('permission:sales.view');
             Route::get('sales/sellers', [V1\SaleController::class, 'sellers'])->middleware('permission:sales.view');
+            Route::get('sales/last', [V1\SaleController::class, 'last'])->middleware('permission:sales.view');
             Route::get('sales/{sale}', [V1\SaleController::class, 'show'])->middleware('permission:sales.view');
             Route::post('sales', [V1\SaleController::class, 'store'])->middleware(['permission:sales.create', 'idempotent', 'throttle:sensitive']);
             Route::put('sales/{sale}', [V1\SaleController::class, 'update'])->middleware('permission:sales.update');   // SENSITIVE
@@ -156,6 +167,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('cash-sessions/{cashSession}/close', [V1\CashSessionController::class, 'close']);
             });
             Route::post('cash-sessions/{cashSession}/review', [V1\CashSessionController::class, 'review'])->middleware('permission:cash.review');
+            Route::post('cash-sessions/drawer-open', [V1\ControlController::class, 'drawerOpen'])->middleware(['permission:cash.open_close', 'idempotent', 'throttle:sensitive']);
+            Route::post('pos/events', [V1\ControlController::class, 'posEvent'])->middleware(['permission:sales.create', 'throttle:search']);
 
             // ---------------------------------------------- returns & warranty
             Route::middleware('permission:returns.view')->group(function () {
@@ -163,6 +176,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('returns/invoice/{sale}', [V1\ReturnController::class, 'invoice']);
                 Route::get('returns/sales', [V1\ReturnController::class, 'sales']);
                 Route::get('returns/purchases', [V1\ReturnController::class, 'purchases']);
+                Route::get('warranty', [V1\ReturnController::class, 'warrantySearch'])->middleware('throttle:search');
                 Route::get('warranty/{imei}', [V1\ReturnController::class, 'warranty'])->middleware('throttle:search');
             });
             Route::post('returns/sales', [V1\ReturnController::class, 'storeSale'])->middleware(['permission:returns.sales', 'idempotent', 'throttle:sensitive']);

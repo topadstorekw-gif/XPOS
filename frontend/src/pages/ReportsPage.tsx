@@ -219,7 +219,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
             <thead><tr><th>المنتج</th><th className="num">الكمية</th><th className="num">إجمالي البيع</th><th className="num">الربح</th></tr></thead>
             <tbody>{sold.products.map((r) => (
               <tr key={r.product.id}>
-                <td><b><bdi>{r.product.name}</bdi></b>{r.returned_quantity > 0 && <small>مرتجع {r.returned_quantity}</small>}</td>
+                <td><b><bdi>{r.product.name}</bdi></b>{r.product.condition === 'used' && <> <span className="badge badge--used">مستعمل</span></>}{r.returned_quantity > 0 && <small>مرتجع {r.returned_quantity}</small>}</td>
                 <td className="num">{r.quantity}</td>
                 <td className="num">{money.format(r.sales)}</td>
                 <td className={`num${r.profit < 0 ? ' due' : ' rsold__profit'}`}>{money.format(r.profit)}</td>
@@ -230,7 +230,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
           <ul className="rsold-list">
             {sold.products.map((r) => (
               <li key={r.product.id}>
-                <b><bdi>{r.product.name}</bdi></b>
+                <b><bdi>{r.product.name}</bdi>{r.product.condition === 'used' && <> <span className="badge badge--used">مستعمل</span></>}</b>
                 <b className="rsold-list__sales">{money.format(r.sales)}</b>
                 <small>الكمية <bdi>{r.quantity}</bdi>{r.returned_quantity > 0 && <> · مرتجع <bdi>{r.returned_quantity}</bdi></>}</small>
                 <small className={r.profit < 0 ? 'due' : 'rsold__profit'}>الربح {money.format(r.profit)}</small>
@@ -243,6 +243,9 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
               <small className="rsold__profit">الربح {money.format(sold.totals.profit)}</small>
             </li>
           </ul>
+          {sold.used && sold.used.count > 0 && (
+            <p className="used__cap"><span>منها <b>قسم المستعمل</b>: <bdi>{sold.used.quantity}</bdi> جهاز · مبيعات {money.format(sold.used.sales)}</span><b>ربح {money.format(sold.used.profit)}</b></p>
+          )}
         </>)}
       </section>
 

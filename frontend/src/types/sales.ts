@@ -67,8 +67,10 @@ export interface SaleDetail extends Omit<SaleRow, 'customer' | 'branch'> {
     unit_price: number;
     discount: number;
     line_total: number;
-    product: { id: number; name: string; barcode: string | null };
-    imei: { id: number; imei: string } | null;
+    product: { id: number; name: string; barcode: string | null; condition?: 'new' | 'used' };
+    imei: { id: number; imei: string; imei2?: string | null; serial?: string | null } | null;
+    warranty_days?: number | null;
+    warranty_until?: string | null;
   }[];
   payments: { id: number; method: PaymentMethod; amount: number; reference: string | null; created_at?: string }[];
 }

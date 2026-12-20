@@ -20,6 +20,7 @@ const modules = <AppModule>[
   AppModule('sales', 'المبيعات', Icons.receipt_long_outlined, Color(0xFF007185), 'sales.view', '/sales'),
   AppModule(
       'products', 'المنتجات والمخزون', Icons.inventory_2_outlined, Color(0xFF067D62), 'products.view', '/products'),
+  AppModule('used', 'قسم المستعمل', Icons.smartphone, Color(0xFF8A3B00), 'used.view', '/used'),
   AppModule('customers', 'العملاء', Icons.groups_outlined, Color(0xFF5A3E9B), 'customers.view', '/customers'),
   AppModule('suppliers', 'الموردين', Icons.local_shipping_outlined, Color(0xFF8C4B00), 'suppliers.view', '/suppliers'),
   AppModule('purchases', 'المشتريات', Icons.shopping_cart_outlined, Color(0xFFB12704), 'purchases.view', '/purchases'),
@@ -31,6 +32,7 @@ const modules = <AppModule>[
       '/reports'),
   AppModule(
       'returns', 'المرتجعات والكفالة', Icons.assignment_return_outlined, Color(0xFFC45500), 'returns.view', '/returns'),
+  AppModule('warranty', 'استعلام الضمان', Icons.verified_outlined, Color(0xFF1B6E3A), 'returns.view', '/warranty'),
   AppModule(
       'shifts', 'الورديات والصندوق', Icons.schedule, Color(0xFF0F6E6E), 'cash.open_close|cash.view_all', '/shifts'),
   AppModule(
@@ -54,4 +56,9 @@ const alertModule = {
   'transfers': 'branches',
   'app_orders': 'app_orders',
   'shifts': 'shifts',
+  'cost_change': 'products',
+  'fraud_cart_removals': 'audit',
+  'fraud_voids': 'audit',
+  'manager_override': 'audit',
+  'no_sale_drawer': 'shifts',
 };

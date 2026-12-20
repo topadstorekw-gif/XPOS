@@ -3,6 +3,11 @@ import { can } from '../../auth/RequireAuth';
 import type { CartLine, Customer, OrderType } from '../../types/pos';
 import { formatQty } from './ProductGrid';
 
+/** Warranty choices for a used device at sale: none / 7 days / a month / two months / custom */
+export const WARRANTY_OPTIONS: { days: number; label: string }[] = [
+  { days: 0, label: 'بدون ضمان' }, { days: 7, label: '7 أيام' }, { days: 30, label: 'شهر (30 يوماً)' }, { days: 60, label: 'شهرين (60 يوماً)' },
+];
+
 const ORDER_TYPES: { value: OrderType; label: string }[] = [
   { value: 'in_store', label: 'داخل المحل' },
   { value: 'pickup', label: 'استلام من الفرع' },
@@ -29,6 +34,10 @@ interface Props {
   onRemove: (productId: number) => void;
   onImei: (productId: number) => void;
   onRemoveImei: (productId: number, imei: string) => void;
+  /** manual price (the server asks for the manager's approval) */
+  onPrice: (productId: number) => void;
+  /** used devices: warranty days (0 = none) */
+  onWarranty: (productId: number, days: number) => void;
   onHold: () => void;
   onHolds: () => void;
   onDiscount: () => void;
@@ -81,14 +90,21 @@ export function CartPanel(p: Props) {
           <p className="cart__empty">السلة فارغة. اضغط على أي منتج لإضافته.</p>
         ) : (
           <ul className="lines">
-            {p.lines.map((l) => (
+            {p.lines.map((l) => {
+              const unit = l.price ?? l.product.price;
+              const used = l.product.condition === 'used';
+              const custom = l.warrantyDays !== undefined && !WARRANTY_OPTIONS.some((o) => o.days === l.warrantyDays);
+              return (
               <li key={l.product.id} className="line">
                 <div className="line__top">
                   <span className="line__name">{l.product.name}</span>
-                  <span className="line__total">{p.money.format(l.product.price * l.quantity)}</span>
+                  <span className="line__total">{p.money.format(unit * l.quantity)}</span>
                 </div>
                 <div className="line__bottom">
-                  <span className="line__unit">{p.money.format(l.product.price)} × {formatQty(l.quantity)}</span>
+                  <button type="button" className={`line__price${l.price !== undefined ? ' is-manual' : ''}`} onClick={() => p.onPrice(l.product.id)}
+                    aria-label={`تعديل سعر ${l.product.name}`} title="تعديل السعر يدوياً (يحتاج موافقة المدير)">
+                    {p.money.format(unit)} × {formatQty(l.quantity)}{l.price !== undefined ? ' ✎' : ''}
+                  </button>
                   {l.product.tracks_imei ? (
                     <button type="button" className="btn btn--secondary btn--sm" onClick={() => p.onImei(l.product.id)}
                       disabled={l.quantity >= l.product.quantity}>+ IMEI</button>
@@ -113,8 +129,27 @@ export function CartPanel(p: Props) {
                     ))}
                   </ul>
                 )}
+                {used && (
+                  <div className="line__war">
+                    <span className="badge badge--used">قسم المستعمل</span>
+                    <label htmlFor={`war${l.product.id}`}>الضمان</label>
+                    <select id={`war${l.product.id}`} value={custom ? 'custom' : String(l.warrantyDays ?? 0)}
+                      onChange={(e) => p.onWarranty(l.product.id, e.target.value === 'custom' ? 14 : Number(e.target.value))}>
+                      {WARRANTY_OPTIONS.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
+                      <option value="custom">مدة مخصصة</option>
+                    </select>
+                    {custom && (
+                      <>
+                        <input type="text" inputMode="numeric" aria-label="عدد أيام الضمان" value={l.warrantyDays}
+                          onChange={(e) => p.onWarranty(l.product.id, Math.min(Math.max(Number(e.target.value.replace(/\D/g, '')) || 0, 0), 3650))} />
+                        <span>يوم</span>
+                      </>
+                    )}
+                  </div>
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

@@ -23,6 +23,7 @@ export interface CatalogProduct {
   quantity: number;
   alert_quantity: number;
   tracks_imei: boolean;
+  condition?: 'new' | 'used';
   warranty_period: number | null;
   warranty_unit: WarrantyUnit | null;
   warranty_type: WarrantyType | null;

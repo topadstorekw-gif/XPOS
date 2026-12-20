@@ -8,6 +8,7 @@ import { can } from '../auth/RequireAuth';
 import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { WarrantyLookup } from '../components/warranty/WarrantyLookup';
 import type { CatalogProduct, Ref } from '../types/products';
 import type { Condition, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow, SaleReturnRow, WarrantyCard } from '../types/ops';
 
@@ -335,9 +336,12 @@ function WarrantyTab({ money }: { money: Money }) {
 
   return (
     <>
+      <h2 className="rsub">استعلام سريع بالهاتف أو IMEI / السيريال</h2>
+      <WarrantyLookup autoFocus={false} />
+      <h2 className="rsub">بطاقة الجهاز ومساره</h2>
       <form className="rbar" onSubmit={check}>
         <div className="field rbar__grow"><label className="field__label" htmlFor="w_c">رقم IMEI أو السيريال (مسح بالباركود)</label>
-          <input id="w_c" className="input mono" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} autoFocus inputMode="numeric" /></div>
+          <input id="w_c" className="input mono" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" /></div>
         <button type="submit" className="btn btn--primary" disabled={code.trim().length < 4}>فحص الكفالة</button>
       </form>
       {error && <Alert tone="error">{error}</Alert>}

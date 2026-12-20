@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  * [
  *   branch_id, customer_id?, discount? (invoice level), notes?, send_whatsapp? (bool),
  *   order_type? (in_store|pickup|delivery), delivery_address? (required for delivery),
- *   items:    [ { product_id, quantity?, unit_price?, discount?, imeis?: [...] } ],
+ *   items:    [ { product_id, quantity?, unit_price?, discount?, imeis?: [...], warranty_days? (0 = none; used devices: 7 / 30 / 60 / custom) } ],
+ *   override_token? — one-time manager approval (POST /auth/manager-override) for a manual price or selling below cost,
  *   payments: [ { method: cash|knet, amount, reference? } ]   // empty = fully deferred (credit)
  * ]
  * Any unpaid remainder is posted to the customer's account (partial / deferred payment).
@@ -68,7 +69,7 @@ class SaleService
         event(new SaleCompleted($result['invoice'], (bool) ($data['send_whatsapp'] ?? config('xpos.whatsapp.auto_send'))));
 
         return [
-            'invoice' => $result['invoice']->fresh(['items.product:id,name,barcode', 'items.imei:id,imei', 'payments', 'customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name']),
+            'invoice' => $result['invoice']->fresh(['items.product:id,name,barcode', 'items.imei:id,imei,imei2,serial', 'payments', 'customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name']),
             'change_due' => $result['change'],
             'public_url' => $result['invoice']->publicUrl(),
         ];
@@ -83,6 +84,16 @@ class SaleService
             $this->assertEditable($invoice);
 
             $before = $invoice->load('items', 'payments')->toArray();
+            // keep the warranty chosen at sale for the lines that stay (same device / product)
+            $kept = $invoice->items->whereNotNull('warranty_days');
+            foreach ($data['items'] ?? [] as $k => $row) {
+                if (! array_key_exists('warranty_days', $row)) {
+                    $old = $kept->first(fn ($it) => $it->product_id == ($row['product_id'] ?? null) && (! $it->product_imei_id || in_array($it->imei?->imei, (array) ($row['imeis'] ?? []), true)));
+                    if ($old) {
+                        $data['items'][$k]['warranty_days'] = $old->warranty_days;
+                    }
+                }
+            }
             $this->reverse($invoice, $user, 'sale_edit', 'تعديل الفاتورة');
             $invoice->items()->delete();
 
@@ -93,7 +104,7 @@ class SaleService
             $after = $invoice->fresh(['items', 'payments'])->toArray();
             $this->logger->change('sale.updated', $invoice, $before, $after, ['reason' => $data['edit_reason'] ?? null]);
 
-            return $invoice->fresh(['items.product:id,name', 'items.imei:id,imei', 'payments', 'customer:id,name,balance']);
+            return $invoice->fresh(['items.product:id,name', 'items.imei:id,imei,imei2,serial', 'payments', 'customer:id,name,balance']);
         });
     }
 
@@ -117,6 +128,7 @@ class SaleService
                 'void_reason' => $reason, 'due_amount' => 0, 'payment_status' => SaleInvoice::PAID,
             ]);
             $this->logger->change('sale.voided', $invoice, ['status' => SaleInvoice::COMPLETED, 'total' => (float) $invoice->total], ['status' => SaleInvoice::VOIDED], ['reason' => $reason]);
+            app(ControlService::class)->afterVoid($invoice, $user);
 
             return $invoice;
         });
@@ -148,6 +160,20 @@ class SaleService
         $total = Money::round($gross - $lineDiscounts - $invoiceDiscount);
         if ($total < 0) {
             throw new BusinessException('الخصم أكبر من قيمة الفاتورة', 'invalid_discount');
+        }
+
+        // ---- anti-fraud: manual price / below cost needs the permission or a one-time manager approval
+        // (accepted app orders keep the catalogue prices of the order: set internally, never from a request)
+        $exceptions = ! empty($data['system_prices']) ? [] : $this->priceExceptions($lines, $invoiceDiscount, $gross - $lineDiscounts, $branchId);
+        $override = null;
+        if ($exceptions && ! $user->hasPermission('sales.price_override')) {
+            $override = app(ControlService::class)->findOverride($data['override_token'] ?? null, $user, $branchId);
+            if (! $override) {
+                $below = collect($exceptions)->contains('below_cost', true);
+                throw new BusinessException($below ? 'البيع بأقل من التكلفة يحتاج موافقة المدير' : 'تعديل السعر يدوياً يحتاج موافقة المدير',
+                    'manager_override_required', 403, ['lines' => $user->hasPermission('products.view_cost') ? $exceptions
+                        : array_map(fn ($l) => array_diff_key($l, ['cost' => 1, 'net' => 1]), $exceptions)]);
+            }
         }
 
         // ---- payments -------------------------------------------------------
@@ -203,6 +229,8 @@ class SaleService
                 'unit_cost' => $unitCost,
                 'discount' => $line['discount'],
                 'line_total' => Money::round($line['quantity'] * $line['unit_price'] - $line['discount']),
+                'warranty_days' => $line['warranty_days'],
+                'warranty_until' => $line['warranty_days'] ? ($invoice->created_at ?? now())->copy()->addDays($line['warranty_days'])->toDateString() : null,
             ]);
             $costTotal += $unitCost * $line['quantity'];
 
@@ -215,6 +243,14 @@ class SaleService
             }
         }
         $invoice->update(['cost_total' => Money::round($costTotal)]);
+
+        if ($exceptions) {
+            if ($override) {
+                app(ControlService::class)->consumeOverride($override, $invoice, $user, $exceptions);
+            } else {
+                $this->logger->log('sales.price_override', $invoice, ['lines' => $exceptions, 'by_permission' => true]);
+            }
+        }
 
         foreach ($payments as $p) {
             $invoice->payments()->create([
@@ -251,6 +287,7 @@ class SaleService
             $listPrice = (float) ($branchPrices[$product->id] ?? $product->sale_price);
             $price = Money::round($item['unit_price'] ?? $listPrice);
             $discount = Money::round($item['discount'] ?? 0);
+            $warranty = isset($item['warranty_days']) && $item['warranty_days'] !== '' ? max(min((int) $item['warranty_days'], 3650), 0) : null;
 
             if ($price < $listPrice - 0.0005 && ! $user->hasPermission('sales.discount')) {
                 throw new BusinessException('ليس لديك صلاحية تخفيض السعر', 'forbidden', 403);
@@ -272,7 +309,7 @@ class SaleService
                 $perUnit = Money::round($discount / $qty);
                 foreach ($rows->values() as $n => $imei) {
                     $lineDiscount = $n === $qty - 1 ? Money::round($discount - $perUnit * ($qty - 1)) : $perUnit;
-                    $lines[] = ['product' => $product, 'imei' => $imei, 'quantity' => 1, 'unit_price' => $price, 'discount' => $lineDiscount];
+                    $lines[] = ['product' => $product, 'imei' => $imei, 'quantity' => 1, 'unit_price' => $price, 'discount' => $lineDiscount, 'list_price' => $listPrice, 'warranty_days' => $warranty];
                 }
             } else {
                 $qty = (float) ($item['quantity'] ?? 1);
@@ -282,11 +319,39 @@ class SaleService
                 if ($discount > 0) {
                     $this->assertDiscountAllowed($user, $discount, $price * $qty);
                 }
-                $lines[] = ['product' => $product, 'imei' => null, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount];
+                $lines[] = ['product' => $product, 'imei' => null, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount, 'list_price' => $listPrice, 'warranty_days' => $warranty];
             }
         }
 
         return $lines;
+    }
+
+    /**
+     * Lines sold at a manually changed price, or whose net price (after line + invoice discount) is below cost.
+     * Cost = the device's purchase cost (IMEI) or the branch average cost.
+     */
+    protected function priceExceptions(array $lines, float $invoiceDiscount, float $netBeforeInvoiceDiscount, int $branchId): array
+    {
+        $avg = \App\Models\BranchStock::query()->where('branch_id', $branchId)
+            ->whereIn('product_id', array_map(fn ($l) => $l['product']->id, $lines))->pluck('avg_cost', 'product_id');
+        $out = [];
+        foreach ($lines as $l) {
+            $lineNet = $l['quantity'] * $l['unit_price'] - $l['discount'];
+            $share = $netBeforeInvoiceDiscount > 0 ? $invoiceDiscount * ($lineNet / $netBeforeInvoiceDiscount) : 0;
+            $net = $l['quantity'] > 0 ? ($lineNet - $share) / $l['quantity'] : 0;
+            $cost = $l['imei'] ? (float) $l['imei']->cost : (float) ($avg[$l['product']->id] ?? $l['product']->cost_price);
+            $manual = abs($l['unit_price'] - $l['list_price']) > 0.0005;
+            $below = $cost > 0 && $net < $cost - 0.0005;
+            if ($manual || $below) {
+                $out[] = [
+                    'product_id' => $l['product']->id, 'product' => $l['product']->name, 'imei' => $l['imei']?->imei,
+                    'list_price' => Money::round($l['list_price']), 'price' => Money::round($l['unit_price']), 'net' => Money::round($net),
+                    'cost' => Money::round($cost), 'manual' => $manual, 'below_cost' => $below,
+                ];
+            }
+        }
+
+        return $out;
     }
 
     protected function assertDiscountAllowed(User $user, float $discount, float $base): void

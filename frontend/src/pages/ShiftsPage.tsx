@@ -133,6 +133,7 @@ function Breakdown({ s, money }: { s: ShiftSummary; money: Money }) {
     ['تحصيلات كاش', b.receipts_cash], ['تحصيلات كي نت', b.receipts_knet, 'knet'],
     ['مرتجعات كاش', b.returns_cash], ['مرتجعات كي نت', b.returns_knet, 'knet'],
     ['إلغاء فواتير (استرداد)', b.voids], ['مصاريف الوردية', b.expenses], ['دفعات موردين', b.supplier_payments],
+    ['شراء أجهزة مستعملة', b.used_purchases ?? 0],
   ];
   return (
     <>
@@ -140,6 +141,7 @@ function Breakdown({ s, money }: { s: ShiftSummary; money: Money }) {
         <div className="rcard"><span>الفواتير</span><b>{b.invoices}</b><small>{money.format(b.sales_total)}</small></div>
         <div className="rcard"><span>المرتجعات</span><b>{money.format(b.returns_total)}</b></div>
         <div className="rcard rcard--main"><span>الكاش المتوقع بالدرج</span><b>{money.format(s.expected_cash)}</b></div>
+        {!!b.drawer_opens && <div className="rcard"><span>فتح الدرج بدون بيع</span><b>{b.drawer_opens}</b><small>مسجّل بالسبب في سجل الرقابة</small></div>}
       </section>
       <div className="kv">
         {rows.filter(([, v], i) => i === 0 || Math.abs(v) > 0.0005).map(([l, v, kind]) => (

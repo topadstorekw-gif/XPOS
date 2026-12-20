@@ -3,7 +3,7 @@ import { qs } from './admin';
 import type { Page } from '../types/sales';
 import type {
   AppOrderRow, AppSettings, AuditRow, BackupRow, Condition, NotificationFeed, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow,
-  SaleReturnRow, ShiftRow, ShiftSummary, UpdateInfo, WarrantyCard, WhatsappRow,
+  SaleReturnRow, ShiftRow, ShiftSummary, UpdateInfo, WarrantyCard, WarrantyRow, WhatsappRow,
 } from '../types/ops';
 
 type Meta = Page<unknown>['meta'];
@@ -23,6 +23,8 @@ export const returnsApi = {
   createPurchase: (b: { supplier_id: number; purchase_invoice_id?: number; branch_id?: number; reason: string; notes?: string; items: { product_id: number; quantity?: number; imeis?: string[] }[] }) =>
     request<PurchaseReturnRow>('/returns/purchases', { method: 'POST', body: b }),
   warranty: (imei: string) => request<WarrantyCard>(`/warranty/${encodeURIComponent(imei)}`),
+  /** GET /warranty?q= — phone or IMEI / serial (full or last 4+) */
+  warrantySearch: (q: string) => request<WarrantyRow[]>('/warranty' + qs({ q })),
 };
 
 export const shiftsApi = {

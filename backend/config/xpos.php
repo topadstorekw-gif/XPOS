@@ -16,6 +16,16 @@ return [
     // Require an open cash session before selling
     'require_cash_session' => (bool) env('XPOS_REQUIRE_CASH_SESSION', true),
 
+    /*
+    | Anti-fraud: manager override lifetime, and the thresholds that raise an instant manager alert
+    */
+    'fraud' => [
+        'override_minutes' => (int) env('XPOS_OVERRIDE_MINUTES', 10),
+        'cart_removals' => ['count' => (int) env('XPOS_FRAUD_REMOVALS', 3), 'minutes' => (int) env('XPOS_FRAUD_REMOVALS_MINUTES', 30)],
+        'voids' => ['count' => (int) env('XPOS_FRAUD_VOIDS', 2), 'minutes' => (int) env('XPOS_FRAUD_VOIDS_MINUTES', 60)],
+        'drawer_opens' => ['count' => (int) env('XPOS_FRAUD_DRAWER_OPENS', 3)], // per shift
+    ],
+
     // Allow selling when stock is not enough (non-IMEI products only)
     'allow_negative_stock' => (bool) env('XPOS_ALLOW_NEGATIVE_STOCK', false),
 

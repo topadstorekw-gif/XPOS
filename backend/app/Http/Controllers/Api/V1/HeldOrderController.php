@@ -83,8 +83,9 @@ class HeldOrderController extends Controller
 
         // Suspended-cart check: which held IMEIs are still sellable in this branch
         $codes = $orders->flatMap(fn ($o) => collect($o->items)->flatMap(fn ($i) => $i['imeis'] ?? []))->unique()->values();
-        $sellable = $codes->isEmpty() ? [] : \App\Models\ProductImei::query()->whereIn('imei', $codes->all())
-            ->where('branch_id', $branchId)->where('status', \App\Models\ProductImei::IN_STOCK)->pluck('imei')->map(fn ($c) => (string) $c)->all();
+        $sellable = $codes->isEmpty() ? [] : \App\Models\ProductImei::query()->where(fn ($q) => $q->whereIn('imei', $codes->all())->orWhereIn('imei2', $codes->all()))
+            ->where('branch_id', $branchId)->where('status', \App\Models\ProductImei::IN_STOCK)->get(['imei', 'imei2'])
+            ->flatMap(fn ($r) => [$r->imei, $r->imei2])->filter()->map(fn ($c) => (string) $c)->values()->all();
 
         return $orders->map(function (HeldOrder $o) use ($products, $sellable) {
             $data = $o->only(['id', 'uuid', 'branch_id', 'cash_session_id', 'order_type', 'delivery_address', 'discount', 'total', 'note', 'status', 'held_at']);

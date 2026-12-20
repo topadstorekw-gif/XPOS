@@ -85,9 +85,30 @@ class SaleController extends Controller
             ->when($request->filled('source'), fn ($q) => $q->where('source', $request->source))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->from))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->to))
-            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('number', 'like', "%{$search}%")
-                ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"))));
+            ->when($search !== '', function ($q) use ($search) {
+                $code = strtoupper(preg_replace('/\s+/', '', $search));
+                // a full barcode, or the end of an IMEI1 / IMEI2 / serial (at least 4 characters)
+                $suffix = strlen($code) >= 4;
+                $q->where(fn ($w) => $w
+                    ->where('number', 'like', "%{$search}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%"))
+                    ->orWhereHas('items.product', fn ($p) => $p->where('barcode', $code)->orWhere('sku', $code))
+                    ->when($suffix, fn ($w2) => $w2->orWhereHas('items.imei', fn ($i) => $i
+                        ->where('imei', 'like', "%{$code}")->orWhere('imei2', 'like', "%{$code}")->orWhere('serial', 'like', "%{$code}"))));
+            });
+    }
+
+    /** GET /sales/last — the signed-in user's latest invoice in the branch ("reopen last invoice" in the POS). */
+    public function last(Request $request)
+    {
+        app(LicenseGuard::class)->require('sales');
+        $branchId = $this->branchId($request);
+        $sale = SaleInvoice::query()->where('branch_id', $branchId)->where('user_id', $request->user()->id)->latest('id')->first();
+        if (! $sale) {
+            throw new BusinessException('لا توجد فواتير سابقة لك في هذا الفرع', 'not_found', 404);
+        }
+
+        return $this->ok($this->detail($request, $sale));
     }
 
     public function show(Request $request, SaleInvoice $sale)
@@ -104,7 +125,7 @@ class SaleController extends Controller
     protected function detail(Request $request, SaleInvoice $sale): array
     {
         $sale->load('customer:id,name,phone,address,balance', 'user:id,name', 'branch:id,code,name,phone,address',
-            'items.product:id,name,barcode', 'items.imei:id,imei,imei2', 'payments', 'voidedBy:id,name');
+            'items.product:id,name,barcode,condition', 'items.imei:id,imei,imei2,serial', 'payments', 'voidedBy:id,name');
 
         $data = $sale->toArray();
         $data['public_url'] = $sale->publicUrl();
@@ -239,6 +260,8 @@ class SaleController extends Controller
             'items.*.discount' => 'nullable|numeric|min:0',
             'items.*.imeis' => 'nullable|array',
             'items.*.imeis.*' => 'string|max:64',
+            'items.*.warranty_days' => 'nullable|integer|min:0|max:3650',
+            'override_token' => 'nullable|string|max:100',
             'payments' => 'present|array',
             'payments.*.method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
             'payments.*.amount' => 'required|numeric|min:0',

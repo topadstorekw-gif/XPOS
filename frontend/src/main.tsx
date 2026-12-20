@@ -13,6 +13,7 @@ import './styles/suppliers.css';
 import './styles/admin.css';
 import './styles/ops.css';
 import './styles/store.css';
+import './styles/controls.css';
 
 installLatinDigits();
 // Inside an older XPOS app a scan button floats over the bottom of the page: keep room for it (newer apps remove this class)

@@ -133,6 +133,14 @@ class ReturnController extends Controller
         return $this->created($this->service->purchaseReturn($data, $request->user()), 'تم إرجاع البضاعة للمورد');
     }
 
+    /** GET /warranty?q= — by customer phone or IMEI1 / IMEI2 / serial (full or last 4+) */
+    public function warrantySearch(Request $request)
+    {
+        $q = (string) $request->validate(['q' => 'required|string|max:64'])['q'];
+
+        return $this->ok($this->service->warrantySearch($q, $this->branchId($request, true)));
+    }
+
     /** GET /warranty/{imei} */
     public function warranty(string $imei)
     {

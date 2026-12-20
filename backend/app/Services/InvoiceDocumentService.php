@@ -8,8 +8,6 @@ use App\Support\CompanySettings;
 use chillerlan\QRCode\Output\QROutputInterface;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
-use Picqer\Barcode\Renderers\SvgRenderer;
-use Picqer\Barcode\Types\TypeCode128;
 
 /**
  * Printable invoice documents: thermal 80mm receipt and standard A4.
@@ -26,7 +24,7 @@ class InvoiceDocumentService
         }
 
         $invoice->loadMissing('branch:id,code,name,phone,address', 'customer:id,name,phone', 'user:id,name',
-            'items.product:id,name,barcode,sku', 'items.imei:id,imei,imei2,serial', 'payments');
+            'items.product:id,name,barcode,sku,condition', 'items.imei:id,imei,imei2,serial', 'payments');
 
         $currency = config('xpos.currency');
         $decimals = (int) (config('xpos.currencies')[$currency] ?? 3);
@@ -63,9 +61,7 @@ class InvoiceDocumentService
     /** Code128 of the invoice number as inline SVG. */
     protected function barcode(string $value, int $width, int $height): string
     {
-        $svg = (new SvgRenderer())->render((new TypeCode128())->getBarcode($value), $width, $height);
-
-        return preg_replace('/^<\?xml[^>]*>\s*(<!DOCTYPE[^>]*>\s*)?/', '', $svg);
+        return \App\Support\Barcode::code128($value, $width, $height);
     }
 
     /** QR of the public invoice link as inline SVG. */

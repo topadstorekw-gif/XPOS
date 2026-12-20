@@ -1,4 +1,4 @@
-import { request, requestEnvelope } from './client';
+import { request, requestEnvelope, requestHtml } from './client';
 import type { CatalogProduct, ImeiTrace, ProductFilters, ProductSummary, Ref } from '../types/products';
 import type { Page } from '../types/sales';
 
@@ -30,4 +30,12 @@ export const productsApi = {
   suppliers: () => request<Ref[]>('/suppliers?per_page=200'),
   /** GET /imeis/{imei}/history */
   trace: (imei: string) => request<ImeiTrace>(`/imeis/${encodeURIComponent(imei)}/history`),
+  /** GET /imeis/labels — printable carton labels (IMEI1 + IMEI2 barcodes) */
+  labels: (by: { ids?: number[]; purchase_id?: number; imei?: string }, size: '50x30' | 'a4') => {
+    const p = new URLSearchParams({ size });
+    (by.ids ?? []).forEach((id) => p.append('ids[]', String(id)));
+    if (by.purchase_id) p.set('purchase_id', String(by.purchase_id));
+    if (by.imei) p.set('imei', by.imei);
+    return requestHtml(`/imeis/labels?${p.toString()}`);
+  },
 };

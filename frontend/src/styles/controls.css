@@ -1,0 +1,92 @@
+/* ---------- New: anti-fraud, quick search, used devices, warranty, price history ---------- */
+.chip.is-on { border-color: #0f1111; background: #fff; box-shadow: inset 0 0 0 1px #0f1111; }
+
+/* manager override */
+.ovr__lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ovr__lines li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); background: #fffaf0; }
+.ovr__lines small { color: var(--c-text-2); }
+.ovr__below { color: #b12704; font-weight: 700; }
+
+/* POS toolbar extras */
+.pos__tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.pos__tools .btn { flex: 1 1 auto; }
+.pos__filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.pcard__tag--used { inset-inline-end: auto; inset-inline-start: 8px; background: #fff4e5; border-color: #c45500; color: #8a3b00; }
+.line__tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+.line__price { padding: 0 8px; min-height: 28px; border: 1px solid var(--c-border-strong); border-radius: var(--radius-sm); background: #fff; font: inherit; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.line__price.is-manual { border-color: #c45500; background: #fff4e5; color: #8a3b00; }
+.line__war { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; font-size: var(--fs-sm); }
+.line__war select, .line__war input { min-height: 32px; padding: 0 8px; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); font: inherit; background: #fff; }
+.line__war input { width: 80px; direction: ltr; }
+
+/* pick a device by the last digits */
+.matches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.matches button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); background: #fff; font: inherit; text-align: start; cursor: pointer; }
+.matches button:hover { background: #f7fafa; }
+.matches small { color: var(--c-text-2); }
+
+/* warranty lookup */
+.wq { display: flex; flex-direction: column; gap: var(--space-3); }
+.wq__form { display: flex; gap: 8px; }
+.wq__form .input { flex: 1; }
+.wq__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+@media (min-width: 900px) { .wq__list { grid-template-columns: 1fr 1fr; } }
+.wqc { display: flex; flex-direction: column; gap: 8px; padding: var(--space-3); border: 1.5px solid #0f1111; border-radius: var(--radius); background: #fff; }
+.wqc__head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.wqc__head b { font-size: 1rem; }
+.wqc__codes { display: flex; gap: 6px; flex-wrap: wrap; }
+.wqc__codes span { padding: 2px 8px; border: 1px solid var(--c-border-strong); border-radius: 3px; background: #f7fafa; font: 600 .8125rem ui-monospace, Menlo, Consolas, monospace; direction: ltr; }
+.wqc dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.wqc dt { color: var(--c-text-2); font-size: var(--fs-xs); }
+.wqc dd { margin: 0; font-weight: 700; }
+.wstate { padding: 4px 12px; border: 1.5px solid; border-radius: 14px; font-weight: 800; white-space: nowrap; }
+.wstate--on { border-color: var(--c-success); background: #e6f4ef; color: var(--c-success); }
+.wstate--off { border-color: #b12704; background: #fdecea; color: #b12704; }
+.wstate--none { border-color: var(--c-border-strong); background: #f0f2f2; color: var(--c-text-2); }
+
+/* price history */
+.ph { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.ph th, .ph td { padding: 8px; border-bottom: 1px solid var(--c-border); text-align: start; vertical-align: top; }
+.ph th { background: #f7fafa; font-weight: 800; }
+.ph .up { color: #b12704; font-weight: 800; }
+.ph .down { color: var(--c-success); font-weight: 800; }
+.ph-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ph-list li { padding: 10px; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 4px; }
+.ph-wide { display: none; }
+@media (min-width: 720px) { .ph-wide { display: table; } .ph-list { display: none; } }
+
+/* used devices (قسم المستعمل) */
+.used { display: flex; flex-direction: column; gap: var(--space-3); }
+.used__bar { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 720px) { .used__bar { flex-direction: row; align-items: center; } .used__bar .input { flex: 1; } }
+.used__cap { padding: 10px 12px; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); background: #fffaf0; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.used__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+@media (min-width: 720px) { .used__list { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1100px) { .used__list { grid-template-columns: repeat(3, 1fr); } }
+.ucard { display: flex; gap: 10px; padding: 10px; border: 1.5px solid #0f1111; border-radius: var(--radius); background: #fff; }
+.ucard__img { flex: 0 0 84px; height: 84px; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: #f7fafa; display: grid; place-items: center; overflow: hidden; font-size: 1.75rem; color: var(--c-text-2); }
+.ucard__img img { width: 100%; height: 100%; object-fit: cover; }
+.ucard__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ucard__top { display: flex; justify-content: space-between; gap: 6px; align-items: flex-start; }
+.ucard__top b { overflow: hidden; text-overflow: ellipsis; }
+.ucard__codes { font: 600 .75rem ui-monospace, Menlo, Consolas, monospace; color: var(--c-text-2); direction: ltr; text-align: start; overflow-wrap: anywhere; }
+.ucard__meta { font-size: var(--fs-xs); color: var(--c-text-2); }
+.ucard__money { display: flex; gap: 10px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.ucard__money b { font-weight: 800; }
+.ucard__act { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.badge--avail { background: #e6f4ef; border-color: var(--c-success); color: var(--c-success); }
+.badge--sold { background: #eaf3ff; border-color: #0066c0; color: #004b8d; }
+.badge--ret { background: #fdecea; border-color: #b12704; color: #b12704; }
+.uform { display: flex; flex-direction: column; gap: var(--space-3); }
+.uform__grid { display: grid; gap: var(--space-2) var(--space-3); grid-template-columns: 1fr; }
+@media (min-width: 720px) { .uform__grid { grid-template-columns: 1fr 1fr; } }
+.uform__grid .field { margin: 0; }
+.uform__photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.uform__photos figure { position: relative; margin: 0; width: 76px; height: 76px; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); overflow: hidden; }
+.uform__photos img { width: 100%; height: 100%; object-fit: cover; }
+.uform__photos figure button { position: absolute; top: 2px; inset-inline-end: 2px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: #0f1111; color: #fff; cursor: pointer; line-height: 22px; padding: 0; }
+.uform__add { width: 76px; height: 76px; border: 1.5px dashed #0f1111; border-radius: var(--radius-sm); display: grid; place-items: center; cursor: pointer; font-size: 1.5rem; background: #fff; }
+.uform__add input { display: none; }
+.uform__sec { padding: var(--space-3); border: 1.5px solid #0f1111; border-radius: var(--radius); display: flex; flex-direction: column; gap: var(--space-2); }
+.uform__sec h3 { margin: 0; font-size: 1rem; }
+.pos__toolbar { display: grid; gap: 8px; }

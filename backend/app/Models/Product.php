@@ -16,7 +16,7 @@ class Product extends Model
 
     protected $fillable = [
         'category_id', 'brand_id', 'name', 'sku', 'barcode', 'image_path', 'unit', 'cost_price', 'sale_price',
-        'min_sale_price', 'tracks_imei', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'is_active',
+        'min_sale_price', 'tracks_imei', 'condition', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'is_active',
     ];
 
     public const WARRANTY_UNITS = ['days', 'months'];

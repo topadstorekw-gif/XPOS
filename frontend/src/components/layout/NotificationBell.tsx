@@ -4,7 +4,10 @@ import { notificationsApi } from '../../api/ops';
 import type { NotificationFeed } from '../../types/ops';
 
 const SEEN = 'xpos.notifications.seen';
-const TYPE: Record<string, string> = { low_stock: 'نواقص', supplier_due: 'فواتير مستحقة', transfers: 'نقل معلق', app_orders: 'طلبات التطبيق', shifts: 'ورديات' };
+const TYPE: Record<string, string> = {
+  low_stock: 'نواقص', supplier_due: 'فواتير مستحقة', transfers: 'نقل معلق', app_orders: 'طلبات التطبيق', shifts: 'ورديات',
+  cost_change: 'تغيّر التكلفة', fraud_cart_removals: 'إزالة من السلة', fraud_voids: 'إلغاء متتالي', manager_override: 'موافقة مدير', no_sale_drawer: 'فتح الدرج',
+};
 const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]; } catch { return []; } };
 
 /** Bell in the top bar: live feed filtered by permission and branch on the server. */

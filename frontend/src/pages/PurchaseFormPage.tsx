@@ -14,7 +14,7 @@ import type { PayMethod, PurchasePayStatus, SupplierRow } from '../types/supplie
 import { duplicates, parseCodes } from '../utils/barcode';
 import { isoDate } from '../utils/print';
 
-interface Line { key: number; product: CatalogProduct; qty: string; cost: string; imeis: string }
+interface Line { key: number; product: CatalogProduct; qty: string; cost: string; imeis: string; dual: boolean; imeis2: string }
 
 /** Weighted average cost = (oldQty×oldCost + newQty×newCost) / (oldQty+newQty). */
 export function wac(oldQty: number, oldCost: number, qty: number, cost: number): number {
@@ -81,7 +81,7 @@ export function PurchaseFormPage() {
       const found = ls.find((l) => l.product.id === p.id);
       if (found && !p.tracks_imei) return ls.map((l) => (l === found ? { ...l, qty: String(Number(l.qty || 0) + 1) } : l));
       if (found) return ls;
-      return [...ls, { key: keyRef.current++, product: p, qty: p.tracks_imei ? '0' : '1', cost: p.cost_price != null ? String(p.cost_price) : '', imeis: '' }];
+      return [...ls, { key: keyRef.current++, product: p, qty: p.tracks_imei ? '0' : '1', cost: p.cost_price != null ? String(p.cost_price) : '', imeis: '', dual: false, imeis2: '' }];
     });
     setQ('');
     setHits([]);
@@ -113,7 +113,9 @@ export function PurchaseFormPage() {
       const codes = parseCodes(l.imeis);
       if (!(Number(l.qty) > 0)) errs[`q${l.key}`] = l.product.tracks_imei ? 'أدخل أرقام IMEI (الكمية = عدد الأرقام)' : 'الكمية غير صحيحة';
       if (!(Number(l.cost) >= 0) || l.cost === '') errs[`c${l.key}`] = 'أدخل سعر الشراء';
-      if (l.product.tracks_imei && duplicates(codes).length) errs[`q${l.key}`] = `أرقام مكررة: ${duplicates(codes).join('، ')}`;
+      const codes2 = l.dual ? parseCodes(l.imeis2) : [];
+      if (l.product.tracks_imei && duplicates([...codes, ...codes2]).length) errs[`q${l.key}`] = `أرقام مكررة: ${duplicates([...codes, ...codes2]).join('، ')}`;
+      else if (l.dual && codes2.length !== codes.length) errs[`q${l.key}`] = `عدد IMEI2 (${codes2.length}) يجب أن يساوي عدد IMEI1 (${codes.length}) وبنفس الترتيب`;
     });
     if (disc < 0 || disc > subtotal) errs.discount = 'الخصم غير صحيح';
     if (pay === 'partial' && !(paidAmount > 0 && paidAmount < total)) errs.paid = 'أدخل المبلغ المدفوع (أقل من الإجمالي)';
@@ -134,6 +136,7 @@ export function PurchaseFormPage() {
     form.append('items', JSON.stringify(lines.map((l) => ({
       product_id: l.product.id, quantity: Number(l.qty), unit_cost: Number(l.cost),
       ...(l.product.tracks_imei ? { imeis: parseCodes(l.imeis) } : {}),
+      ...(l.product.tracks_imei && l.dual ? { imeis2: parseCodes(l.imeis2) } : {}),
     }))));
     if (file) form.append('attachment', file);
 
@@ -237,10 +240,29 @@ export function PurchaseFormPage() {
                         </p>
                       )}
                       {l.product.tracks_imei && (
-                        <div className="field">
-                          <label className="field__label" htmlFor={`i${l.key}`}>أرقام IMEI / Serial (رقم في كل سطر) — العدد: <b>{codes.length}</b></label>
-                          <textarea id={`i${l.key}`} className="input textarea mono" dir="ltr" rows={3} value={l.imeis} onChange={(e) => upd(l.key, { imeis: e.target.value })} />
-                        </div>
+                        <>
+                          <label className="check pline__dual">
+                            <input type="checkbox" checked={l.dual} onChange={(e) => upd(l.key, { dual: e.target.checked })} />
+                            <span>جهاز شريحتين (IMEI1 + IMEI2)</span>
+                          </label>
+                          <div className={l.dual ? 'pline__imeis pline__imeis--two' : 'pline__imeis'}>
+                            <div className="field">
+                              <label className="field__label" htmlFor={`i${l.key}`}>{l.dual ? 'IMEI1' : 'أرقام IMEI / Serial'} (رقم في كل سطر) — العدد: <b>{codes.length}</b></label>
+                              <textarea id={`i${l.key}`} className="input textarea mono" dir="ltr" rows={3} value={l.imeis} onChange={(e) => upd(l.key, { imeis: e.target.value })} />
+                            </div>
+                            {l.dual && (
+                              <div className="field">
+                                <label className="field__label" htmlFor={`i2${l.key}`}>IMEI2 بنفس الترتيب — العدد: <b>{parseCodes(l.imeis2).length}</b></label>
+                                <textarea id={`i2${l.key}`} className="input textarea mono" dir="ltr" rows={3} value={l.imeis2} onChange={(e) => upd(l.key, { imeis2: e.target.value })} />
+                              </div>
+                            )}
+                          </div>
+                          {l.dual && codes.length > 0 && (
+                            <ol className="pline__pairs mono" dir="ltr">
+                              {codes.map((c, i) => <li key={c + i}><b>{c}</b><span>{parseCodes(l.imeis2)[i] ?? '—'}</span></li>)}
+                            </ol>
+                          )}
+                        </>
                       )}
                       {errors[`q${l.key}`] && <span className="field__error">{errors[`q${l.key}`]}</span>}
                     </li>

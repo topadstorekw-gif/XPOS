@@ -114,6 +114,7 @@ class AppOrderService
                 'order_type' => $order->order_type === 'pickup' ? 'pickup' : 'delivery',
                 'delivery_address' => $order->delivery_address ?: ($order->order_type === 'delivery' ? '—' : null),
                 'source' => 'app',
+                'system_prices' => true,
                 'notes' => trim(($order->notes ?? '').' '.$order->number),
                 'send_whatsapp' => false,
                 'items' => array_map(fn ($i) => [

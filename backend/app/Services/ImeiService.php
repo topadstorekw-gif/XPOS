@@ -14,22 +14,58 @@ class ImeiService
 {
     public function __construct(protected LicenseGuard $guard) {}
 
-    /** Normalise and validate a list of IMEIs (no duplicates in list or DB). */
-    public function assertNew(array $imeis): array
+    public static function clean(?string $code): string
+    {
+        return strtoupper(preg_replace('/\s+/', '', (string) $code));
+    }
+
+    /**
+     * Normalise and validate new IMEIs: IMEI1 list + optional IMEI2 list (dual-SIM).
+     * No number may repeat in the request (IMEI1 or IMEI2) or exist in the DB as IMEI1 or IMEI2.
+     */
+    public function assertNew(array $imeis, array $imeis2 = []): array
     {
         $this->guard->require('imei');
-        $clean = array_values(array_map(fn ($i) => strtoupper(trim((string) $i)), $imeis));
+        $clean = array_values(array_map(fn ($i) => self::clean($i), $imeis));
+        $second = array_values(array_filter(array_map(fn ($i) => self::clean($i), $imeis2)));
+        $all = array_merge($clean, $second);
 
-        if (count($clean) !== count(array_unique($clean))) {
-            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei', 409);
+        if (in_array('', $clean, true)) {
+            throw new BusinessException('رقم IMEI فارغ', 'imei_required', 422);
+        }
+        if (count($all) !== count(array_unique($all))) {
+            $dup = array_keys(array_filter(array_count_values($all), fn ($n) => $n > 1));
+            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب: '.implode(', ', $dup), 'duplicate_imei', 409, ['imeis' => $dup]);
         }
 
-        $existing = ProductImei::query()->whereIn('imei', $clean)->pluck('imei');
+        $existing = $all ? ProductImei::query()->where(fn ($q) => $q->whereIn('imei', $all)->orWhereIn('imei2', $all))
+            ->get(['imei', 'imei2'])->flatMap(fn ($r) => [$r->imei, $r->imei2])->filter(fn ($c) => in_array($c, $all, true))->values() : collect();
         if ($existing->isNotEmpty()) {
             throw new BusinessException('أرقام IMEI موجودة مسبقاً: '.$existing->implode(', '), 'imei_exists', 409, ['imeis' => $existing]);
         }
 
         return $clean;
+    }
+
+    /** Devices by IMEI1 or IMEI2: [scanned code => row]. */
+    public function resolve(array $codes, bool $lock = false): Collection
+    {
+        $codes = array_values(array_unique(array_filter($codes)));
+        if (! $codes) {
+            return collect();
+        }
+        $q = ProductImei::query()->where(fn ($w) => $w->whereIn('imei', $codes)->orWhereIn('imei2', $codes));
+        $rows = ($lock ? $q->lockForUpdate() : $q)->get();
+        $map = collect();
+        foreach ($rows as $row) {
+            foreach ([$row->imei, $row->imei2] as $c) {
+                if ($c !== null && in_array($c, $codes, true)) {
+                    $map[$c] = $row;
+                }
+            }
+        }
+
+        return $map;
     }
 
     /**
@@ -40,13 +76,14 @@ class ImeiService
     public function lockAvailable(int $productId, int $branchId, array $imeis): Collection
     {
         $this->guard->require('imei');
-        $clean = array_map(fn ($i) => strtoupper(trim((string) $i)), $imeis);
+        $clean = array_map(fn ($i) => self::clean($i), $imeis);
 
         if (count($clean) !== count(array_unique($clean))) {
             throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei', 409);
         }
 
-        $rows = ProductImei::query()->whereIn('imei', $clean)->lockForUpdate()->get()->keyBy('imei');
+        // IMEI1 or IMEI2 of a dual-SIM device
+        $rows = $this->resolve($clean, true);
 
         foreach ($clean as $imei) {
             $row = $rows->get($imei);
@@ -61,7 +98,11 @@ class ImeiService
             }
         }
 
-        return $rows->values();
+        if ($rows->values()->unique('id')->count() !== count($clean)) {
+            throw new BusinessException('تم إدخال IMEI1 و IMEI2 لنفس الجهاز — امسح رقماً واحداً لكل جهاز', 'duplicate_imei', 409);
+        }
+
+        return $rows->values()->unique('id')->values();
     }
 
     /** Lineage: source → transfers → sale/warranty → returns, oldest first. */

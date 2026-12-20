@@ -125,7 +125,7 @@ export function SalesPage() {
           <label className="sfilters__search">
             <span className="visually-hidden">بحث</span>
             <input className="input" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="رقم الفاتورة، اسم العميل أو رقم هاتفه" autoComplete="off" />
+              placeholder="رقم الفاتورة، العميل أو هاتفه، باركود المنتج، أو آخر أرقام IMEI / السيريال" autoComplete="off" />
           </label>
           {!isCashier && (
             <label className="field">

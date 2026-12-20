@@ -29,7 +29,7 @@ class PurchaseController extends Controller
                 default => $q,
             })
             ->when($request->filled('search'), fn ($q) => $q->where(fn ($w) => $w->where('number', 'like', "%{$request->search}%")->orWhere('supplier_reference', $request->search)
-                ->orWhereHas('imeis', fn ($i) => $i->where('imei', strtoupper(trim($request->search))))))
+                ->orWhereHas('imeis', fn ($i) => $i->where('imei', strtoupper(trim($request->search)))->orWhere('imei2', strtoupper(trim($request->search))))))
             ->orderByDesc('id')->paginate($this->perPage($request)));
     }
 
@@ -38,7 +38,7 @@ class PurchaseController extends Controller
         app(LicenseGuard::class)->require('purchases');
         $this->authorizeBranch($request, $purchase->branch_id);
 
-        return $this->ok($purchase->load('supplier', 'branch:id,code,name', 'user:id,name', 'items.product:id,name,barcode,tracks_imei', 'items.imeis:id,purchase_item_id,imei,status,branch_id'));
+        return $this->ok($purchase->load('supplier', 'branch:id,code,name', 'user:id,name', 'items.product:id,name,barcode,tracks_imei', 'items.imeis:id,purchase_item_id,imei,imei2,serial,status,branch_id'));
     }
 
     /** GET /purchases/{id}/attachment — the uploaded supplier invoice (image / PDF), authenticated. */
@@ -86,6 +86,8 @@ class PurchaseController extends Controller
             'items.*.unit_cost' => 'required|numeric|min:0',
             'items.*.imeis' => 'nullable|array',
             'items.*.imeis.*' => 'string|max:64',
+            'items.*.imeis2' => 'nullable|array',
+            'items.*.imeis2.*' => 'nullable|string|max:64',
         ]);
         $this->authorizeBranch($request, (int) $data['branch_id']);
         if ($file = $request->file('attachment')) {

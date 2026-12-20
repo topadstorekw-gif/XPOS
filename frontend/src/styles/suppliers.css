@@ -64,3 +64,11 @@
 .pform__cols .pbox { gap: var(--space-3); }
 .pform .totals dd.due { color: var(--c-danger); }
 .dialog .totals dd { direction: rtl; text-align: end; }
+.pline__dual { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.pline__imeis { display: grid; gap: var(--space-2); }
+@media (min-width: 720px) { .pline__imeis--two { grid-template-columns: 1fr 1fr; } }
+.pline__imeis .field { margin: 0; }
+.pline__pairs { margin: 0; padding: 6px 28px 6px 10px; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: #f7fafa; font-size: .8125rem; max-height: 160px; overflow: auto; }
+.pline__pairs li { display: flex; gap: 12px; flex-wrap: wrap; }
+.pline__pairs span { color: var(--c-text-2); }
+.lblbtn { display: inline-flex; gap: 6px; flex-wrap: wrap; }

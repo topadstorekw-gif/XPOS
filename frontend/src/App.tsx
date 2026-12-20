@@ -11,6 +11,8 @@ import { ShiftsPage } from './pages/ShiftsPage';
 import { AppOrdersPage } from './pages/AppOrdersPage';
 import { AuditPage } from './pages/AuditPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { WarrantyPage } from './pages/WarrantyPage';
+import { UsedPage } from './pages/UsedPage';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { StorePage } from './pages/StorePage';
 import { LoginPage } from './pages/LoginPage';
@@ -38,6 +40,8 @@ export function App() {
         <Route path="/customers" element={<RequireAuth permission="customers.view"><CustomersPage /></RequireAuth>} />
         <Route path="/customers/:id" element={<RequireAuth permission="customers.view"><CustomerProfilePage /></RequireAuth>} />
         <Route path="/products" element={<RequireAuth permission="products.view"><ProductsPage /></RequireAuth>} />
+        <Route path="/used" element={<RequireAuth permission="used.view"><UsedPage /></RequireAuth>} />
+        <Route path="/warranty" element={<RequireAuth permission="returns.view"><WarrantyPage /></RequireAuth>} />
         <Route path="/suppliers" element={<RequireAuth permission="suppliers.view"><SuppliersPage /></RequireAuth>} />
         <Route path="/suppliers/:id" element={<RequireAuth permission="suppliers.view"><SupplierProfilePage /></RequireAuth>} />
         <Route path="/purchases" element={<RequireAuth permission="purchases.view"><PurchasesPage /></RequireAuth>} />

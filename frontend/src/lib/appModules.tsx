@@ -65,6 +65,9 @@ const ShiftsIcon = svg(<><rect x="6" y="18" width="36" height="22" rx="3" /><pat
 const OrdersIcon = svg(<><rect x="14" y="4" width="20" height="40" rx="4" /><path d="M21 38h6" /><path d="M19 14h10M19 20h10M19 26h6" /></>);
 const AuditIcon = svg(<><path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V10z" /><path d="M17 23l5 5 9-10" /></>);
 const SettingsIcon = svg(<><circle cx="24" cy="24" r="6" /><path d="M24 4v6M24 38v6M4 24h6M38 24h6M9.9 9.9l4.2 4.2M33.9 33.9l4.2 4.2M9.9 38.1l4.2-4.2M33.9 14.1l4.2-4.2" /></>);
+/** device icon for قسم المستعمل (same idea as Icons.smartphone in the app) */
+const UsedIcon = svg(<><rect x="13" y="4" width="22" height="40" rx="4" /><path d="M21 38h6" /><path d="M18 12l4 4 8-8" /></>);
+const WarrantyIcon = svg(<><path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V10z" /><path d="M24 14v10l6 4" /></>);
 const LicenseIcon = svg(<><circle cx="16" cy="24" r="8" /><path d="M24 24h18v6M36 24v5" /><path d="M14 22h4" /></>);
 
 /** Apps are added step by step; each tile shows only with its permission. */
@@ -72,6 +75,7 @@ export const APPS: AppTile[] = [
   { to: '/pos', label: 'نقطة البيع', permission: 'sales.create', color: '#e47911', icon: PosIcon, desc: 'بيع سريع بالباركود و IMEI، كاش وكي نت ودفع جزئي، تعليق الطلبات وطباعة فاتورة حرارية أو A4.' },
   { to: '/sales', label: 'المبيعات', permission: 'sales.view', color: '#007185', icon: SalesIcon, desc: 'كل الفواتير مع البحث والفلاتر، التعديل والإلغاء بصلاحية، وإرسال الفاتورة بالواتساب.' },
   { to: '/products', label: 'المنتجات', permission: 'products.view', color: '#067d62', icon: ProductsIcon, desc: 'منتجات بأسعار لكل فرع، مخزون لحظي، أجهزة برقم IMEI وصور وتصنيفات.' },
+  { to: '/used', label: 'قسم المستعمل', permission: 'used.view', color: '#8a3b00', icon: UsedIcon, desc: 'شراء الأجهزة المستعملة من العملاء بالصور و IMEI، عرضها في نقطة البيع، وبيعها مع ضمان 7 أيام / شهر / شهرين.' },
   { to: '/customers', label: 'العملاء', permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon, desc: 'ملف العميل: فواتيره وأجهزته ومرتجعاته وكشف حساب وحد ائتمان وسندات قبض.' },
   { to: '/suppliers', label: 'الموردين', permission: 'suppliers.view', color: '#8c4b00', icon: SuppliersIcon, desc: 'حسابات الموردين، الدفعات، كشف الحساب، والأجهزة المشتراة من كل مورد.' },
   { to: '/purchases', label: 'المشتريات', permission: 'purchases.view', color: '#b12704', icon: PurchasesIcon, desc: 'فواتير شراء مع مرفقات، استلام الأجهزة برقم IMEI وتحديث التكلفة والمخزون.' },
@@ -79,6 +83,7 @@ export const APPS: AppTile[] = [
   { to: '/users', label: 'المستخدمون والصلاحيات', permission: 'users.view', color: '#37475a', icon: UsersIcon, desc: 'مستخدمون وأدوار وصلاحيات دقيقة لكل شاشة وكل إجراء.' },
   { to: '/reports', label: 'التقارير المالية', permission: 'reports.profit|reports.capital', color: '#1b7f3b', icon: ReportsIcon, desc: 'الأرباح ورأس المال وطرق الدفع وحركة المخزون وتقرير الأجهزة.' },
   { to: '/returns', label: 'المرتجعات والكفالة', permission: 'returns.view', color: '#c45500', icon: ReturnsIcon, desc: 'مرتجعات المبيعات والمشتريات، فحص الجهاز، وبطاقة كفالة برقم IMEI.' },
+  { to: '/warranty', label: 'استعلام الضمان', permission: 'returns.view', color: '#1b6e3a', icon: WarrantyIcon, desc: 'برقم هاتف العميل أو IMEI / السيريال: تاريخ الشراء، الفرع، الكاشير، مدة الضمان وحالته بدون الفاتورة الورقية.' },
   { to: '/shifts', label: 'الورديات والصندوق', permission: 'cash.open_close|cash.view_all', color: '#0f6e6e', icon: ShiftsIcon, desc: 'فتح وإغلاق الوردية، الكاش المتوقع والمعدود، العجز والزيادة ومراجعة المدير.' },
   { to: '/app-orders', label: 'طلبات التطبيق', permission: 'orders.manage', color: '#7b3f00', icon: OrdersIcon, desc: 'استقبال طلبات تطبيق المتجر وحجز الأجهزة ثم قبولها كفاتورة.' },
   { to: '/audit', label: 'سجل الرقابة', permission: 'audit.view', color: '#4a4f57', icon: AuditIcon, desc: 'سجل رقابة لكل عملية: من غيّر ماذا ومتى.' },

@@ -63,6 +63,10 @@ export interface ShiftSummary {
     sales_cash: number; sales_knet: number; sales_credit: number; invoices: number; sales_total: number;
     receipts_cash: number; receipts_knet: number; returns_cash: number; returns_knet: number; returns_total: number;
     voids: number; expenses: number; supplier_payments: number;
+    /** قسم المستعمل: devices bought from customers (negative) */
+    used_purchases?: number;
+    /** No-Sale drawer opens in this shift (each with a reason) */
+    drawer_opens?: number;
   };
   expected_cash: number;
 }
@@ -93,6 +97,7 @@ export interface AuditRow {
 export interface AppSettings {
   'company.currency': string; 'money.decimals': number; 'money.rounding': string; 'printer.width': string;
   'invoice.header': string; 'invoice.footer': string; 'invoice.terms': string; 'invoice.show_qr': boolean; 'invoice.default_format': '80mm' | 'a4';
+  'pricing.target_margin'?: string;
   whatsapp: { driver: string; enabled: boolean };
 }
 
@@ -109,4 +114,18 @@ export interface BackupRow {
 export interface UpdateInfo {
   current: string; latest: string; available: boolean; notes: string; published_at: string | null; size: number | null;
   pending_finish: boolean; writable: boolean;
+}
+
+/** GET /warranty?q= — quick lookup by customer phone or IMEI1 / IMEI2 / serial (full or last 4+) */
+export interface WarrantyRow {
+  id: number;
+  product: { id: number; name: string; condition: 'new' | 'used' } | null;
+  imei: { id: number; imei: string; imei2: string | null; serial: string | null; status: string } | null;
+  invoice: { id: number; number: string };
+  purchased_at: string;
+  branch: string | null;
+  cashier: string | null;
+  customer: { id: number; name: string; phone: string | null } | null;
+  returned: boolean;
+  warranty: { has: boolean; period: number | null; unit: 'days' | 'months' | null; type: string | null; source: 'sale' | 'product' | null; until: string | null; days_left: number | null; active: boolean };
 }
