@@ -14,7 +14,9 @@ import { SettingsPage } from './pages/SettingsPage';
 import { WarrantyPage } from './pages/WarrantyPage';
 import { UsedPage } from './pages/UsedPage';
 import { RepairsPage } from './pages/RepairsPage';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { SESSION_EVENT } from './auth/refresh';
 import { StorePage } from './pages/StorePage';
 import { LoginPage } from './pages/LoginPage';
 import { SetupPage } from './pages/SetupPage';
@@ -30,6 +32,14 @@ import { LicenseLockScreen } from './components/license/LicenseLockScreen';
 import { UpdateBar } from './components/layout/UpdateBar';
 
 export function App() {
+  // re-render with the refreshed profile (new sections / buttons appear at once)
+  const [, setRev] = useState(0);
+  useEffect(() => {
+    const on = () => setRev((n) => n + 1);
+    window.addEventListener(SESSION_EVENT, on);
+    return () => window.removeEventListener(SESSION_EVENT, on);
+  }, []);
+
   return (
     <BrowserRouter>
       <Routes>

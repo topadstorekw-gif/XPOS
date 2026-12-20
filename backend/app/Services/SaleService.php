@@ -51,7 +51,7 @@ class SaleService
             }
 
             $invoice = new SaleInvoice([
-                'number' => $this->numbers->next('SAL', $branch),
+                'number' => $this->numbers->invoice(),
                 'branch_id' => $branch->id,
                 'user_id' => $user->id,
                 'status' => SaleInvoice::COMPLETED,

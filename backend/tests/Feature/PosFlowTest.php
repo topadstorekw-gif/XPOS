@@ -106,6 +106,7 @@ class PosFlowTest extends TestCase
         ])->assertCreated()->json('data');
 
         $inv = $sale['invoice'];
+        $this->assertSame('100001', $inv['number']); // short numeric invoice number (6 → 8 digits), one counter for all branches
         $this->assertEquals(310, $inv['total']);
         $this->assertEquals(110, $inv['paid_amount']);
         $this->assertEquals(200, $inv['due_amount']);

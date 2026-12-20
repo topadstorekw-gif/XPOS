@@ -490,7 +490,7 @@ class RepairService
             $today = now();
 
             $invoice = SaleInvoice::create([
-                'number' => $this->numbers->next('SAL', $branch), 'branch_id' => $branch->id, 'user_id' => $user->id, 'customer_id' => $customer?->id,
+                'number' => $this->numbers->invoice(), 'branch_id' => $branch->id, 'user_id' => $user->id, 'customer_id' => $customer?->id,
                 'cash_session_id' => $session?->id, 'status' => SaleInvoice::COMPLETED, 'order_type' => 'in_store', 'source' => 'repair',
                 'repair_ticket_id' => $ticket->id, 'subtotal' => Money::round($t['parts_total'] + $t['labor']), 'service_total' => $t['labor'],
                 'discount' => $t['discount'], 'total' => $total, 'paid_amount' => $paid, 'due_amount' => $due,

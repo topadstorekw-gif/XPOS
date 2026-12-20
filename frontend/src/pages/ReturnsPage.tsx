@@ -104,7 +104,7 @@ function SaleReturnTab({ money }: { money: Money }) {
       <form className="rbar" onSubmit={search}>
         <div className="field rbar__grow">
           <label className="field__label" htmlFor="rt_q">{tt("ابحث برقم الفاتورة أو اسم / هاتف العميل أو IMEI")}</label>
-          <input id="rt_q" className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="SAL-B01-… / 9999… / 35…" autoFocus />
+          <input id="rt_q" className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="100245 / 9999… / 35…" autoFocus />
         </div>
         <button type="submit" className="btn btn--primary">{tt("بحث")}</button>
       </form>

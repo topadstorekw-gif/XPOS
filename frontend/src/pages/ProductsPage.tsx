@@ -120,6 +120,10 @@ export function ProductsPage() {
       {p.warranty_period && <span className="ptag ptag--war">{tt("كفالة")} {W_TYPE[p.warranty_type ?? ''] ?? ''} {p.warranty_period}{p.warranty_unit === 'months' ? tt("ش") : tt("ي")}</span>}
     </span>
   );
+  /** amount without the currency glued to it: the number stays on one line, the currency small after it */
+  const amt = (v: number) => (
+    <span className="amt" dir="ltr"><b>{money.format(v).replace(/[\u2066\u2069]/g, '').replace(` ${money.currency}`, '')}</b><small>{money.currency}</small></span>
+  );
   const qtyCls = (p: CatalogProduct) => (p.quantity <= 0 ? 'qty qty--out' : p.quantity <= p.alert_quantity ? 'qty qty--low' : 'qty');
   const thumb = (p: CatalogProduct) => p.image_url ? <img className="pthumb" src={p.image_url} alt="" loading="lazy" /> : <span className="pthumb pthumb--none" aria-hidden="true">{p.name.slice(0, 1)}</span>;
   const costTotal = (p: CatalogProduct) => (
@@ -217,18 +221,30 @@ export function ProductsPage() {
                 </tbody>
               </table>
 
-              <ul className="scards">
+              <ul className="plcards">
                 {rows.map((p) => (
-                  <li key={p.id} className={`scard prow${p.is_active ? '' : ' is-off'}`}>
-                    <div className="pcell">{thumb(p)}<div><b>{p.name}</b><small dir="ltr" className="mono">{p.barcode ?? '—'}</small>
-                      <small>{[p.category?.name, p.brand?.name].filter(Boolean).join(' · ') || '—'}</small>{badges(p)}</div></div>
-                    <dl className="scard__money">
-                      {canCost && <div><dt>{tt("سعر الشراء")}</dt><dd>{money.format(p.cost_price ?? 0)}</dd></div>}
+                  <li key={p.id} className={`plcard${p.is_active ? '' : ' is-off'}`}>
+                    <div className="plcard__head">
+                      {thumb(p)}
+                      <div className="plcard__id">
+                        <b className="plcard__name"><bdi>{p.name}</bdi></b>
+                        {p.barcode && <span className="plcard__code mono"><bdi dir="ltr">{p.barcode}</bdi></span>}
+                        <span className="plcard__cat">{[p.category?.name, p.brand?.name].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') || '—'}</span>
+                      </div>
+                    </div>
+                    {badges(p)}
+                    <dl className="plcard__nums">
+                      <div><dt>{tt("سعر البيع")}</dt><dd>{amt(p.price)}</dd></div>
+                      {canCost && <div><dt>{tt("سعر الشراء")}</dt><dd>{amt(p.cost_price ?? 0)}</dd></div>}
                       <div><dt>{tt("الكمية")}</dt><dd><span className={qtyCls(p)}>{num.format(p.quantity)}</span></dd></div>
-                      {canCost ? <div><dt>{tt("مجموع الشراء")}</dt><dd>{money.format(p.cost_total ?? 0)}</dd></div> : <div><dt>{tt("سعر البيع")}</dt><dd>{money.format(p.price)}</dd></div>}
                     </dl>
-                    {canCost && <p className="prow__calc" dir="ltr">{num.format(p.quantity)} × {num.format(p.cost_price ?? 0)} = {num.format(p.cost_total ?? 0)}</p>}
-                    <div className="prow__foot">
+                    {canCost && (
+                      <div className="plcard__total">
+                        <span>{tt("مجموع الشراء")} <small dir="ltr">{num.format(p.quantity)} × {num.format(p.cost_price ?? 0)}</small></span>
+                        {amt(p.cost_total ?? 0)}
+                      </div>
+                    )}
+                    <div className="plcard__foot">
                       {statusCtl(p)}
                       {canEdit && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'form', product: p })}>{tt("تعديل")}</button>}
                       {canCost && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'prices', id: p.id })}>{tt("سجل الأسعار")}</button>}
