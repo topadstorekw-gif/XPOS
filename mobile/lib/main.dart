@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/api.dart';
+import 'core/media_cache.dart';
 import 'core/session.dart';
 import 'core/session_store.dart';
 import 'core/theme.dart';
@@ -24,7 +25,7 @@ class XposApp extends StatefulWidget {
   State<XposApp> createState() => _XposAppState();
 }
 
-class _XposAppState extends State<XposApp> {
+class _XposAppState extends State<XposApp> with WidgetsBindingObserver {
   final _nav = GlobalKey<NavigatorState>();
   Session? _session;
   bool _ready = false;
@@ -32,6 +33,7 @@ class _XposAppState extends State<XposApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Api.onUnauthorized = _sessionEnded;
     if (widget.skipStartup) {
       _session = widget.initialSession;
@@ -45,6 +47,7 @@ class _XposAppState extends State<XposApp> {
   /// License first (423 = lock screen), then the saved session refreshed from GET /auth/me.
   Future<void> _start() async {
     await Api.checkLicense();
+    await MediaCache.sync(force: true); // a new release or new home images: drop the old cached ones first
     var s = await SessionStore.load();
     if (s != null) {
       Api.token = s.token;
@@ -62,6 +65,18 @@ class _XposAppState extends State<XposApp> {
         _ready = true;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from the background: pick up a release / new home images published meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !widget.skipStartup) MediaCache.sync();
   }
 
   Future<void> _login(Session s) async {

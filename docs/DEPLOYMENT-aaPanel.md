@@ -101,3 +101,40 @@ curl https://pos.customer.com/api/v1/license/status
 ```bash
 php artisan migrate --force && php artisan config:cache && php artisan route:cache && php artisan queue:restart
 ```
+
+## 7.1 الكاش وصور الواجهة الرئيسية
+كل إصدار يغيّر روابط الصور نفسها، فلا تبقى نسخة قديمة في المتصفح أو التطبيق أو LiteSpeed أو الـ CDN:
+- **أسماء الصور فيها بصمة محتواها:** مثل `web/pos-d.3f9a1c2b7e10.jpg`. وكل رابط يحمل أيضاً `?v=<media_version>`.
+- **`GET /api/v1/media/home`** يرجع `media_version` و`updated_at` و`build` وروابط الصور، ولا يُخزَّن أبداً (`no-store`).
+- **`/version.json`** يحمل رقم بناء الويب:
+  - الصفحة المفتوحة على نسخة أقدم تحدّث نفسها تلقائياً في المتجر وشاشة الدخول والتطبيقات.
+  - في باقي الشاشات يظهر شريط «تحديث الآن».
+  - وتُمسح أي Service Worker أو Cache Storage قديمة.
+- **عند «إنهاء التحديث» أو زر «تحديث صور الواجهة»** في الإعدادات → النظام:
+  - يتغيّر `media_version`.
+  - يُرسل `X-LiteSpeed-Purge: *` لمسح كاش LiteSpeed.
+  - يُمسح كاش Cloudflare إذا ضُبط `XPOS_CDN_CLOUDFLARE_ZONE` و`XPOS_CDN_CLOUDFLARE_TOKEN` في `.env`.
+- **التطبيق (Flutter):** عند تغيّر `media_version` أو `build`، يمسح كاش الصور وكاش الـ WebView.
+
+**OpenLiteSpeed:** لا يقرأ تعليمات `Header` من `.htaccess`. لذلك أضف من aaPanel ← الموقع ← **Config** هذين الـ context:
+```
+context exp:^/(index\.html|version\.json|showcase/showcase\.json)?$ {
+  location                $DOC_ROOT/$0
+  allowBrowse             1
+  extraHeaders            Cache-Control: no-cache, no-store, must-revalidate, max-age=0
+}
+context exp:\.[0-9a-f]{12}\.(jpg|jpeg|png|webp)$ {
+  allowBrowse             1
+  extraHeaders            Cache-Control: public, max-age=31536000, immutable
+}
+```
+بدون هذه الإضافة يبقى التحديث صحيحاً، لأن الصفحة تطلب الملفين برابط فريد في كل مرة. هذه الإضافة لتسريع التحميل فقط.
+
+**التحقق بعد كل نشر:**
+```bash
+bash scripts/verify-media-cache.sh https://xpos.example.com 1.0.15
+```
+- يقارن بصمة كل صورة كما يستلمها الزائر من الموقع (عبر الكاش/الـ CDN) بالبصمة الموجودة في اسمها.
+- يتأكد أن `media/home` و`version.json` غير مخزّنين في الكاش، وأن الإصدار المنشور هو المتوقع.
+- النتيجة `PASS` تعني أن الصور المعروضة هي الأحدث فعلاً.
+- وفي ذيل صفحة المتجر يظهر وقت آخر تحديث للصور ورقم `media_version`.

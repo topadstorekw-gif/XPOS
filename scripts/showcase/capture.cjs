@@ -8,9 +8,14 @@
  *
  * Pages are found from the system itself: the tiles on /apps (every module the user can open).
  * APP (Flutter web build of mobile/) is optional. Writes OUT/showcase.json + OUT/web/*.jpg + OUT/app/*.jpg.
+ *
+ * Cache busting: every image is saved under a content-hashed name (pos-d.3f9a1c2b7e10.jpg), so a new
+ * release never reuses an old URL (browser, LiteSpeed, CDN and the app all fetch the new file), and
+ * showcase.json carries media_version (hash of all images) + updated_at.
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
+const crypto = require('crypto');
 const path = require('path');
 
 const WEB = (process.env.WEB || 'http://127.0.0.1:4173').replace(/\/$/, '');
@@ -24,6 +29,17 @@ const CASHIER_PASS = process.env.CASHIER_PASS || PASS;
 const ICON = process.env.APP_ICON || path.resolve(__dirname, '../../mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png');
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const hashes = [];
+/** Renames OUT/<rel> to a content-hashed name and returns the new relative path. */
+function hashed(rel) {
+  const full = path.join(OUT, rel);
+  const h = crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex').slice(0, 12);
+  const ext = path.extname(rel);
+  const out = rel.slice(0, -ext.length) + '.' + h + ext;
+  fs.renameSync(full, path.join(OUT, out));
+  hashes.push(h);
+  return out;
+}
 
 async function login(username, password) {
   const r = await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -94,7 +110,7 @@ async function main() {
       await wait(900);
       const file = `web/${pg.id.replace(/\W+/g, '-')}-${kind === 'desktop' ? 'd' : 'm'}.jpg`;
       await p.screenshot({ path: path.join(OUT, file), type: 'jpeg', quality: 78 });
-      item[kind] = file;
+      item[kind] = hashed(file);
     }
     manifest.web.push(item);
     console.log('web', pg.route);
@@ -112,7 +128,7 @@ async function main() {
       await wait(6000);
       const file = `app/${s.id}.jpg`;
       await p.screenshot({ path: path.join(OUT, file), type: 'jpeg', quality: 80 });
-      manifest.app.push({ id: s.id, title: s.title, image: file });
+      manifest.app.push({ id: s.id, title: s.title, image: hashed(file) });
       await p.close();
       console.log('app', s.id);
     }
@@ -121,12 +137,14 @@ async function main() {
     await p.goto(APP + '/?session=' + enc(session));
     await wait(6000);
     await p.screenshot({ path: path.join(OUT, 'app/home-tablet.jpg'), type: 'jpeg', quality: 80 });
-    manifest.app.push({ id: 'home-tablet', title: 'الرئيسية · آيباد', image: 'app/home-tablet.jpg' });
+    manifest.app.push({ id: 'home-tablet', title: 'الرئيسية · آيباد', image: hashed('app/home-tablet.jpg') });
   }
   if (fs.existsSync(ICON)) {
     fs.copyFileSync(ICON, path.join(OUT, 'app/icon.png'));
-    manifest.app_icon = 'app/icon.png';
+    manifest.app_icon = hashed('app/icon.png');
   }
+  manifest.media_version = crypto.createHash('sha256').update(hashes.join(',')).digest('hex').slice(0, 12);
+  manifest.updated_at = new Date().toISOString();
 
   fs.writeFileSync(path.join(OUT, 'showcase.json'), JSON.stringify(manifest, null, 2));
   await b.close();

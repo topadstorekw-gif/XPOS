@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xpos_mobile/core/imei.dart';
 import 'package:xpos_mobile/core/license.dart';
+import 'package:xpos_mobile/core/media_cache.dart';
 import 'package:xpos_mobile/core/modules.dart';
 import 'package:xpos_mobile/core/session.dart';
 import 'package:xpos_mobile/main.dart';
@@ -32,6 +33,15 @@ void main() {
   });
 
   test('manager sees all modules', () => expect(modulesFor(_manager).length, modules.length));
+
+  test('home image URLs follow media_version', () {
+    MediaCache.version = null;
+    expect(MediaCache.url('/showcase/a.jpg'), '/showcase/a.jpg');
+    MediaCache.version = 'abc123';
+    expect(MediaCache.url('/showcase/a.jpg'), '/showcase/a.jpg?v=abc123');
+    expect(MediaCache.url('/p.jpg?x=1'), '/p.jpg?x=1&v=abc123');
+    MediaCache.version = null;
+  });
 
   test('session refresh keeps token', () {
     final s = _cashier.refreshed({

@@ -129,3 +129,6 @@ export interface WarrantyRow {
   returned: boolean;
   warranty: { has: boolean; period: number | null; unit: 'days' | 'months' | null; type: string | null; source: 'sale' | 'product' | null; until: string | null; days_left: number | null; active: boolean };
 }
+
+/** POST /system/media/publish — new home-image version + purged caches. */
+export interface MediaPublish { media_version: string; purged: { litespeed: boolean; cdn: 'purged' | 'failed' | 'not_configured' } }

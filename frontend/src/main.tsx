@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { installLatinDigits } from './lib/latinDigits';
+import { watchForNewBuild } from './lib/freshness';
 import './styles/theme.css';
 import './styles/components.css';
 import './styles/auth.css';
@@ -16,6 +17,7 @@ import './styles/store.css';
 import './styles/controls.css';
 
 installLatinDigits();
+watchForNewBuild();
 // Inside an older XPOS app a scan button floats over the bottom of the page: keep room for it (newer apps remove this class)
 if ((window as unknown as { XposNative?: unknown }).XposNative) document.documentElement.classList.add('has-fab');
 

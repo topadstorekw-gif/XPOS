@@ -61,6 +61,12 @@ return [
     ],
 
     // In-app update (Settings → System update): GitHub releases of this repository
+    // Optional CDN purge when the store images or a release are published (Settings → system)
+    'cdn' => [
+        'cloudflare_zone'  => env('XPOS_CDN_CLOUDFLARE_ZONE'),
+        'cloudflare_token' => env('XPOS_CDN_CLOUDFLARE_TOKEN'),
+    ],
+
     'update' => [
         'repo'  => env('XPOS_UPDATE_REPO', 'topadstorekw-gif/XPOS'),
         'token' => env('XPOS_UPDATE_TOKEN'), // only for a private repository

@@ -36,7 +36,8 @@ class Product extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        return $this->image_path ? Storage::disk('public')->url($this->image_path) : null;
+        // ?v= changes whenever the product is saved, so a replaced image is never served from a cache
+        return $this->image_path ? Storage::disk('public')->url($this->image_path).'?v='.($this->updated_at?->timestamp ?? 0) : null;
     }
 
     public function category(): BelongsTo

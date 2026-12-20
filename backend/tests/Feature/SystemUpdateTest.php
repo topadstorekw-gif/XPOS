@@ -38,6 +38,8 @@ class SystemUpdateTest extends TestCase
         file_put_contents($this->root.'/.env', 'APP_KEY=keep-me');
         file_put_contents($this->root.'/storage/app/data.txt', 'customer data');
         file_put_contents($this->root.'/public/assets/old-abc.js', 'old');
+        File::ensureDirectoryExists($this->root.'/public/showcase/web');
+        file_put_contents($this->root.'/public/showcase/web/pos-d.aaaaaaaaaaaa.jpg', 'old picture');
         file_put_contents($this->root.'/public/index.php', 'old index');
         config(['xpos.update.root' => $this->root, 'xpos.update.repo' => 'acme/xpos']);
 
@@ -47,7 +49,7 @@ class SystemUpdateTest extends TestCase
         $z->open($this->zip, ZipArchive::CREATE);
         $p = 'xpos-1.0.7/';
         foreach (['artisan' => 'php', 'VERSION' => "1.0.7\n", 'vendor/autoload.php' => '<?php', 'public/index.php' => 'new index',
-            'public/assets/new-def.js' => 'new', '.env' => 'APP_KEY=WRONG', 'storage/app/data.txt' => 'WIPED', 'app/New.php' => '<?php'] as $f => $c) {
+            'public/assets/new-def.js' => 'new', 'public/showcase/web/pos-d.bbbbbbbbbbbb.jpg' => 'new picture', '.env' => 'APP_KEY=WRONG', 'storage/app/data.txt' => 'WIPED', 'app/New.php' => '<?php'] as $f => $c) {
             $z->addFromString($p.$f, $c);
         }
         $z->close();
@@ -94,12 +96,20 @@ class SystemUpdateTest extends TestCase
         $this->assertFileExists($this->root.'/app/New.php');
         $this->assertFileExists($this->root.'/public/assets/new-def.js');
         $this->assertFileDoesNotExist($this->root.'/public/assets/old-abc.js');
+        // store images of the old release are gone: only the new (content-hashed) files are served
+        $this->assertFileExists($this->root.'/public/showcase/web/pos-d.bbbbbbbbbbbb.jpg');
+        $this->assertFileDoesNotExist($this->root.'/public/showcase/web/pos-d.aaaaaaaaaaaa.jpg');
         $this->assertSame('APP_KEY=keep-me', file_get_contents($this->root.'/.env'));
         $this->assertSame('customer data', file_get_contents($this->root.'/storage/app/data.txt'));
         $this->assertDatabaseHas('backups', ['type' => 'pre_update', 'status' => 'success']);
 
         $this->getJson('/api/v1/system/update')->assertJsonPath('data.pending_finish', true)->assertJsonPath('data.available', false);
-        $this->postJson('/api/v1/system/update/finish')->assertOk()->assertJsonPath('data.version', '1.0.7');
+        $before = $this->getJson('/api/v1/media/home')->json('data.media_version');
+        $finish = $this->postJson('/api/v1/system/update/finish')->assertOk()->assertJsonPath('data.version', '1.0.7')
+            ->assertHeader('X-LiteSpeed-Purge', '*');
+        // a release = a new media version for every browser and app
+        $this->assertNotSame($before, $finish->json('data.media.media_version'));
+        $this->assertSame($finish->json('data.media.media_version'), $this->getJson('/api/v1/media/home')->json('data.media_version'));
         $this->getJson('/api/v1/system/update')->assertJsonPath('data.pending_finish', false);
         $this->postJson('/api/v1/system/update', ['confirm' => 'UPDATE'])->assertStatus(409)->assertJsonPath('error_code', 'already_latest');
     }

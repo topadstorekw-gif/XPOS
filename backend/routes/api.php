@@ -29,6 +29,8 @@ Route::prefix('v1')->group(function () {
         // Central license server answer (vendor installation only, server mode)
         Route::post('licenses/verify', [V1\LicenseServerController::class, 'verify'])->middleware('throttle:120,1');
         Route::post('auth/login', [V1\AuthController::class, 'login'])->middleware('throttle:login');
+        // Store / home page images + media_version (no login, never cached)
+        Route::get('media/home', [V1\MediaController::class, 'home'])->middleware('throttle:120,1');
 
         Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
 
@@ -204,6 +206,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('system/update', [V1\SystemUpdateController::class, 'check']);
                 Route::post('system/update', [V1\SystemUpdateController::class, 'apply'])->middleware('throttle:sensitive');
                 Route::post('system/update/finish', [V1\SystemUpdateController::class, 'finish']);
+                Route::post('system/media/publish', [V1\MediaController::class, 'publish'])->middleware(['idempotent', 'throttle:sensitive']);
             });
 
             Route::get('whatsapp/messages', [V1\WhatsappController::class, 'index'])->middleware('permission:sales.send_whatsapp');

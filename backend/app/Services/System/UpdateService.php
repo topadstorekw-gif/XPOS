@@ -92,11 +92,16 @@ class UpdateService
             $zip->close();
             $src = $this->packageRoot($staging);
 
-            $assets = $this->list($this->root('public/assets'));
+            // hashed web-app files and store images (content-hashed names) of the old version
+            $before = ['public/assets' => $this->list($this->root('public/assets')), 'public/showcase' => $this->list($this->root('public/showcase'))];
             $copied = $this->copyTree($src, $this->root());
-            // old hashed web-app files that the new version no longer uses
-            foreach (array_diff($assets, $this->list($src.'/public/assets')) as $old) {
-                @unlink($this->root('public/assets/'.$old));
+            foreach ($before as $dir => $files) {
+                if (! is_dir($src.'/'.$dir)) {
+                    continue;
+                }
+                foreach (array_diff($files, $this->list($src.'/'.$dir)) as $old) {
+                    @unlink($this->root($dir.'/'.$old));
+                }
             }
 
             file_put_contents($this->dir('pending'), json_encode(['from' => $from, 'to' => $latest['version'], 'backup_id' => $backup->id]));
@@ -127,8 +132,10 @@ class UpdateService
         $info = is_file($this->dir('pending')) ? json_decode(file_get_contents($this->dir('pending')), true) : [];
         @unlink($this->dir('pending'));
         $this->resetOpcache();
+        // new store / home images for every browser and app + LiteSpeed / CDN purge (headers set by the controller)
+        $media = app(MediaVersionService::class)->publish('release');
 
-        return ['version' => $this->currentVersion(), 'from' => $info['from'] ?? null, 'migrations' => $migrate];
+        return ['version' => $this->currentVersion(), 'from' => $info['from'] ?? null, 'migrations' => $migrate, 'media' => $media];
     }
 
     // ---------------------------------------------------------------------------------------------

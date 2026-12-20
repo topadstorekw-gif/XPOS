@@ -35,7 +35,9 @@ echo "==> 1/6 License Guard check"
 php "$ROOT/scripts/verify-license-guard.php"
 
 echo "==> 2/6 Build the web app"
-( cd "$ROOT/frontend" && npm ci --no-audit --no-fund --silent && VITE_API_URL=/api/v1 npm run build --silent )
+# build id (in the JS + /version.json): open pages see a new release and refresh themselves
+BUILD_ID="$VERSION-$(date -u +%Y%m%d%H%M%S)"
+( cd "$ROOT/frontend" && npm ci --no-audit --no-fund --silent && VITE_API_URL=/api/v1 VITE_BUILD_ID="$BUILD_ID" XPOS_VERSION="$VERSION" npm run build --silent )
 
 echo "==> 3/6 Copy the backend"
 tar -C "$ROOT/backend" \
@@ -65,6 +67,9 @@ cat > "$APP/public/.htaccess" <<'HTACCESS'
     # Uploaded files are data only: never run scripts from the storage link
     RewriteRule ^storage/.*\.(php[0-9]?|phtml|phar|pl|py|cgi|sh|htaccess)$ - [F,L,NC]
 
+    # LiteSpeed cache (LSCache): never keep the page, its build version or the store manifest
+    RewriteRule ^(index\.html|version\.json|showcase/showcase\.json)?$ - [E=Cache-Control:no-cache]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -81,6 +86,19 @@ cat > "$APP/public/.htaccess" <<'HTACCESS'
 </IfModule>
 
 DirectoryIndex index.html index.php
+
+# Cache rules (Apache / LiteSpeed Enterprise; OpenLiteSpeed: same rules in the vhost, see DEPLOYMENT-aaPanel.md)
+<IfModule mod_headers.c>
+    # the page, the build version and the store manifest: always checked with the server
+    <FilesMatch "^(index\.html|version\.json|showcase\.json)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate, max-age=0"
+        Header unset ETag
+    </FilesMatch>
+    # content-hashed files (web app assets, store images): a new version is a new name
+    <FilesMatch "(-[A-Za-z0-9_-]{8}\.(js|css)|\.[0-9a-f]{12}\.(jpg|jpeg|png|webp))$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
 HTACCESS
 
 echo "==> 6/6 Installer + docs, then zip"

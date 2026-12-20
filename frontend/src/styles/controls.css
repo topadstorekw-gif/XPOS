@@ -90,3 +90,11 @@
 .uform__sec { padding: var(--space-3); border: 1.5px solid #0f1111; border-radius: var(--radius); display: flex; flex-direction: column; gap: var(--space-2); }
 .uform__sec h3 { margin: 0; font-size: 1rem; }
 .pos__toolbar { display: grid; gap: 8px; }
+
+/* ---- new release bar (src/lib/freshness.ts) */
+/* start side (over the product grid in POS, never over the cart / pay button); above the phone cart bar */
+.updatebar { position: fixed; inset-inline-start: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 90; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #fff; border: 1.5px solid #0f1111; border-radius: 10px; padding: 10px 14px; font-weight: 700; width: min(440px, calc(100% - 24px)); }
+@media (max-width: 900px) { .updatebar { bottom: calc(96px + env(safe-area-inset-bottom)); } }
+.updatebar span { flex: 1 1 180px; }
+.pbox__actions { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -8,6 +8,7 @@ import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import type { AppSettings, BackupRow, UpdateInfo, WhatsappRow } from '../types/ops';
+import { clearClientCaches } from '../lib/freshness';
 
 type Tab = 'print' | 'whatsapp' | 'backup' | 'update';
 const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -194,7 +195,18 @@ function UpdateTab() {
     setStep('finish');
     const r = await settingsApi.finishUpdate();
     setMsg({ tone: 'success', text: `تم تحديث النظام إلى ${r.version}. أعد فتح الصفحة.` });
+    await clearClientCaches();
     setTimeout(() => window.location.reload(), 2500);
+  }
+  async function publishMedia() {
+    setMsg(null); setStep('finish');
+    try {
+      const r = await settingsApi.publishMedia();
+      const cdn = r.purged.cdn === 'purged' ? ' و Cloudflare' : r.purged.cdn === 'failed' ? ' (تعذّر مسح Cloudflare — راجع المفاتيح)' : '';
+      setMsg({ tone: r.purged.cdn === 'failed' ? 'warning' : 'success', text: `تم تحديث صور الواجهة (نسخة ${r.media_version}) ومسح كاش السيرفر${cdn}. كل زائر سيرى الصور الأحدث.` });
+      await clearClientCaches();
+    } catch (e) { setMsg({ tone: 'error', text: (e as ApiError).message }); }
+    setStep('');
   }
   async function run() {
     if (!info || !window.confirm(`تحديث النظام من ${info.current} إلى ${info.latest}؟ تُؤخذ نسخة احتياطية أولاً، والبيانات لا تُمس.`)) return;
@@ -227,7 +239,11 @@ function UpdateTab() {
             <Alert tone="success">النظام محدّث لآخر نسخة ✓</Alert>
           )}
           <p className="muted">قبل التحديث تُؤخذ نسخة احتياطية تلقائياً (تظهر في «النسخ الاحتياطي»). ملف ‎.env‎ ومجلد storage والبيانات لا تتغير.</p>
-          <Button variant="secondary" onClick={load} disabled={step !== ''}>تحقق مرة أخرى</Button>
+          <div className="pbox__actions">
+            <Button variant="secondary" onClick={load} disabled={step !== ''}>تحقق مرة أخرى</Button>
+            <Button variant="secondary" onClick={publishMedia} disabled={step !== ''}>تحديث صور الواجهة ومسح الكاش</Button>
+          </div>
+          <p className="muted">«تحديث صور الواجهة» يعطي صور المتجر والواجهة الرئيسية نسخة جديدة ويمسح كاش LiteSpeed / CDN، فيراها كل زائر وكل تطبيق فوراً (يتم تلقائياً مع كل تحديث).</p>
         </>
       )}
     </section>

@@ -631,3 +631,12 @@ WHATSAPP_AUTO_SEND=true
   ```
 - **تحديث حالة الرسالة من البوابة:** `POST /whatsapp/webhook/status` مع الترويسة `X-Webhook-Token`، والجسم `{ message_id, status, response? }`.
 - لإضافة بوابة جديدة: أنشئ كلاسًا يطبّق `App\Services\WhatsApp\WhatsAppGateway` وسجّله في `WhatsAppService::gateway()`.
+
+## صور الواجهة الرئيسية (Cache Busting)
+| الطريقة | المسار | الصلاحية | ملاحظات |
+|---|---|---|---|
+| GET | `/media/home` | عام (بدون دخول) | يرجع `media_version` و`updated_at` و`build` و`version`، والصور مع روابط `*_url` (`?v=media_version`). الترويسة `Cache-Control: no-store`، ولا يُخزَّن في LiteSpeed. |
+| POST | `/system/media/publish` | المالك + `settings.manage` + `Idempotency-Key` | ينشئ `media_version` جديداً، ويرسل `X-LiteSpeed-Purge: *`، ويمسح كاش Cloudflare إن كان مضبوطاً. يُسجَّل في سجل الرقابة `system.media_published`. |
+
+- **`POST /system/update/finish`** ينشر نسخة صور جديدة تلقائياً. نتيجته داخل `data.media`.
+- **التحقق:** `scripts/verify-media-cache.sh https://site [version]`.

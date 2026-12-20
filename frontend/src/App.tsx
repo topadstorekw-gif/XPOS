@@ -26,6 +26,7 @@ import { CustomerProfilePage } from './pages/CustomerProfilePage';
 import { RequireAuth } from './auth/RequireAuth';
 import { getSession } from './auth/session';
 import { LicenseLockScreen } from './components/license/LicenseLockScreen';
+import { UpdateBar } from './components/layout/UpdateBar';
 
 export function App() {
   return (
@@ -58,6 +59,7 @@ export function App() {
         <Route path="*" element={<Navigate to={getSession() ? '/apps' : '/login'} replace />} />
       </Routes>
       <LicenseLockScreen />
+      <UpdateBar />
     </BrowserRouter>
   );
 }

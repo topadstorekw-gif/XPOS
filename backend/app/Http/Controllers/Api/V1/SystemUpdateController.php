@@ -36,7 +36,8 @@ class SystemUpdateController extends Controller
     {
         $this->owner($request);
 
-        return $this->ok($this->service->finish(), 'تم تحديث النظام');
+        return $this->ok($this->service->finish(), 'تم تحديث النظام')
+            ->withHeaders(\App\Services\System\MediaVersionService::purgeHeaders() + \App\Services\System\MediaVersionService::noStoreHeaders());
     }
 
     protected function owner(Request $request): void

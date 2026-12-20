@@ -22,7 +22,7 @@ class UsedPurchase extends Model
 
     public function getPhotoUrlsAttribute(): array
     {
-        return array_map(fn ($p) => Storage::disk('public')->url($p), $this->photos ?? []);
+        return array_map(fn ($p) => Storage::disk('public')->url($p).'?v='.($this->updated_at?->timestamp ?? 0), $this->photos ?? []);
     }
 
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }
