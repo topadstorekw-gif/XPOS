@@ -16,6 +16,7 @@ import type { CustomerDevice, CustomerInvoice, CustomerProduct, CustomerProfile,
 import type { InvoiceFormat } from '../types/pos';
 import type { Page, SaleRow } from '../types/sales';
 import { isoDate, printHtml } from '../utils/print';
+import { serialOnly } from '../lib/deviceCodes';
 import { waLink } from '../utils/phone';
 import { fmtDay } from './CustomersPage';
 import { tt } from '../i18n';
@@ -229,12 +230,12 @@ function ProductsSection({ id, money }: { id: number; money: Money }) {
               return (
                 <li key={d.id} className="dev">
                   <div className="dev__top"><b>{d.product}</b><span className={`badge ${cls}`}>{label}</span></div>
-                  <div className="dev__imei" dir="ltr">IMEI {d.imei ?? d.serial ?? '—'}{d.imei2 && <span> · {d.imei2}</span>}</div>
+                  <div className="dev__imei" dir="ltr">{serialOnly(d) ? `S/N ${d.serial}` : `IMEI ${d.imei ?? d.serial ?? '—'}`}{d.imei2 && <span> · {d.imei2}</span>}</div>
                   <div className="dev__meta">
                     <span>{tt("فاتورة")} <span dir="ltr" className="mono">{d.invoice.number}</span></span>
                     <span>{tt("تاريخ الشراء")} <span dir="ltr">{fmtDay(d.sold_at)}</span></span>
                     {d.returned_at && <span>{tt("أُرجع")} <span dir="ltr">{fmtDay(d.returned_at)}</span></span>}
-                    {d.serial && d.imei && <span>{tt("سيريال")} <span dir="ltr">{d.serial}</span></span>}
+                    {d.serial && d.imei && !serialOnly(d) && <span>{tt("سيريال")} <span dir="ltr">{d.serial}</span></span>}
                   </div>
                 </li>
               );
@@ -287,7 +288,7 @@ function ReturnsSection({ id, money }: { id: number; money: Money }) {
           </div>
           <ul className="ret__items">
             {r.items.map((i, k) => (
-              <li key={k}><span>{i.product} × {i.quantity}{i.imei && <span className="imeis__chip" dir="ltr">IMEI {i.imei}</span>}</span><span>{money.format(i.line_total)}</span></li>
+              <li key={k}><span>{i.product} × {i.quantity}{i.imei && <span className="imeis__chip" dir="ltr">{serialOnly(i) ? `S/N ${i.serial}` : `IMEI ${i.imei}`}</span>}</span><span>{money.format(i.line_total)}</span></li>
             ))}
           </ul>
           <dl className="ret__money">

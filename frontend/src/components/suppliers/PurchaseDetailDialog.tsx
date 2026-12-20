@@ -10,6 +10,7 @@ import { Alert } from '../ui/Alert';
 import { Dialog } from '../ui/Dialog';
 import { PAY_METHOD, PurchaseBadge } from './PurchaseBadge';
 import { tt } from '../../i18n';
+import { serialOnly } from '../../lib/deviceCodes';
 
 /** Purchase invoice: lines, linked IMEIs, uploaded supplier invoice (view / download), cancel. */
 export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: number; money: Money; onClose: () => void; onChanged?: () => void }) {
@@ -80,7 +81,7 @@ export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: nu
                       <ul className="imeilist">
                         {it.imeis.map((m) => (
                           <li key={m.id}>
-                            <span className="mono" dir="ltr">{m.imei}{m.imei2 && <> · <small>IMEI2</small> {m.imei2}</>}{m.serial && <> · <small>S/N</small> {m.serial}</>}</span>
+                            <span className="mono" dir="ltr">{serialOnly(m) && <><small>S/N</small> </>}{m.imei}{m.imei2 && <> · <small>IMEI2</small> {m.imei2}</>}{m.serial && !serialOnly(m) && <> · <small>S/N</small> {m.serial}</>}</span>
                             <small>{IMEI_STATUS[m.status]?.[0] ?? m.status}</small>
                           </li>
                         ))}

@@ -5,6 +5,7 @@ import { licenseAdminApi } from '../api/admin';
 import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Dialog } from '../components/ui/Dialog';
 import { TextField } from '../components/ui/TextField';
 import type { LicenseAudit, LicenseOverview, LicenseRow, LicenseStatus } from '../types/admin';
@@ -30,6 +31,7 @@ export function LicenseAdminPage() {
   const [edit, setEdit] = useState<LicenseRow | 'new' | null>(null);
   const [kill, setKill] = useState<LicenseRow | null>(null);
   const [renew, setRenew] = useState<LicenseRow | null>(null);
+  const [regen, setRegen] = useState<LicenseRow | null>(null); // in-page confirm: the native window.confirm dialog is silent in the iOS app
   const [tick, setTick] = useState(0);
 
   useEffect(() => { const t = setTimeout(() => setSearch(input.trim()), 300); return () => clearTimeout(t); }, [input]);
@@ -107,7 +109,7 @@ export function LicenseAdminPage() {
                         : <button type="button" className="btn btn--primary btn--sm" onClick={() => run(licenseAdminApi.setStatus(l.id, true), tt("تمت استعادة تشغيل ترخيص {0}", l.customer_name))}>{tt("▶ استعادة التشغيل")}</button>}
                       <button type="button" className="btn btn--secondary btn--sm" onClick={() => setRenew(l)}>{tt("تجديد")}</button>
                       <button type="button" className="btn btn--secondary btn--sm" onClick={() => setEdit(l)}>{tt("تعديل")}</button>
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => { if (confirm(tt("توليد مفتاح جديد؟ المفتاح الحالي سيتوقف عن العمل عند الفحص التالي."))) run(licenseAdminApi.regenerate(l.id), tt("تم توليد مفتاح جديد")); }}>{tt("إعادة توليد المفتاح")}</button>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => setRegen(l)}>{tt("إعادة توليد المفتاح")}</button>
                     </div>
                   </li>
                 ))}
@@ -137,6 +139,14 @@ export function LicenseAdminPage() {
       {edit && <LicenseDialog license={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} onSaved={(m) => { setEdit(null); done(m); }} />}
       {kill && <KillDialog license={kill} onClose={() => setKill(null)} onDone={(m) => { setKill(null); done(m); }} />}
       {renew && <RenewDialog license={renew} onClose={() => setRenew(null)} onDone={(m) => { setRenew(null); done(m); }} />}
+      {regen && (
+        <ConfirmDialog danger title={tt("إعادة توليد المفتاح")} confirmLabel={tt("إعادة توليد المفتاح")} onCancel={() => setRegen(null)}
+          onConfirm={async () => { await licenseAdminApi.regenerate(regen.id); setRegen(null); done(tt("تم توليد مفتاح جديد")); }}
+          message={<>
+            <p>{tt("توليد مفتاح جديد؟ المفتاح الحالي سيتوقف عن العمل عند الفحص التالي.")}</p>
+            <p><b>{regen.customer_name}</b> · <code dir="ltr">{regen.key}</code></p>
+          </>} />
+      )}
     </div>
   );
 }

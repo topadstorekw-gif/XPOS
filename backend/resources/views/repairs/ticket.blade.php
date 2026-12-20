@@ -49,7 +49,8 @@
   <div class="kv"><span>{{ __('العميل') }}</span><span>{{ $ticket->customer_name }}</span></div>
   @if ($ticket->customer_phone)<div class="kv"><span>{{ __('الهاتف') }}</span><span class="ltr">{{ $ticket->customer_phone }}</span></div>@endif
   <div class="kv"><span>{{ __('الجهاز') }}</span><span>{{ $types[$ticket->device_type] ?? $ticket->device_type }} — {{ $ticket->device_model }}</span></div>
-  @if ($ticket->imei)<div class="kv"><span>IMEI1</span><span class="ltr">{{ $ticket->imei }}</span></div>@endif
+  {{-- the same number typed as IMEI1 and serial prints once, as S/N --}}
+  @if ($ticket->imei && strcasecmp(trim($ticket->imei), trim((string) $ticket->serial)) !== 0)<div class="kv"><span>IMEI1</span><span class="ltr">{{ $ticket->imei }}</span></div>@endif
   @if ($ticket->imei2)<div class="kv"><span>IMEI2</span><span class="ltr">{{ $ticket->imei2 }}</span></div>@endif
   @if ($ticket->serial)<div class="kv"><span>S/N</span><span class="ltr">{{ $ticket->serial }}</span></div>@endif
   @if ($ticket->accessories)<div class="kv"><span>{{ __('الملحقات') }}</span><span>{{ $ticket->accessories }}</span></div>@endif

@@ -1,6 +1,7 @@
 import type { ImeiTrace } from '../../types/products';
 import { ImeiLabelButton } from './ImeiLabelButton';
 import { tt, arrow } from '../../i18n';
+import { serialOnly } from '../../lib/deviceCodes';
 
 export const IMEI_STATUS: Record<string, [string, string]> = {
   in_stock: [tt("في المخزون"), 'badge--paid'], reserved_transfer: [tt("محجوز للنقل"), 'badge--voided'], reserved_app: [tt("محجوز لطلب تطبيق"), 'badge--voided'],
@@ -20,14 +21,15 @@ const fmtDT = (s: string) => new Date(s).toLocaleString('en-GB', { year: 'numeri
 export function ImeiSourceCard({ trace, onDetails }: { trace: ImeiTrace; onDetails?: () => void }) {
   const s = trace.summary;
   const [label, cls] = IMEI_STATUS[s.status] ?? [s.status, 'badge--voided'];
+  const snOnly = serialOnly(trace.imei); // serial-only device: its number is the serial — label it once as S/N
   return (
     <section className="isrc" aria-label={tt("مصدر شراء الـ IMEI")}>
       <div className="isrc__head">
         <div>
           <span className="isrc__kicker">{tt("نتيجة IMEI")}</span>
-          <b className="isrc__imei" dir="ltr">{trace.imei.imei}</b>
+          <b className="isrc__imei" dir="ltr">{snOnly && <small>S/N </small>}{trace.imei.imei}</b>
           {trace.imei.imei2 && <span className="isrc__imei2 mono" dir="ltr">IMEI2 {trace.imei.imei2}</span>}
-          {trace.imei.serial && <span className="isrc__imei2 mono" dir="ltr">S/N {trace.imei.serial}</span>}
+          {trace.imei.serial && !snOnly && <span className="isrc__imei2 mono" dir="ltr">S/N {trace.imei.serial}</span>}
           <span className="muted">{trace.imei.product?.name}</span>
         </div>
         <span className={`badge ${cls}`}>{label}</span>

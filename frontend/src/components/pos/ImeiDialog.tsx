@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
+import { deviceCodes, serialOnly } from '../../lib/deviceCodes';
 
 interface Props {
   productId: number;
@@ -57,14 +58,18 @@ export function ImeiDialog({ productId, productName, taken, onAdd, onClose }: Pr
           error={error} required ltr inputMode="numeric" autoComplete="off" hint={tt("امسح الباركود، أو اكتب آخر 4 أرقام واختر الجهاز")} />
         {hits.length > 0 && (
           <ul className="matches" aria-label={tt("أجهزة متوفرة مطابقة")}>
-            {hits.map((h) => (
-              <li key={h.id}>
-                <button type="button" onClick={() => pick(h.imei)}>
-                  <b className="mono" dir="ltr">{h.imei}</b>
-                  {(h.imei2 || h.serial) && <small className="mono" dir="ltr">{[h.imei2 && `IMEI2 ${h.imei2}`, h.serial && `S/N ${h.serial}`].filter(Boolean).join(' · ')}</small>}
-                </button>
-              </li>
-            ))}
+            {hits.map((h) => {
+              // the main number is shown in bold; a serial-only device (imei = serial) does not repeat it as S/N
+              const more = deviceCodes(h).filter((c) => c.label !== 'IMEI1' && !(c.label === 'S/N' && serialOnly(h)));
+              return (
+                <li key={h.id}>
+                  <button type="button" onClick={() => pick(h.imei)}>
+                    <b className="mono" dir="ltr">{h.imei}</b>
+                    {more.length > 0 && <small className="mono" dir="ltr">{more.map((c) => `${c.label} ${c.value}`).join(' · ')}</small>}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         <Button type="submit" block>{tt("إضافة")}</Button>

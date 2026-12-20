@@ -4,6 +4,7 @@ import { returnsApi } from '../../api/ops';
 import type { WarrantyRow } from '../../types/ops';
 import { Alert } from '../ui/Alert';
 import { tt } from '../../i18n';
+import { deviceCodes } from '../../lib/deviceCodes';
 
 const fmtD = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString('en-GB') : '—');
 const PERIOD = (w: WarrantyRow['warranty']) => (w.period ? `${w.period} ${w.unit === 'months' ? tt("شهر") : tt("يوم")}` : '—');
@@ -47,9 +48,7 @@ export function WarrantyLookup({ autoFocus = true }: { autoFocus?: boolean }) {
                     {r.kind === 'repair' && <> <span className="badge badge--work">{tt("صيانة")}</span></>}
                     {r.imei && (
                       <div className="wqc__codes">
-                        {r.imei.imei && <span>IMEI1 {r.imei.imei}</span>}
-                        {r.imei.imei2 && <span>IMEI2 {r.imei.imei2}</span>}
-                        {r.imei.serial && <span>S/N {r.imei.serial}</span>}
+                        {deviceCodes(r.imei).map((c) => <span key={c.label}>{c.label} {c.value}</span>)}
                       </div>
                     )}
                   </div>

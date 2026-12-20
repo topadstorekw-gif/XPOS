@@ -8,6 +8,7 @@ import { AppHeader } from '../components/layout/AppHeader';
 import { LangSwitch } from '../components/layout/LangSwitch';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import type { AppSettings, BackupRow, UpdateInfo, WhatsappRow } from '../types/ops';
 import { clearClientCaches } from '../lib/freshness';
 import { tt } from '../i18n';
@@ -194,6 +195,7 @@ function UpdateTab() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [step, setStep] = useState<'' | 'download' | 'finish'>('');
   const [msg, setMsg] = useState<{ tone: 'success' | 'error' | 'warning'; text: string } | null>(null);
+  const [ask, setAsk] = useState(false); // in-page confirm: the native window.confirm dialog is silent in the iOS app
   const load = useCallback(() => settingsApi.updateInfo().then(setInfo).catch((e) => setMsg({ tone: 'error', text: (e as ApiError).message })), []);
   useEffect(() => { load(); }, [load]);
 
@@ -215,7 +217,8 @@ function UpdateTab() {
     setStep('');
   }
   async function run() {
-    if (!info || !window.confirm(tt("تحديث النظام من {0} إلى {1}؟ تُؤخذ نسخة احتياطية أولاً، والبيانات لا تُمس.", info.current, info.latest))) return;
+    setAsk(false);
+    if (!info) return;
     setMsg(null); setStep('download');
     try { await settingsApi.applyUpdate(); await finish(); }
     catch (e) { setMsg({ tone: 'error', text: (e as ApiError).message }); setStep(''); load(); }
@@ -237,7 +240,7 @@ function UpdateTab() {
             <>
               <Alert tone="warning">{tt("يوجد تحديث جديد")} {info.latest}{info.size ? ` (${size(info.size)})` : ''}</Alert>
               {info.notes && <pre className="muted" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>{info.notes}</pre>}
-              <Button onClick={run} loading={step !== ''} disabled={!info.writable}>{step === 'download' ? tt("جارٍ التنزيل والتثبيت…") : step === 'finish' ? tt("جارٍ إكمال التحديث…") : tt("تحديث الآن")}</Button>
+              <Button onClick={() => setAsk(true)} loading={step !== ''} disabled={!info.writable}>{step === 'download' ? tt("جارٍ التنزيل والتثبيت…") : step === 'finish' ? tt("جارٍ إكمال التحديث…") : tt("تحديث الآن")}</Button>
             </>
           ) : info.pending_finish ? (
             <Button onClick={resume} loading={step !== ''}>{tt("إكمال التحديث")}</Button>
@@ -251,6 +254,10 @@ function UpdateTab() {
           </div>
           <p className="muted">{tt("«تحديث صور الواجهة» يعطي صور المتجر والواجهة الرئيسية نسخة جديدة ويمسح كاش LiteSpeed / CDN، فيراها كل زائر وكل تطبيق فوراً (يتم تلقائياً مع كل تحديث).")}</p>
         </>
+      )}
+      {ask && info && (
+        <ConfirmDialog title={tt("تحديث النظام")} confirmLabel={tt("تحديث الآن")} onCancel={() => setAsk(false)} onConfirm={() => void run()}
+          message={<p>{tt("تحديث النظام من {0} إلى {1}؟ تُؤخذ نسخة احتياطية أولاً، والبيانات لا تُمس.", info.current, info.latest)}</p>} />
       )}
     </section>
   );

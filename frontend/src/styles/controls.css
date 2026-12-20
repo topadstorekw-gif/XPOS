@@ -74,6 +74,9 @@
 .ucard__money { display: flex; gap: 10px; flex-wrap: wrap; font-size: var(--fs-sm); }
 .ucard__money b { font-weight: 800; }
 .ucard__act { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+/* owners / company managers: branch picker next to the search, and the branch on each card when all branches are shown */
+@media (min-width: 720px) { .used__bar .used__branch { flex: 0 0 auto; width: auto; min-width: 160px; max-width: 260px; } }
+.ucard__branch { color: #0f1111; font-weight: 700; }
 .badge--avail { background: #e6f4ef; border-color: var(--c-success); color: var(--c-success); }
 .badge--sold { background: #eaf3ff; border-color: #0066c0; color: #004b8d; }
 .badge--ret { background: #fdecea; border-color: #b12704; color: #b12704; }

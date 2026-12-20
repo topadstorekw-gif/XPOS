@@ -43,7 +43,7 @@
     <div class="row"><span>{{ __('تذكرة الصيانة') }}</span><b class="ltr">{{ $ticket->number }}</b></div>
     <div class="row"><span>{{ __('العميل') }}</span><b>{{ $ticket->customer_name }}</b></div>
     <div class="row"><span>{{ __('الجهاز') }}</span><b>{{ $ticket->device_model }}</b></div>
-    @if ($ticket->imei || $ticket->serial)<div class="row"><span>IMEI / S/N</span><b class="ltr">{{ collect([$ticket->imei, $ticket->imei2, $ticket->serial])->filter()->implode(' · ') }}</b></div>@endif
+    @if ($ticket->imei || $ticket->serial)<div class="row"><span>IMEI / S/N</span><b class="ltr">{{ collect([$ticket->imei, $ticket->imei2, $ticket->serial])->filter()->unique(fn ($c) => strtoupper(trim($c)))->implode(' · ') }}</b></div>@endif
     <div class="row"><span>{{ __('العطل') }}</span><span>{{ $ticket->issue }}</span></div>
     <span class="status">{{ \App\Models\RepairTicket::statusLabel($ticket->status) }}</span>
     @if ($at !== false)<div class="steps" aria-hidden="true">@foreach ($steps as $i => $s)<span class="{{ $i <= $at ? 'on' : '' }}"></span>@endforeach</div>@endif

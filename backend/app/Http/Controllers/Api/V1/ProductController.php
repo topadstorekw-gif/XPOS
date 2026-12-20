@@ -94,10 +94,17 @@ class ProductController extends Controller
             ->when($request->boolean('repair'), fn ($q) => $q->where('usable_in_repair', true)->where('tracks_imei', false))
             // POS: parts kept for the repair section only are not sold at the counter
             ->when($request->boolean('pos'), fn ($q) => $q->where(fn ($w) => $w->where('is_spare_part', false)->orWhere('sellable_in_pos', true)))
-            // POS: a used device shows only while it is in stock in the branch (sold ones leave the grid)
-            ->when($request->boolean('pos') && $branchId, fn ($q) => $q->where(fn ($w) => $w->where('condition', '!=', 'used')
-                ->orWhereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0))))
-            ->when($request->boolean('in_stock') && $branchId, fn ($q) => $q->whereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0)));
+            // POS: a used device shows only while it is in stock in the branch (sold ones leave the grid);
+            // without a branch (owner / company manager, whole company) a used device in stock in any branch
+            ->when($request->boolean('pos'), fn ($q) => $q->where(fn ($w) => $w->where('condition', '!=', 'used')
+                ->orWhereHas('stocks', fn ($s) => $this->inStock($s, $branchId))))
+            ->when($request->boolean('in_stock'), fn ($q) => $q->whereHas('stocks', fn ($s) => $this->inStock($s, $branchId)));
+    }
+
+    /** branch_stocks rows with stock: in the branch, or in any branch when $branchId is null (whole company). */
+    protected function inStock($stocks, ?int $branchId)
+    {
+        return $stocks->when($branchId, fn ($w) => $w->where('branch_id', $branchId))->where('quantity', '>', 0);
     }
 
     /** in: above alert level · low: 0 < qty <= alert · out: qty <= 0 (branch stock, or all branches). */

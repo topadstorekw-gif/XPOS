@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { ApiError } from '../../api/client';
 import { salesApi } from '../../api/sales';
 import { round, type Money } from '../../auth/company';
+import { deviceCodesText } from '../../lib/deviceCodes';
 import type { SaleDetail, SaleRow } from '../../types/sales';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -9,7 +10,14 @@ import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
 
-interface Line { key: string; product_id: number; name: string; imei: string | null; quantity: string; unit_price: string; discount: number }
+interface Line {
+  key: string; product_id: number; name: string;
+  /** the device number sent back (IMEI1, or the serial of a serial-only device) + its labelled numbers for display */
+  imei: string | null; codes: string;
+  quantity: string; unit_price: string; discount: number;
+  /** warranty chosen at sale, sent back unchanged so an edit never drops it */
+  warranty_days: number | null; warranty_until: string | null; warranty_terms: string | null;
+}
 
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v));
 
@@ -29,8 +37,10 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
     salesApi.show(sale.id).then((d) => {
       setDetail(d);
       setLines(d.items.map((i) => ({
-        key: String(i.id), product_id: i.product_id, name: i.product.name, imei: i.imei?.imei ?? null,
+        key: String(i.id), product_id: i.product_id, name: i.product.name, imei: i.imei?.imei ?? null, codes: deviceCodesText(i.imei),
         quantity: String(Number(i.quantity)), unit_price: Number(i.unit_price).toFixed(money.decimals), discount: Number(i.discount),
+        warranty_days: i.warranty_days ?? null, warranty_until: i.warranty_until ? String(i.warranty_until).slice(0, 10) : null,
+        warranty_terms: i.warranty_terms ?? null,
       })));
       const lineDisc = d.items.reduce((s, i) => s + Number(i.discount), 0);
       setDiscount(round(Number(d.discount) - lineDisc, money.decimals).toFixed(money.decimals));
@@ -67,9 +77,12 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
         customer_id: detail?.customer?.id ?? null,
         discount: num(discount),
         edit_reason: reason.trim(),
-        items: lines.map((l) => (l.imei
-          ? { product_id: l.product_id, imeis: [l.imei], unit_price: num(l.unit_price), discount: l.discount || undefined }
-          : { product_id: l.product_id, quantity: num(l.quantity), unit_price: num(l.unit_price), discount: l.discount || undefined })),
+        items: lines.map((l) => ({
+          product_id: l.product_id,
+          ...(l.imei ? { imeis: [l.imei] } : { quantity: num(l.quantity) }),
+          unit_price: num(l.unit_price), discount: l.discount || undefined,
+          warranty_days: l.warranty_days, warranty_terms: l.warranty_terms,
+        })),
         payments: [{ method: 'cash' as const, amount: num(cash) }, { method: 'knet' as const, amount: num(knet) }].filter((p) => p.amount > 0),
       });
       onDone();
@@ -89,7 +102,13 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
           <ul className="elines">
             {lines.map((l) => (
               <li key={l.key} className="eline">
-                <div className="eline__name">{l.name}{l.imei && <span className="imeis__chip" dir="ltr">IMEI {l.imei}</span>}</div>
+                <div className="eline__name">{l.name}{l.imei && <span className="imeis__chip" dir="ltr">{l.codes || l.imei}</span>}</div>
+                {!!l.warranty_days && (
+                  <span className="field__hint">
+                    {tt("الضمان")} {l.warranty_days} {tt("يوم حتى")} <bdi dir="ltr">{l.warranty_until ?? ''}</bdi>
+                    {l.warranty_terms && <> · {tt("شروط الضمان:")} <bdi>{l.warranty_terms}</bdi></>}
+                  </span>
+                )}
                 <div className="eline__fields">
                   <label className="field">
                     <span className="field__label">{tt("الكمية")}</span>

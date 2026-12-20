@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
-import { posApi } from '../api/pos';
+import { posApi, posBranchId } from '../api/pos';
 import { round, useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { AppHeader } from '../components/layout/AppHeader';
@@ -24,7 +24,7 @@ import { VoidDialog } from '../components/sales/VoidDialog';
 import type { SaleDetail } from '../types/sales';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
-import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, LookupResult, OrderType, OverrideLine, Product } from '../types/pos';
+import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, LookupResult, OrderType, OverrideLine, PosSection, Product } from '../types/pos';
 import { tt } from '../i18n';
 
 type DialogName = 'customer' | 'discount' | 'pay' | 'holds' | 'cash' | 'drawer' | { imei: number } | { price: number } | null;
@@ -108,24 +108,34 @@ export function PosPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [cash, setCash] = useState<CashSessionSummary | null | undefined>(undefined);
   const [view, setView] = useState<'products' | 'cart'>('products'); // phones only
-  const [section, setSection] = useState<'all' | 'used' | 'parts'>('all');
+  const [section, setSection] = useState<PosSection>('all');
   const [matches, setMatches] = useState<(Matches & { code: string }) | null>(null);
   const [last, setLast] = useState<LastModal>(null);
   const [overrideAsk, setOverrideAsk] = useState<OverrideAsk>(null);
 
   // ---- data --------------------------------------------------------------
-  const partsOnly = section === 'parts';
+  // the branch the sale is booked to (owners / company managers: their home branch); re-read after a profile refresh
+  const branchId = posBranchId();
+  // each section is its own server query (used: condition=used, parts: spare_part=1), so nothing hides past the first page
   useEffect(() => {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       setLoading(true);
-      posApi.products(search.trim(), ctrl.signal, partsOnly)
+      posApi.products(search.trim(), ctrl.signal, section)
         .then((r) => { setProducts(r); setLoadError(null); })
         .catch((e) => (e as Error).name !== 'AbortError' && setLoadError(e as ApiError))
         .finally(() => setLoading(false));
     }, search ? 250 : 0);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [search, reload, partsOnly]);
+  }, [search, reload, section, branchId]);
+
+  // «قسم المستعمل» chip: asked from the server (any used device for sale in the branch), not guessed from the loaded page
+  const [usedInBranch, setUsedInBranch] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    posApi.hasUsed(ctrl.signal).then(setUsedInBranch).catch(() => { /* keep the last answer */ });
+    return () => ctrl.abort();
+  }, [reload, branchId]);
 
   const refreshCash = useCallback(() => {
     if (!can('cash.open_close')) return setCash(null);
@@ -391,10 +401,14 @@ export function PosPage() {
     }
   }
 
+  // the server already returns only the section; filtering again keeps the previous list right while the next one loads
   const shown = useMemo(() => (section === 'used' ? products.filter((p) => p.condition === 'used')
     : section === 'parts' ? products.filter((p) => p.is_spare_part) : products), [products, section]);
-  const hasUsed = useMemo(() => products.some((p) => p.condition === 'used'), [products]);
-  const hasParts = useMemo(() => can('repairs.view') || products.some((p) => p.is_spare_part), [products]);
+  const hasUsed = useMemo(() => usedInBranch || products.some((p) => p.condition === 'used'), [usedInBranch, products]);
+  // spare parts seen in the full list stay offered while another section is open (that list has no parts)
+  const partsSeen = useRef(false);
+  if (section === 'all' && products.some((p) => p.is_spare_part)) partsSeen.current = true;
+  const hasParts = can('repairs.view') || partsSeen.current || products.some((p) => p.is_spare_part);
   const priceLine = dialog && typeof dialog === 'object' && 'price' in dialog ? lines.find((l) => l.product.id === dialog.price) : undefined;
 
   const imeiProduct = dialog && typeof dialog === 'object' && 'imei' in dialog ? (products.find((p) => p.id === dialog.imei) ?? lines.find((l) => l.product.id === dialog.imei)?.product) : undefined;
@@ -433,10 +447,11 @@ export function PosPage() {
               <Alert tone="error">{loadError.message}</Alert>
               <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>{tt("إعادة المحاولة")}</Button>
             </div>
-          ) : loading && products.length === 0 ? (
+          ) : loading && shown.length === 0 ? (
             <p className="pos__state" aria-busy="true">{tt("جارٍ تحميل المنتجات…")}</p>
-          ) : products.length === 0 ? (
-            <p className="pos__state">{search ? tt("لا توجد منتجات مطابقة") : tt("لا توجد منتجات بعد")}</p>
+          ) : shown.length === 0 ? (
+            <p className="pos__state">{section === 'used' ? <>{tt("لا توجد أجهزة مستعملة")}{search ? tt(" مطابقة") : ''}</>
+              : search ? tt("لا توجد منتجات مطابقة") : tt("لا توجد منتجات بعد")}</p>
           ) : (
             <ProductGrid products={shown} inCart={inCart} money={money} onAdd={add} />
           )}

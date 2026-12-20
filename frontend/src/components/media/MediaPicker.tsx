@@ -5,6 +5,7 @@ import { can } from '../../auth/RequireAuth';
 import type { MediaFileItem, MediaFolderItem, MediaListing, MediaPick, MediaScope } from '../../types/media';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
@@ -26,10 +27,26 @@ interface Props {
 }
 
 const LAST = 'xpos.media.last';
+/** Same lists as the backend (MediaLibraryService::MIMES, and the image-only fields' attach()). */
 const TYPES = { image: ['image/jpeg', 'image/png', 'image/webp'], any: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] };
 const MAX_MB = 10;
+/** Some browsers leave File.type empty (or say image/jpg): fall back to the extension. */
+const BY_EXT: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf' };
+const mimeOf = (f: File) => {
+  const t = f.type.toLowerCase();
+  if (t === 'image/jpg' || t === 'image/pjpeg') return 'image/jpeg';
+  return t || BY_EXT[f.name.split('.').pop()?.toLowerCase() ?? ''] || '';
+};
+/** Image field, wrong file: the same words as the grid's greyed-out tile, plus the file's own type («… (PDF)»). */
+const notForField = (f: File) => {
+  const dot = f.name.lastIndexOf('.');
+  const ext = dot > 0 ? f.name.slice(dot + 1).toUpperCase() : (f.type.split('/')[1] ?? '').toUpperCase();
+  return tt("هذا الحقل لا يقبل هذا النوع") + (/^[A-Z0-9.+-]{1,12}$/.test(ext) ? ` (${ext})` : '');
+};
 
 interface Upload { key: string; name: string; pct: number; error?: string }
+type Naming = { kind: 'new' | 'folder' | 'file'; id?: number; value: string; error?: string; busy?: boolean };
+type AskDelete = { kind: 'folder'; folder: MediaFolderItem } | { kind: 'files'; files: MediaFileItem[] };
 
 export function MediaPicker({ accept, multiple = false, max = 1, title = tt("اختيار من المجلدات"), onPick, onClose }: Props) {
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem(LAST) ?? '') as { scope: MediaScope; folder: number | null }; } catch { return null; } })();
@@ -42,7 +59,8 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
   const [selected, setSelected] = useState<number[]>([]);
   const [folderSel, setFolderSel] = useState<number | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [naming, setNaming] = useState<null | { kind: 'new' | 'folder' | 'file'; id?: number; value: string }>(null);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [ask, setAsk] = useState<AskDelete | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const type = accept === 'image' ? 'image' : 'all';
 
@@ -87,10 +105,11 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
     for (let i = 0; i < list.length; i++) {
       const f = list[i]; const key = jobs[i].key;
       const fail = (msg: string) => setUploads((u) => u.map((x) => x.key === key ? { ...x, error: msg } : x));
-      if (!TYPES.any.includes(f.type)) { fail(tt("النوع غير مسموح (JPG / PNG / WEBP / PDF)")); continue; }
+      // the field decides: an image field never uploads a PDF it would hide and could not take
+      if (!TYPES[accept].includes(mimeOf(f))) { fail(accept === 'image' ? notForField(f) : tt("النوع غير مسموح (JPG / PNG / WEBP / PDF)")); continue; }
       if (f.size > MAX_MB * 1024 * 1024) { fail(tt("أكبر من {0}MB", MAX_MB)); continue; }
       try {
-        const m = await mediaApi.upload(scope, folderId, f, (pct) => setUploads((u) => u.map((x) => x.key === key ? { ...x, pct } : x)));
+        const m = await mediaApi.upload(scope, folderId, f, (pct) => setUploads((u) => u.map((x) => x.key === key ? { ...x, pct } : x)), accept);
         if (TYPES[accept].includes(m.mime)) done.push(m.id);
       } catch (e) { fail((e as ApiError).message); }
     }
@@ -102,30 +121,53 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
   async function saveName(e?: FormEvent) {
     e?.preventDefault();
     e?.stopPropagation(); // React bubbles submit through portals: never reach the field's own form
-    if (!naming) return;
+    if (!naming || naming.busy) return;
     const name = naming.value.trim();
     if (!name) return;
+    setNaming({ ...naming, busy: true, error: undefined });
     try {
       if (naming.kind === 'new') await mediaApi.createFolder(scope, name, folderId);
       else if (naming.kind === 'folder') await mediaApi.renameFolder(naming.id!, name);
       else await mediaApi.renameFile(naming.id!, name);
       setNaming(null);
       await load(true);
-    } catch (err) { setError((err as ApiError).message); }
+    } catch (err) {
+      // invalid / duplicate name: under the name field, the box stays open (not behind its backdrop)
+      const a = err as ApiError;
+      setNaming((n) => n && { ...n, busy: false, error: a.fieldErrors?.name ?? a.message });
+    }
   }
 
-  async function remove() {
-    try {
-      if (folderSel) {
-        const f = data?.folders.find((x) => x.id === folderSel);
-        if (!f || !window.confirm(tt("حذف المجلد «{0}»؟", f.name))) return;
-        await mediaApi.deleteFolder(f.id);
-      } else {
-        if (!picked.length || !window.confirm(picked.length === 1 ? tt("حذف «{0}» من المكتبة؟ الحقول التي استخدمته تحتفظ بنسختها.", picked[0].name) : tt("حذف {0} ملفات من المكتبة؟", picked.length))) return;
-        for (const f of picked) await mediaApi.deleteFile(f.id);
+  /** «حذف»: asks in the page (the native window.confirm dialog is silent in the iOS app), then deletes. */
+  function remove() {
+    if (folderSel) {
+      const f = data?.folders.find((x) => x.id === folderSel);
+      if (f) setAsk({ kind: 'folder', folder: f });
+    } else if (picked.length) {
+      setAsk({ kind: 'files', files: picked });
+    }
+  }
+
+  /** Runs inside ConfirmDialog: a failure stays in the box (with what is left to delete), success closes it. */
+  async function confirmDelete() {
+    if (!ask) return;
+    const gone = (e: unknown) => (e as ApiError).status === 404; // already deleted (another tab / user)
+    if (ask.kind === 'folder') {
+      try { await mediaApi.deleteFolder(ask.folder.id); } catch (e) { if (!gone(e)) throw e; }
+    } else {
+      const left = [...ask.files];
+      try {
+        while (left.length) {
+          try { await mediaApi.deleteFile(left[0].id); } catch (e) { if (!gone(e)) throw e; }
+          left.shift();
+        }
+      } catch (e) {
+        if (left.length < ask.files.length) { setAsk({ kind: 'files', files: left }); void load(true); }
+        throw e;
       }
-      await load();
-    } catch (e) { setError((e as ApiError).message); }
+    }
+    setAsk(null);
+    await load();
   }
 
   const canUpload = !!data?.can.upload;
@@ -164,7 +206,7 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
           <span className="mp__tools">
             {canUpload && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setNaming({ kind: 'new', value: '' })}>{tt("＋ مجلد جديد")}</button>}
             {canUpload && <button type="button" className="btn btn--primary btn--sm" onClick={() => fileRef.current?.click()}>{tt("⬆ رفع ملفات")}</button>}
-            <input ref={fileRef} type="file" hidden multiple accept={TYPES.any.join(',')} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; void uploadFiles(l); }} />
+            <input ref={fileRef} type="file" hidden multiple accept={TYPES[accept].join(',')} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; void uploadFiles(l); }} />
           </span>
         </div>
 
@@ -213,13 +255,19 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
       </div>
 
       {naming && (
-        <Dialog title={naming.kind === 'new' ? tt("مجلد جديد") : tt("إعادة تسمية")} onClose={() => setNaming(null)}
-          footer={<Button type="button" block onClick={() => void saveName()} disabled={!naming.value.trim()}>{tt("حفظ")}</Button>}>
+        <Dialog title={naming.kind === 'new' ? tt("مجلد جديد") : tt("إعادة تسمية")} onClose={() => { if (!naming.busy) setNaming(null); }}
+          footer={<Button type="button" block onClick={() => void saveName()} disabled={!naming.value.trim()} loading={naming.busy} loadingText={tt("جارٍ الحفظ…")}>{tt("حفظ")}</Button>}>
           <form onSubmit={saveName} noValidate>
-            <TextField id="mp_name" label={tt("الاسم")} value={naming.value} onChange={(v) => setNaming({ ...naming, value: v })} required data-autofocus maxLength={60}
-              hint={tt("بدون الرموز \\ / : * ? \" < > |")} />
+            <TextField id="mp_name" label={tt("الاسم")} value={naming.value} onChange={(v) => setNaming({ ...naming, value: v, error: undefined })} required data-autofocus maxLength={60}
+              hint={tt("بدون الرموز \\ / : * ? \" < > |")} error={naming.error} />
           </form>
         </Dialog>
+      )}
+
+      {ask && (
+        <ConfirmDialog danger title={tt("تأكيد الحذف")} confirmLabel={tt("حذف")} onCancel={() => setAsk(null)} onConfirm={confirmDelete}
+          message={<p>{ask.kind === 'folder' ? tt("حذف المجلد «{0}»؟", ask.folder.name)
+            : ask.files.length === 1 ? tt("حذف «{0}» من المكتبة؟ الحقول التي استخدمته تحتفظ بنسختها.", ask.files[0].name) : tt("حذف {0} ملفات من المكتبة؟", ask.files.length)}</p>} />
       )}
     </Dialog>
   );

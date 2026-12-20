@@ -37,16 +37,20 @@
 <body>
 <div class="{{ $size === 'a4' ? 'sheet' : 'roll' }}">
 @foreach ($labels as $l)
+  @php
+    // a serial-only device is stored with imei = serial: the barcode still encodes that code, labelled S/N once
+    $snOnly = $l['serial'] && strcasecmp(trim((string) $l['imei']), trim((string) $l['serial'])) === 0;
+  @endphp
   <div class="lbl {{ $l['imei2'] ? 'two' : 'one' }}">
     <div class="lbl__top">
       <span class="lbl__name">{{ $l['name'] }}</span>
       <span class="lbl__co">{{ $company }}</span>
     </div>
-    <div class="code">{!! $l['bar1'] !!}<b><small>IMEI1</small>{{ $l['imei'] }}</b></div>
+    <div class="code">{!! $l['bar1'] !!}<b><small>{{ $snOnly ? 'S/N' : 'IMEI1' }}</small>{{ $l['imei'] }}</b></div>
     @if ($l['imei2'])
       <div class="code">{!! $l['bar2'] !!}<b><small>IMEI2</small>{{ $l['imei2'] }}</b></div>
     @endif
-    @if ($l['serial'])
+    @if ($l['serial'] && ! $snOnly)
       <div class="sn">S/N {{ $l['serial'] }}</div>
     @endif
   </div>

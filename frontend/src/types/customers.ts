@@ -97,7 +97,7 @@ export interface CustomerReturn {
   total: number;
   refunded: number;
   debt_cleared: number;
-  items: { product: string | null; quantity: number; imei: string | null; line_total: number }[];
+  items: { product: string | null; quantity: number; imei: string | null; serial?: string | null; line_total: number }[];
 }
 
 export interface LedgerEntry {

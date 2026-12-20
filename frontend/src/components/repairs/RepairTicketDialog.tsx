@@ -5,6 +5,7 @@ import { salesApi } from '../../api/sales';
 import type { Money } from '../../auth/company';
 import { can } from '../../auth/RequireAuth';
 import { lang, tt } from '../../i18n';
+import { deviceCodesText } from '../../lib/deviceCodes';
 import type { OverrideLine } from '../../types/pos';
 import type { RepairMeta, RepairPart, RepairStatus, RepairTicket } from '../../types/repairs';
 import { openExternal, printHtml } from '../../utils/print';
@@ -155,7 +156,7 @@ export function RepairTicketDialog({ id, money, meta, cashOpen, onChanged, onClo
             <span className={`badge ${cls}`}>{label}</span>
             <b dir="auto">{DEVICE[t.device_type]} · {t.device_model}</b>
           </div>
-          <div className="ucard__codes">{[t.imei && `IMEI1 ${t.imei}`, t.imei2 && `IMEI2 ${t.imei2}`, t.serial && `S/N ${t.serial}`].filter(Boolean).join(' · ')}</div>
+          <div className="ucard__codes">{deviceCodesText(t)}</div>
           <dl className="rtk__kv">
             <div><dt>{tt("العميل")}</dt><dd>{t.customer_name}{t.customer_phone && <> · <a href={`tel:${t.customer_phone}`} dir="ltr">{t.customer_phone}</a></>}</dd></div>
             <div><dt>{tt("الفني")}</dt><dd>{t.technician?.name ?? '—'}</dd></div>

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * [
  *   branch_id, customer_id?, discount? (invoice level), notes?, send_whatsapp? (bool),
  *   order_type? (in_store|pickup|delivery), delivery_address? (required for delivery),
- *   items:    [ { product_id, quantity?, unit_price?, discount?, imeis?: [...], warranty_days? (0 = none; used devices: 7 / 30 / 60 / custom) } ],
+ *   items:    [ { product_id, quantity?, unit_price?, discount?, imeis?: [...], warranty_days? (0 = none; used devices: 7 / 30 / 60 / custom), warranty_terms? } ],
  *   override_token? — one-time manager approval (POST /auth/manager-override) for a manual price or selling below cost,
  *   payments: [ { method: cash|knet, amount, reference? } ]   // empty = fully deferred (credit)
  * ]
@@ -75,7 +75,11 @@ class SaleService
         ];
     }
 
-    /** Edit an issued invoice (sensitive permission): reverses its effects, then re-applies the new payload. */
+    /**
+     * Edit an issued invoice (sensitive permission): reverses its effects, then re-applies the new payload.
+     * Lines that stay (same device / product) keep the warranty chosen at sale — days, end date and terms —
+     * unless the request sends warranty_days / warranty_terms for them.
+     */
     public function update(SaleInvoice $invoice, array $data, User $user): SaleInvoice
     {
         $this->guard->require('sales');
@@ -84,22 +88,21 @@ class SaleService
             $this->assertEditable($invoice);
 
             $before = $invoice->load('items', 'payments')->toArray();
-            // keep the warranty chosen at sale for the lines that stay (same device / product)
-            $kept = $invoice->items->whereNotNull('warranty_days');
-            foreach ($data['items'] ?? [] as $k => $row) {
-                if (! array_key_exists('warranty_days', $row)) {
-                    $old = $kept->first(fn ($it) => $it->product_id == ($row['product_id'] ?? null) && (! $it->product_imei_id || in_array($it->imei?->imei, (array) ($row['imeis'] ?? []), true)));
-                    if ($old) {
-                        $data['items'][$k]['warranty_days'] = $old->warranty_days;
-                    }
-                }
-            }
+            // the warranty chosen at sale (days, end date, terms) of the lines already on the invoice:
+            // a line that stays (same device / product) keeps it unless the request sends new values (see keptWarranty)
+            $previous = $invoice->items->sortBy('id')->map(fn ($it) => [
+                'product_id' => (int) $it->product_id,
+                'product_imei_id' => $it->product_imei_id ? (int) $it->product_imei_id : null,
+                'warranty_days' => $it->warranty_days,
+                'warranty_until' => $it->warranty_until?->toDateString(),
+                'warranty_terms' => $it->warranty_terms,
+            ])->values()->all();
             $this->reverse($invoice, $user, 'sale_edit', __('تعديل الفاتورة'));
             $invoice->items()->delete();
 
             $data['branch_id'] = $invoice->branch_id; // branch cannot change
             $invoice->fill(['notes' => $data['notes'] ?? $invoice->notes, 'edited_at' => now(), 'edited_by' => $user->id]);
-            $this->apply($invoice, $data, $user);
+            $this->apply($invoice, $data, $user, $previous);
 
             $after = $invoice->fresh(['items', 'payments'])->toArray();
             $this->logger->change('sale.updated', $invoice, $before, $after, ['reason' => $data['edit_reason'] ?? null]);
@@ -141,13 +144,16 @@ class SaleService
     // Internals
     // ---------------------------------------------------------------------
 
-    /** Builds lines, moves stock & IMEIs, records payments and customer debt. Returns change due. */
-    protected function apply(SaleInvoice $invoice, array $data, User $user): float
+    /**
+     * Builds lines, moves stock & IMEIs, records payments and customer debt. Returns change due.
+     * $previous (edit only): the lines the invoice had before, for the warranty they keep.
+     */
+    protected function apply(SaleInvoice $invoice, array $data, User $user, ?array $previous = null): float
     {
         $branchId = (int) $invoice->branch_id;
         $customer = ! empty($data['customer_id']) ? Customer::query()->lockForUpdate()->findOrFail($data['customer_id']) : null;
 
-        $lines = $this->buildLines($data['items'] ?? [], $branchId, $user);
+        $lines = $this->buildLines($data['items'] ?? [], $branchId, $user, $previous);
         if (empty($lines)) {
             throw new BusinessException(__('الفاتورة لا تحتوي على أصناف'), 'empty_invoice');
         }
@@ -233,7 +239,8 @@ class SaleService
                 'discount' => $line['discount'],
                 'line_total' => Money::round($line['quantity'] * $line['unit_price'] - $line['discount']),
                 'warranty_days' => $line['warranty_days'],
-                'warranty_until' => $line['warranty_days'] ? ($invoice->created_at ?? now())->copy()->addDays($line['warranty_days'])->toDateString() : null,
+                // a kept line keeps its end date; otherwise: sale date + days (an edit keeps the original sale date)
+                'warranty_until' => $line['warranty_days'] ? ($line['warranty_until'] ?? ($invoice->created_at ?? now())->copy()->addDays($line['warranty_days'])->toDateString()) : null,
                 'warranty_terms' => $line['warranty_terms'] ?? null,
             ]);
             $costTotal += $unitCost * $line['quantity'];
@@ -274,12 +281,27 @@ class SaleService
         return $change;
     }
 
-    /** Turns request items into validated lines (one line per IMEI for serialized products). */
-    protected function buildLines(array $items, int $branchId, User $user): array
+    /**
+     * Turns request items into validated lines (one line per IMEI for serialized products).
+     * $previous (edit only): the invoice's lines before the edit — a device matches its own IMEI row,
+     * another product the same product's earlier lines in order (then its first one), for keptWarranty().
+     */
+    protected function buildLines(array $items, int $branchId, User $user, ?array $previous = null): array
     {
         $products = Product::query()->whereIn('id', array_column($items, 'product_id'))->get()->keyBy('id');
         $branchPrices = \App\Models\BranchStock::query()->where('branch_id', $branchId)
             ->whereIn('product_id', $products->keys())->pluck('sale_price', 'product_id');
+
+        $prevDevices = [];
+        $prevProducts = [];
+        foreach ($previous ?? [] as $p) {
+            if ($p['product_imei_id']) {
+                $prevDevices[$p['product_imei_id']] = $p;
+            } else {
+                $prevProducts[$p['product_id']][] = $p;
+            }
+        }
+        $taken = [];
 
         $lines = [];
         foreach ($items as $idx => $item) {
@@ -324,7 +346,9 @@ class SaleService
                 $perUnit = Money::round($discount / $qty);
                 foreach ($rows->values() as $n => $imei) {
                     $lineDiscount = $n === $qty - 1 ? Money::round($discount - $perUnit * ($qty - 1)) : $perUnit;
-                    $lines[] = ['product' => $product, 'imei' => $imei, 'quantity' => 1, 'unit_price' => $price, 'discount' => $lineDiscount, 'list_price' => $listPrice, 'warranty_days' => $warranty, 'warranty_terms' => $terms];
+                    $w = $this->keptWarranty($prevDevices[$imei->id] ?? null, $item, $warranty, $terms);
+                    $lines[] = ['product' => $product, 'imei' => $imei, 'quantity' => 1, 'unit_price' => $price, 'discount' => $lineDiscount, 'list_price' => $listPrice,
+                        'warranty_days' => $w['days'], 'warranty_until' => $w['until'], 'warranty_terms' => $w['terms']];
                 }
             } else {
                 $qty = (float) ($item['quantity'] ?? 1);
@@ -334,11 +358,47 @@ class SaleService
                 if ($discount > 0) {
                     $this->assertDiscountAllowed($user, $discount, $price * $qty);
                 }
-                $lines[] = ['product' => $product, 'imei' => null, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount, 'list_price' => $listPrice, 'warranty_days' => $warranty, 'warranty_terms' => $terms];
+                $old = null;
+                if (! empty($prevProducts[$product->id])) {
+                    $n = $taken[$product->id] ?? 0;
+                    $old = $prevProducts[$product->id][$n] ?? $prevProducts[$product->id][0];
+                    $taken[$product->id] = $n + 1;
+                }
+                $w = $this->keptWarranty($old, $item, $warranty, $terms);
+                $lines[] = ['product' => $product, 'imei' => null, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount, 'list_price' => $listPrice,
+                    'warranty_days' => $w['days'], 'warranty_until' => $w['until'], 'warranty_terms' => $w['terms']];
             }
         }
 
         return $lines;
+    }
+
+    /**
+     * Warranty of one line. A new line (checkout, or a line added by an edit): as sent.
+     * A line already on the invoice (edit): keeps the warranty chosen at sale — days, end date and terms —
+     * for each key the request leaves out; a key sent (even empty) replaces it as at checkout
+     * (warranty_days null = the product's default warranty, 0 = none; warranty_terms '' / null = no terms).
+     * Terms exist only with a warranty. The same period keeps the same end date (not re-dated by the edit).
+     *
+     * @return array{days: ?int, until: ?string, terms: ?string}
+     */
+    protected function keptWarranty(?array $old, array $item, ?int $days, ?string $terms): array
+    {
+        if ($old === null) {
+            return ['days' => $days, 'until' => null, 'terms' => $terms];
+        }
+        if (! array_key_exists('warranty_days', $item)) {
+            $days = $old['warranty_days'];
+        }
+        $terms = array_key_exists('warranty_terms', $item)
+            ? (trim((string) ($item['warranty_terms'] ?? '')) ?: null)
+            : $old['warranty_terms'];
+
+        return [
+            'days' => $days,
+            'until' => $days && $days === $old['warranty_days'] ? $old['warranty_until'] : null,
+            'terms' => $days ? $terms : null,
+        ];
     }
 
     /**

@@ -49,3 +49,9 @@
 .mp__foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
 .mp__foot > .muted { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp__danger { color: #b12704; }
+
+/* ===== ConfirmDialog (components/ui) — in-page «are you sure?» (the native window.confirm dialog is silent in the iOS app) ===== */
+.cdlg__msg { display: grid; gap: 6px; font-size: var(--fs-md); line-height: 1.6; overflow-wrap: anywhere; }
+.cdlg__msg > p { margin: 0; }
+.cdlg__foot { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.cdlg__foot > .btn { flex: 1 1 0; min-width: 120px; min-height: 44px; }

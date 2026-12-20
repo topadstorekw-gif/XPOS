@@ -5,6 +5,23 @@
   $hasLineDiscount = $invoice->items->contains(fn ($i) => (float) $i->discount > 0);
   $repair = $invoice->repairTicket;
   $labor = (float) ($invoice->service_total ?? 0);
+  // a device's numbers labelled IMEI1 / IMEI2 / S/N. A serial-only device is stored with imei = serial
+  // (the scan / search code), so IMEI1 is dropped when it equals the serial: it reads "S/N …" once.
+  $deviceCodes = function ($d): array {
+      if (! $d) {
+          return [];
+      }
+      $imei = trim((string) $d->imei);
+      $imei2 = trim((string) $d->imei2);
+      $serial = trim((string) $d->serial);
+      $serialOnly = $imei !== '' && $serial !== '' && strcasecmp($imei, $serial) === 0;
+
+      return array_values(array_filter([
+          $imei !== '' && ! $serialOnly ? ['IMEI1', $imei] : null,
+          $imei2 !== '' ? ['IMEI2', $imei2] : null,
+          $serial !== '' ? ['S/N', $serial] : null,
+      ]));
+  };
 @endphp
 <!DOCTYPE html>
 @php
@@ -136,9 +153,9 @@
   @if ($repair)
     <div class="kv"><span>{{ __('تذكرة الصيانة') }}</span><span class="ltr">{{ $repair->number }}</span></div>
     <div class="kv"><span>{{ __('الجهاز') }}</span><span>{{ $repair->device_model }}</span></div>
-    @if ($repair->imei)<span class="imei ltr">IMEI1 {{ $repair->imei }}</span>@endif
-    @if ($repair->imei2)<span class="imei ltr">IMEI2 {{ $repair->imei2 }}</span>@endif
-    @if ($repair->serial)<span class="imei ltr">S/N {{ $repair->serial }}</span>@endif
+    @foreach ($deviceCodes($repair) as [$devLabel, $devCode])
+      <span class="imei ltr">{{ $devLabel }} {{ $devCode }}</span>
+    @endforeach
   @endif
 
   <hr class="sep sep--solid">
@@ -150,11 +167,9 @@
         <b class="ltr">{{ $money($item->line_total) }}</b>
       </div>
       @if ((float) $item->discount > 0)<div class="item-row"><span>{{ __('خصم') }}</span><span class="ltr">-{{ $money($item->discount) }}</span></div>@endif
-      @if ($item->imei)
-        <span class="imei ltr">IMEI1 {{ $item->imei->imei }}</span>
-        @if ($item->imei->imei2)<br><span class="imei ltr">IMEI2 {{ $item->imei->imei2 }}</span>@endif
-        @if ($item->imei->serial)<br><span class="imei ltr">S/N {{ $item->imei->serial }}</span>@endif
-      @endif
+      @foreach ($deviceCodes($item->imei) as [$devLabel, $devCode])
+        @unless ($loop->first)<br>@endunless<span class="imei ltr">{{ $devLabel }} {{ $devCode }}</span>
+      @endforeach
       @if (($item->product->condition ?? 'new') === 'used')<div class="item-row"><span>{{ __('جهاز مستعمل') }}</span></div>@endif
       @if ($item->warranty_days)<div class="item-row"><span>{{ __('الضمان') }} {{ $item->warranty_days }} {{ __('يوم') }}</span><span>{{ __('حتى') }} <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span></span></div>@endif
       @if ($item->warranty_days && $item->warranty_terms && ! $repair)<div class="item-row"><span>{{ __('شروط الضمان:') }} {{ $item->warranty_terms }}</span></div>@endif
@@ -249,7 +264,7 @@
         <dl>
           <dt>{{ __('التذكرة') }}</dt><dd class="ltr" style="text-align:{{ $start }}">{{ $repair->number }}</dd>
           <dt>{{ __('الجهاز') }}</dt><dd>{{ $repair->device_model }}</dd>
-          @if ($repair->imei || $repair->serial)<dt>IMEI / S/N</dt><dd class="ltr" style="text-align:{{ $start }}">{{ collect([$repair->imei, $repair->imei2, $repair->serial])->filter()->implode(' · ') }}</dd>@endif
+          @if ($repair->imei || $repair->serial)<dt>IMEI / S/N</dt><dd class="ltr" style="text-align:{{ $start }}">{{ collect($deviceCodes($repair))->map(fn ($c) => $c[0].' '.$c[1])->implode(' · ') }}</dd>@endif
           @if ($repair->warranty_end)<dt>{{ __('ضمان الصيانة') }}</dt><dd>{{ $repair->warranty_days }} {{ __('يوم حتى') }} <span class="ltr">{{ $repair->warranty_end->format('Y-m-d') }}</span></dd>@endif
           @if ($repair->warranty_end && $repair->warranty_terms)<dt>{{ __('شروط الضمان') }}</dt><dd>{{ $repair->warranty_terms }}</dd>@endif
         </dl>
@@ -273,7 +288,7 @@
             <div class="prod">{{ $item->product->name }}</div>
             @if ($item->product->barcode || $item->product->sku)<div class="meta ltr" style="text-align:{{ $start }}">{{ $item->product->sku ?: $item->product->barcode }}</div>@endif
             @if ($item->imei)
-              <div class="imeis"><span class="imei ltr">IMEI1 {{ $item->imei->imei }}</span>@if ($item->imei->imei2)<span class="imei ltr">IMEI2 {{ $item->imei->imei2 }}</span>@endif @if ($item->imei->serial)<span class="imei ltr">S/N {{ $item->imei->serial }}</span>@endif</div>
+              <div class="imeis">@foreach ($deviceCodes($item->imei) as [$devLabel, $devCode])<span class="imei ltr">{{ $devLabel }} {{ $devCode }}</span>@endforeach</div>
             @endif
             @if (($item->product->condition ?? 'new') === 'used' || $item->warranty_days)
               <div class="meta">@if (($item->product->condition ?? 'new') === 'used'){{ __('جهاز مستعمل') }} @endif @if ($item->warranty_days){{ __('· الضمان') }} {{ $item->warranty_days }} {{ __('يوم حتى') }} <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span>@endif</div>

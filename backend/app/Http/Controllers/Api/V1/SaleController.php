@@ -128,6 +128,10 @@ class SaleController extends Controller
             'items.product:id,name,name_en,barcode,condition', 'items.imei:id,imei,imei2,serial', 'payments', 'voidedBy:id,name');
 
         $data = $sale->toArray();
+        // the warranty end date as a plain date (as a UTC timestamp a local midnight reads as the day before)
+        foreach ($sale->items as $k => $item) {
+            $data['items'][$k]['warranty_until'] = $item->warranty_until?->toDateString();
+        }
         $data['public_url'] = $sale->publicUrl();
         // international digits for wa.me links (same rule as the WhatsApp sender)
         $data['whatsapp_phone'] = $sale->customer?->phone ? app(WhatsAppService::class)->normalizePhone($sale->customer->phone) : null;
@@ -199,7 +203,11 @@ class SaleController extends Controller
         return $this->created($service->checkout($data, $request->user()), __('تم إصدار الفاتورة'));
     }
 
-    /** PUT /sales/{sale} — SENSITIVE: edit after issue (same payload as checkout + edit_reason) */
+    /**
+     * PUT /sales/{sale} — SENSITIVE: edit after issue (same payload as checkout + edit_reason).
+     * A line already on the invoice keeps its warranty (days, end date, terms) when items.*.warranty_days /
+     * items.*.warranty_terms are left out; sent (even empty) they replace it.
+     */
     public function update(Request $request, SaleInvoice $sale, SaleService $service)
     {
         $this->authorizeBranch($request, $sale->branch_id);

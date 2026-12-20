@@ -69,8 +69,11 @@ export interface SaleDetail extends Omit<SaleRow, 'customer' | 'branch'> {
     line_total: number;
     product: { id: number; name: string; barcode: string | null; condition?: 'new' | 'used' };
     imei: { id: number; imei: string; imei2?: string | null; serial?: string | null } | null;
+    /** warranty chosen at sale: null = the product's default warranty, 0 = none */
     warranty_days?: number | null;
     warranty_until?: string | null;
+    /** warranty terms printed on the receipt (only with a warranty) */
+    warranty_terms?: string | null;
   }[];
   payments: { id: number; method: PaymentMethod; amount: number; reference: string | null; created_at?: string }[];
 }
@@ -82,11 +85,17 @@ export interface SalePaymentPayload {
   reference?: string;
 }
 
-/** PUT /sales/{id} */
+/**
+ * PUT /sales/{id}. Per line, warranty_days / warranty_terms left out = a line already on the invoice keeps
+ * the warranty chosen at sale (days, end date, terms); sent (even null) = replaced, as at checkout.
+ */
 export interface SaleUpdatePayload {
   customer_id?: number | null;
   discount: number;
   edit_reason: string;
-  items: { product_id: number; quantity?: number; imeis?: string[]; unit_price: number; discount?: number }[];
+  items: {
+    product_id: number; quantity?: number; imeis?: string[]; unit_price: number; discount?: number;
+    warranty_days?: number | null; warranty_terms?: string | null;
+  }[];
   payments: { method: PaymentMethod; amount: number }[];
 }

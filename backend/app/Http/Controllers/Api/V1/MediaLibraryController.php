@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Storage;
  */
 class MediaLibraryController extends Controller
 {
+    /** What an image-only field (product, used device, repair photos…) can take: the picker uploads with accept=image. */
+    protected const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+
     public function __construct(protected MediaLibraryService $media) {}
 
     /** GET /media?scope=&folder_id=&search=&type=image|pdf|all */
@@ -68,16 +71,23 @@ class MediaLibraryController extends Controller
         return $this->ok(null, __('تم حذف المجلد'));
     }
 
-    /** POST /media/files (multipart: file, folder_id?, scope?) — Idempotency-Key */
+    /**
+     * POST /media/files (multipart: file, folder_id?, scope?, accept?) — Idempotency-Key.
+     * accept=image (the picker opened from an image field): a PDF / other file is refused by its content,
+     * so it is never stored where that field would hide it and could not take it.
+     */
     public function storeFile(Request $request)
     {
         app(LicenseGuard::class)->require('inventory');
         $request->validate([
             'file' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:'.MediaLibraryService::MAX_KB,
-            'folder_id' => 'nullable|integer', 'scope' => 'nullable|in:branch,shared',
+            'folder_id' => 'nullable|integer', 'scope' => 'nullable|in:branch,shared', 'accept' => 'nullable|in:image,any',
         ], ['file.mimes' => __('المسموح: JPG / PNG / WEBP / PDF'), 'file.max' => __('الحد الأقصى 10MB')]);
         $branchId = $this->writableBranch($request);
         $folder = $request->filled('folder_id') ? $this->folderIn($request, (int) $request->input('folder_id'), $branchId) : null;
+        if ($request->input('accept') === 'image' && ! in_array((string) $request->file('file')->getMimeType(), self::IMAGE_MIMES, true)) {
+            throw new BusinessException(__('هذا الحقل لا يقبل هذا النوع من الملفات'), 'media_type', 422); // same words as attach()
+        }
 
         return $this->created($this->media->present($this->media->upload($request->file('file'), $folder, $branchId, $request->user())), __('تم رفع الملف'));
     }

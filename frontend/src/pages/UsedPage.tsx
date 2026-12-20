@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { branchesApi } from '../api/admin';
 import type { ApiError } from '../api/client';
 import { posApi } from '../api/pos';
 import { usedApi } from '../api/used';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
+import { getSession } from '../auth/session';
 import { AppHeader } from '../components/layout/AppHeader';
 import { ImeiLabelButton } from '../components/products/ImeiLabelButton';
 import { Alert } from '../components/ui/Alert';
 import { UsedEditDialog } from '../components/used/UsedEditDialog';
 import { UsedFormDialog } from '../components/used/UsedFormDialog';
+import { deviceCodesText } from '../lib/deviceCodes';
 import type { Page } from '../types/sales';
 import type { UsedCounts, UsedDevice, UsedState } from '../types/used';
 import { tt } from '../i18n';
@@ -18,9 +21,19 @@ const STATES: [UsedState | '', string][] = [['', tt("الكل")], ['available', 
 const BADGE: Record<UsedState, [string, string]> = { available: [tt("متاح للبيع"), 'badge--avail'], sold: [tt("مباع"), 'badge--sold'], returned: [tt("مرتجع"), 'badge--ret'] };
 const fmtD = (s: string) => new Date(s).toLocaleDateString('en-GB');
 
-/** قسم المستعمل: used devices bought in this branch — filter by state, search by name / IMEI / serial / customer, buy a new one. */
+/**
+ * قسم المستعمل: used devices bought in this branch — filter by state, search by name / IMEI / serial / customer, buy a new one.
+ * Owners / company managers open on their own branch (where a used purchase is booked) and can switch branch or see all of them.
+ */
 export function UsedPage() {
   const money = useMoney();
+  const me = getSession();
+  const allBranches = !!me?.all_branches;
+  const homeId = me?.branch ? String(me.branch.id) : '';
+  const [branch, setBranch] = useState(allBranches ? homeId : ''); // '' = all branches (branch users: their own, set by the server)
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  const branchId = allBranches && branch ? Number(branch) : undefined;
+  const showBranch = allBranches && !branch; // all branches: each card says which branch bought it
   const [status, setStatus] = useState<UsedState | ''>('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -34,18 +47,20 @@ export function UsedPage() {
   const [editing, setEditing] = useState<UsedDevice | null>(null);
   const [cashOpen, setCashOpen] = useState<boolean | null>(null);
 
-  useEffect(() => { setPage(1); }, [status, search]);
+  useEffect(() => { if (allBranches && can('branches.view')) branchesApi.list().then(setBranches).catch(() => {}); }, [allBranches]);
+  useEffect(() => { setPage(1); }, [status, search, branch]);
   useEffect(() => {
     const ac = new AbortController();
     const t = setTimeout(() => {
       setLoading(true);
-      Promise.all([usedApi.list({ status, search: search.trim() }, page, ac.signal), usedApi.counts(search.trim(), ac.signal)])
+      const f = { search: search.trim(), branch_id: branchId };
+      Promise.all([usedApi.list({ ...f, status }, page, ac.signal), usedApi.counts(f, ac.signal)])
         .then(([d, c]) => { setData(d); setCounts(c); setError(null); })
         .catch((e) => (e as Error).name !== 'AbortError' && setError((e as ApiError).message))
         .finally(() => setLoading(false));
     }, search ? 250 : 0);
     return () => { clearTimeout(t); ac.abort(); };
-  }, [status, search, page, reload]);
+  }, [status, search, page, reload, branchId]);
 
   function openAdd() {
     setNotice(null);
@@ -60,6 +75,12 @@ export function UsedPage() {
         <div className="used__bar">
           <input className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} dir="auto"
             placeholder={tt("ابحث بالاسم أو IMEI / السيريال أو اسم العميل")} aria-label={tt("بحث في الأجهزة المستعملة")} />
+          {allBranches && branches.length > 1 && (
+            <select className="select used__branch" value={branch} onChange={(e) => setBranch(e.target.value)} aria-label={tt("الفرع")}>
+              <option value="">{tt("كل الفروع")}</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          )}
           {can('used.create') && <button type="button" className="btn btn--primary" onClick={openAdd}>{tt("＋ إضافة شراء مستعمل")}</button>}
         </div>
         <div className="chips" role="tablist" aria-label={tt("الحالة")}>
@@ -80,12 +101,14 @@ export function UsedPage() {
           <ul className="used__list">
             {data.data.map((d) => {
               const [label, cls] = BADGE[d.state];
+              const codes = deviceCodesText(d.imei);
               return (
                 <li key={d.id} className="ucard">
                   <span className="ucard__img">{d.image_url ? <img src={d.image_url} alt={d.name} loading="lazy" /> : '📱'}</span>
                   <div className="ucard__body">
                     <div className="ucard__top"><b dir="auto">{d.name}</b><span className={`badge ${cls}`}>{label}</span></div>
-                    {d.imei && <div className="ucard__codes">{[`IMEI1 ${d.imei.imei}`, d.imei.imei2 && `IMEI2 ${d.imei.imei2}`, d.imei.serial && `S/N ${d.imei.serial}`].filter(Boolean).join(' · ')}</div>}
+                    {showBranch && d.branch && <div className="ucard__meta ucard__branch">{tt("الفرع: {0}", d.branch)}</div>}
+                    {codes && <div className="ucard__codes">{codes}</div>}
                     <div className="ucard__meta">
                       {[d.ram && `RAM ${d.ram}`, d.source, tt("من: {0}{1}", d.seller.name, d.seller.phone ? ` (${d.seller.phone})` : '')].filter(Boolean).join(' · ')}
                     </div>
@@ -121,7 +144,11 @@ export function UsedPage() {
       </main>
       {adding && (
         <UsedFormDialog money={money} cashOpen={cashOpen} onClose={() => setAdding(false)}
-          onSaved={(d) => { setAdding(false); setNotice(tt("تم تسجيل {0} — {1}. الجهاز متاح الآن في نقطة البيع تحت «قسم المستعمل».", d.number, d.name)); setReload((n) => n + 1); }} />
+          onSaved={(d) => {
+            setAdding(false); setNotice(tt("تم تسجيل {0} — {1}. الجهاز متاح الآن في نقطة البيع تحت «قسم المستعمل».", d.number, d.name));
+            if (branch && branch !== homeId) setBranch(homeId); // booked to the user's own branch: show it there
+            setReload((n) => n + 1);
+          }} />
       )}
       {editing && (
         <UsedEditDialog money={money} device={editing} onClose={() => setEditing(null)}

@@ -21,6 +21,9 @@ export interface Product {
   reserved?: number;
 }
 
+/** POS grid section: everything, قسم المستعمل (condition = used) or قطع الغيار (spare_part = 1) — each one is fetched from the server. */
+export type PosSection = 'all' | 'used' | 'parts';
+
 export interface Customer {
   id: number;
   name: string;

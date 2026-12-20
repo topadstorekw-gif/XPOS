@@ -213,7 +213,7 @@ class CustomerProfileService
                     'debt_cleared' => $cleared,
                     'items' => $inv->items->map(fn ($i) => [
                         'product' => $i->product?->name, 'quantity' => (float) $i->quantity,
-                        'imei' => $i->imei?->imei ?? $i->imei?->serial, 'line_total' => (float) $i->line_total,
+                        'imei' => $i->imei?->imei ?? $i->imei?->serial, 'serial' => $i->imei?->serial, 'line_total' => (float) $i->line_total,
                     ]),
                 ];
             })->all();

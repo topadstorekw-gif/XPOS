@@ -11,6 +11,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { SOURCE_LABELS, StatusBadge } from './StatusBadge';
 import { tt } from '../../i18n';
+import { deviceCodes } from '../../lib/deviceCodes';
 
 const ORDER_TYPES = { in_store: tt("داخل المحل"), pickup: tt("استلام من الفرع"), delivery: tt("توصيل") } as const;
 const METHODS: Record<string, string> = { cash: tt("كاش"), knet: tt("كي نت") };
@@ -148,11 +149,10 @@ export function SaleDetailsDialog({ row, money, canPay, canWhatsapp, canEdit, ca
                 <li key={i.id}>
                   <div className="sdet__item-name">
                     <b><bdi>{i.product?.name ?? '—'}</bdi></b>
-                    {i.imei && <span className="sdet__imei">IMEI1 <bdi className="mono">{i.imei.imei}</bdi></span>}
-                    {i.imei?.imei2 && <span className="sdet__imei">IMEI2 <bdi className="mono">{i.imei.imei2}</bdi></span>}
-                    {i.imei?.serial && <span className="sdet__imei">S/N <bdi className="mono">{i.imei.serial}</bdi></span>}
+                    {deviceCodes(i.imei).map((c) => <span key={c.label} className="sdet__imei">{c.label} <bdi className="mono">{c.value}</bdi></span>)}
                     {i.product.condition === 'used' && <span className="badge badge--used">{tt("مستعمل")}</span>}
                     {!!i.warranty_days && <span className="sdet__imei">{tt("الضمان")} {i.warranty_days} {tt("يوم حتى")} <bdi>{String(i.warranty_until ?? '').slice(0, 10)}</bdi></span>}
+                    {!!i.warranty_days && i.warranty_terms && <span className="sdet__imei">{tt("شروط الضمان:")} <bdi>{i.warranty_terms}</bdi></span>}
                   </div>
                   <span className="sdet__qty"><bdi>{i.quantity}</bdi> × <bdi>{money.format(i.unit_price)}</bdi>{i.discount > 0 && <small> {tt("(خصم")} {money.format(i.discount)})</small>}</span>
                   <b className="sdet__line">{money.format(i.line_total)}</b>
