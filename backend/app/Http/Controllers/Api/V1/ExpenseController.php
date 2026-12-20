@@ -50,9 +50,21 @@ class ExpenseController extends Controller
             'expense_date' => 'required|date',
             'method' => 'required|in:cash,knet,transfer',
             'notes' => 'nullable|string|max:255',
+            'attachment' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:8192',
+            'attachment_media_id' => 'nullable|integer', // receipt from the media library (folder picker)
         ]);
         $branchId = $this->branchId($request);
         $user = $request->user();
+        unset($data['attachment'], $data['attachment_media_id']);
+        if ($file = $request->file('attachment')) {
+            $data['attachment_path'] = $file->store('expense-receipts', 'local');
+            $data['attachment_name'] = $file->getClientOriginalName();
+        } elseif ($request->filled('attachment_media_id')) {
+            $media = app(\App\Services\MediaLibraryService::class);
+            $copy = $media->attach($media->usable((int) $request->input('attachment_media_id'), $user), 'expense-receipts', 'local');
+            $data['attachment_path'] = $copy['path'];
+            $data['attachment_name'] = $copy['name'];
+        }
 
         $expense = DB::transaction(function () use ($data, $branchId, $user, $cash) {
             $session = $data['method'] === Payment::CASH ? $cash->sessionFor($user, $branchId, false) : null;
@@ -83,5 +95,15 @@ class ExpenseController extends Controller
         app(\App\Services\ActivityLogger::class)->log('expense.deleted', $expense, $expense->only(['title', 'amount', 'expense_date']));
 
         return $this->ok(null, 'تم حذف المصروف');
+    }
+
+    /** GET /expenses/{expense}/attachment — the receipt (image / PDF), login + branch */
+    public function attachment(Request $request, Expense $expense)
+    {
+        app(LicenseGuard::class)->require('reports');
+        $this->authorizeBranch($request, $expense->branch_id);
+        abort_unless($expense->attachment_path && \Illuminate\Support\Facades\Storage::disk('local')->exists($expense->attachment_path), 404);
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->response($expense->attachment_path, $expense->attachment_name, [], 'inline');
     }
 }

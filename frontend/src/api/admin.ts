@@ -1,4 +1,4 @@
-import { request, requestEnvelope } from './client';
+import { request, requestBlob, requestEnvelope } from './client';
 import type { Page } from '../types/sales';
 import type {
   BranchPayload, BranchRow, CapitalBreakdown, ExpensePayload, ExpenseRow, ExpenseSummary, LicenseAudit, LicenseOverview, LicensePayload, LicenseRow,
@@ -59,7 +59,15 @@ export const reportsApi = {
     const e = await requestEnvelope<ExpenseRow[]>('/expenses' + qs({ from, to, branch_id: branchId, user_id: userId, page: p, per_page: 50 }));
     return { data: e.data, meta: e.meta as Meta, summary: (e as unknown as { summary: ExpenseSummary }).summary };
   },
-  addExpense: (b: ExpensePayload) => request<ExpenseRow>('/expenses', { method: 'POST', body: b }),
+  /** JSON, or multipart when a receipt file comes from the device */
+  addExpense: (b: ExpensePayload, file?: File | null) => {
+    if (!file) return request<ExpenseRow>('/expenses', { method: 'POST', body: b });
+    const f = new FormData();
+    Object.entries(b).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') f.append(k, String(v)); });
+    f.append('attachment', file);
+    return request<ExpenseRow>('/expenses', { method: 'POST', body: f });
+  },
+  expenseAttachment: (id: number) => requestBlob(`/expenses/${id}/attachment`),
   deleteExpense: (id: number) => request<null>(`/expenses/${id}`, { method: 'DELETE' }),
 };
 

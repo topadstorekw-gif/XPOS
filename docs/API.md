@@ -640,3 +640,24 @@ WHATSAPP_AUTO_SEND=true
 
 - **`POST /system/update/finish`** ينشر نسخة صور جديدة تلقائياً. نتيجته داخل `data.media`.
 - **التحقق:** `scripts/verify-media-cache.sh https://site [version]`.
+
+## مكتبة المجلدات (الصور والملفات)
+النطاق `scope=branch` هو ملفات فرع المستخدم (ومعه `branch_id` لمن يملك أكثر من فرع)، و`scope=shared` هو المكتبة المشتركة لكل الفروع.
+
+| الطريقة | المسار | الصلاحية | ملاحظات |
+|---|---|---|---|
+| GET | `/media?scope=&folder_id=&search=&type=all\|image\|pdf` | `media.view` | يرجع المجلدات مع عدد العناصر وحتى 3 صور مصغّرة، والملفات، ومسار التنقّل `breadcrumb`، و`can.upload` و`can.manage`. |
+| POST | `/media/folders` `{name, parent_id?, scope?}` | `media.upload` | الاسم لا يتكرر في نفس المكان (لا يفرّق بين الأحرف الكبيرة والصغيرة) وبدون `\ / : * ? " < > \|`. |
+| POST | `/media/files` (multipart `file`, `folder_id?`, `scope?`) | `media.upload` + `Idempotency-Key` | JPG / PNG / WEBP / PDF حتى 10MB. |
+| PATCH / DELETE | `/media/folders/{id}` | `media.manage` | لا يُحذف المجلد إلا إذا كان فارغاً (409 `folder_not_empty`). |
+| PATCH / DELETE | `/media/files/{id}` | `media.manage` | |
+| GET | `/media/files/{id}/raw` | `media.view` | الملف نفسه. ملفات PDF خاصة وتحتاج تسجيل الدخول وصلاحية الفرع. |
+
+- **الكتابة في المكتبة المشتركة** تحتاج `media.shared`.
+- **حقول تقبل ملفاً من المكتبة:**
+  - `products.media_file_id`
+  - `used-devices.media_ids[]`
+  - `purchases.attachment_media_id`
+  - `expenses.attachment_media_id`
+- **كل حقل يأخذ نسخته الخاصة من الملف،** لذلك حذف الملف أو إعادة تسميته في المكتبة لا يؤثر على الحقول التي استخدمته.
+- **إيصال المصروف:** `GET /expenses/{id}/attachment`.

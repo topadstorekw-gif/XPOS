@@ -71,13 +71,22 @@ class UsedDeviceController extends Controller
             'payment_method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
             'photos' => 'nullable|array|max:6',
             'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:6144',
+            'media_ids' => 'nullable|array|max:6', // pictures from the media library (folder picker)
+            'media_ids.*' => 'integer',
         ], [], ['name' => 'اسم الجهاز', 'cost' => 'سعر الشراء', 'sale_price' => 'سعر البيع', 'seller_name' => 'اسم العميل البائع', 'photos.*' => 'الصورة']);
+        if (count($request->file('photos', [])) + count($data['media_ids'] ?? []) > 6) {
+            throw new \App\Exceptions\BusinessException('الحد الأقصى 6 صور', 'too_many_photos', 422);
+        }
         $branchId = $this->branchId($request);
         $paths = [];
+        $media = app(\App\Services\MediaLibraryService::class);
+        foreach ($data['media_ids'] ?? [] as $id) {
+            $paths[] = $media->attach($media->usable((int) $id, $request->user()), 'used', 'public', ['image/jpeg', 'image/png', 'image/webp'])['path'];
+        }
         foreach ($request->file('photos', []) as $file) {
             $paths[] = $file->store('used', 'public');
         }
-        unset($data['photos']);
+        unset($data['photos'], $data['media_ids']);
         try {
             $used = $this->service->purchase($data, $paths, $request->user(), $branchId);
         } catch (\Throwable $e) {

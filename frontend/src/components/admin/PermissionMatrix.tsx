@@ -1,7 +1,7 @@
 import type { PermissionDef } from '../../types/admin';
 
 export const GROUPS: Record<string, string> = {
-  sales: 'المبيعات ونقطة البيع', cash: 'الوردية والصندوق', customers: 'العملاء والتحصيل', products: 'المنتجات', used: 'قسم المستعمل',
+  sales: 'المبيعات ونقطة البيع', cash: 'الوردية والصندوق', customers: 'العملاء والتحصيل', products: 'المنتجات', used: 'قسم المستعمل', media: 'المجلدات (الصور والملفات)',
   inventory: 'المخزون والنقل', purchases: 'الموردون والمشتريات', reports: 'التقارير المالية والمصاريف',
   branches: 'الفروع', users: 'المستخدمون', settings: 'الإعدادات والتراخيص',
 };

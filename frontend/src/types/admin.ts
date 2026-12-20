@@ -53,10 +53,10 @@ export interface PaymentMethodsReport {
 }
 export interface ExpenseRow {
   id: number; title: string; category: string; amount: number; expense_date: string; method: string; notes: string | null;
-  branch: Ref | null; user: Ref | null; created_at: string;
+  branch: Ref | null; user: Ref | null; created_at: string; has_attachment?: boolean;
 }
 export interface ExpenseSummary { total: number; by_category: { category: string; label: string; total: number; count: number }[]; categories: Record<string, string> }
-export interface ExpensePayload { title: string; category: string; amount: number; expense_date: string; method: string; branch_id?: number; notes?: string }
+export interface ExpensePayload { title: string; category: string; amount: number; expense_date: string; method: string; branch_id?: number; notes?: string; attachment_media_id?: number }
 
 export type LicenseStatus = 'active' | 'expired' | 'suspended';
 export interface LicenseRow {

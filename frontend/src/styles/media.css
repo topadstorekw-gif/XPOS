@@ -1,0 +1,51 @@
+/* ===== Media folder picker (components/media) — Windows-style icon grid, Amazon borders, RTL ===== */
+.mfield { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.mfield .attach { margin: 0; }
+
+.mp { display: grid; gap: 10px; min-height: 52vh; align-content: start; }
+.mp__bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mp__scope { flex: 0 0 auto; }
+.mp__search { flex: 1 1 200px; min-width: 0; }
+.mp__nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1.5px solid #0f1111; border-radius: 8px; background: #f7f8f8; }
+.mp__crumbs { flex: 1 1 160px; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.mp__crumbs .linkbtn { font-weight: 600; }
+.mp__tools { display: flex; gap: 6px; flex-wrap: wrap; margin-inline-start: auto; }
+
+.mp__uploads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mp__uploads li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 2fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.mp__uploads progress { width: 100%; height: 10px; accent-color: #e47911; }
+.mp__uname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.mp__grid { list-style: none; margin: 0; padding: 4px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.mp__grid.is-loading { opacity: .6; }
+@media (max-width: 480px) { .mp__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
+@media (min-width: 1100px) { .mp__grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }
+
+.mp__tile { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; border: 1.5px solid transparent; border-radius: 8px;
+  background: none; text-align: center; cursor: pointer; font: inherit; color: inherit; }
+.mp__tile:hover { background: #f3f6f6; border-color: #d5d9d9; }
+.mp__tile:focus-visible, .mp__open:focus-visible { outline: 3px solid #e47911; outline-offset: 1px; }
+.mp__tile.is-on { background: #fff8ec; border-color: #e47911; }
+.mp__tile.is-off { opacity: .4; cursor: not-allowed; }
+.mp__tile--dir { padding: 0; }
+.mp__open { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; }
+
+.mp__thumb { position: relative; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 6px; overflow: hidden; }
+.mp__thumb img { width: 100%; height: 100%; object-fit: cover; border: 1.5px solid #0f1111; border-radius: 6px; background: #fff; }
+.mp__folder { overflow: visible; }
+.mp__ficon { width: 68px; height: auto; }
+.mp__pdf { width: 46px; }
+.mp__peek { position: absolute; inset-inline: 10px; bottom: 6px; display: flex; gap: 2px; justify-content: center; }
+.mp__peek img { width: 18px; height: 18px; border-width: 1px; border-radius: 3px; }
+
+.mp__name { font-size: 13px; font-weight: 600; line-height: 1.25; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mp__meta { font-size: 11px; color: #565959; }
+.mp__check { position: absolute; top: 4px; inset-inline-start: 4px; width: 20px; height: 20px; border-radius: 50%; background: #e47911; color: #fff; font-size: 12px; display: grid; place-items: center; border: 1.5px solid #0f1111; }
+.mp__more { position: absolute; top: 2px; inset-inline-end: 2px; width: 26px; height: 26px; border: 1.5px solid #0f1111; border-radius: 6px; background: #fff; cursor: pointer; font-weight: 700; line-height: 1; }
+.mp__more[aria-pressed="true"] { background: #e47911; color: #fff; }
+
+.mp__empty { display: grid; justify-items: center; gap: 10px; padding: 36px 12px; border: 1.5px dashed #0f1111; border-radius: 10px; color: #565959; }
+.mp__hint { font-size: 12px; }
+.mp__foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.mp__foot > .muted { flex: 1 1 140px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp__danger { color: #b12704; }

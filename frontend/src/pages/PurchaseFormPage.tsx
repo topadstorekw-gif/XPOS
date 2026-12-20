@@ -13,6 +13,8 @@ import type { CatalogProduct } from '../types/products';
 import type { PayMethod, PurchasePayStatus, SupplierRow } from '../types/suppliers';
 import { duplicates, parseCodes } from '../utils/barcode';
 import { isoDate } from '../utils/print';
+import { MediaButton } from '../components/media/MediaButton';
+import type { MediaPick } from '../types/media';
 
 interface Line { key: number; product: CatalogProduct; qty: string; cost: string; imeis: string; dual: boolean; imeis2: string }
 
@@ -42,6 +44,7 @@ export function PurchaseFormPage() {
   const [paid, setPaid] = useState('');
   const [method, setMethod] = useState<PayMethod>('cash');
   const [file, setFile] = useState<File | null>(null);
+  const [libFile, setLibFile] = useState<MediaPick | null>(null); // invoice picked from the media library
   const [preview, setPreview] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [q, setQ] = useState('');
@@ -139,6 +142,7 @@ export function PurchaseFormPage() {
       ...(l.product.tracks_imei && l.dual ? { imeis2: parseCodes(l.imeis2) } : {}),
     }))));
     if (file) form.append('attachment', file);
+    else if (libFile) form.append('attachment_media_id', String(libFile.id));
 
     setBusy(true);
     setApiError(null);
@@ -304,14 +308,19 @@ export function PurchaseFormPage() {
 
             <section className="pbox">
               <h2 className="pbox__title">صورة / ملف الفاتورة</h2>
-              <label className="attach">
-                <input type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-                <span className="btn btn--secondary">{file ? 'تغيير الملف' : 'رفع صورة أو PDF'}</span>
-                <span className="muted">{file ? file.name : 'JPG / PNG / PDF حتى 8MB'}</span>
-              </label>
+              <div className="mfield">
+                <label className="attach">
+                  <input type="file" accept="image/*,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setLibFile(null); }} />
+                  <span className="btn btn--secondary">{file || libFile ? 'تغيير — من الجهاز' : '⬆ من الجهاز'}</span>
+                </label>
+                <MediaButton accept="any" className="btn btn--secondary" onPick={(l) => { setLibFile(l[0] ?? null); setFile(null); }} />
+              </div>
+              <span className="muted">{file ? file.name : libFile ? libFile.name : 'JPG / PNG / PDF حتى 8MB'}</span>
               {preview && <img className="attach__img" src={preview} alt="معاينة فاتورة المورد" />}
+              {libFile?.kind === 'image' && libFile.url && <img className="attach__img" src={libFile.url} alt="معاينة فاتورة المورد" />}
               {file && !preview && <p className="attach__pdfname">📄 {file.name}</p>}
-              {file && <button type="button" className="link-btn" onClick={() => setFile(null)}>إزالة الملف</button>}
+              {libFile?.kind === 'pdf' && <p className="attach__pdfname">📄 {libFile.name}</p>}
+              {(file || libFile) && <button type="button" className="link-btn" onClick={() => { setFile(null); setLibFile(null); }}>إزالة الملف</button>}
 
               <dl className="totals">
                 <dt>المجموع</dt><dd>{money.format(subtotal)}</dd>

@@ -6,6 +6,8 @@ import type { UsedDevice } from '../../types/used';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { MediaButton } from '../media/MediaButton';
+import type { MediaPick } from '../../types/media';
 
 const SOURCES = ['عميل (زبون)', 'محل آخر', 'أونلاين', 'تبديل جهاز'];
 const MAX_PHOTOS = 6;
@@ -16,6 +18,8 @@ const MAX_PHOTOS = 6;
  */
 export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: Money; cashOpen: boolean | null; onSaved: (d: UsedDevice) => void; onClose: () => void }) {
   const [photos, setPhotos] = useState<File[]>([]);
+  const [library, setLibrary] = useState<MediaPick[]>([]); // pictures picked from the media library
+  const room = MAX_PHOTOS - photos.length - library.length;
   const [previews, setPreviews] = useState<string[]>([]);
   const [f, setF] = useState({ name: '', cost: '', sale_price: '', imei: '', imei2: '', serial: '', ram: '', source: '', seller_name: '', seller_phone: '', inspection_notes: '' });
   const [method, setMethod] = useState<'cash' | 'knet'>('cash');
@@ -51,6 +55,7 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
     Object.entries(f).forEach(([k, v]) => { if (v.trim() !== '') form.append(k, v.trim()); });
     form.append('payment_method', method);
     photos.forEach((p) => form.append('photos[]', p));
+    library.forEach((m) => form.append('media_ids[]', String(m.id)));
     setBusy(true);
     setApiError(null);
     try {
@@ -83,16 +88,25 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
         <section className="uform__sec">
           <h3>صور الجهاز</h3>
           <div className="uform__photos">
-            {previews.map((u, i) => (
-              <figure key={u}><img src={u} alt={`صورة ${i + 1}`} /><button type="button" aria-label="حذف الصورة" onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>✕</button></figure>
+            {library.map((m, i) => (
+              <figure key={`m${m.id}`}><img src={m.url ?? ''} alt={`صورة ${i + 1}`} /><button type="button" aria-label="حذف الصورة" onClick={() => setLibrary((l) => l.filter((x) => x.id !== m.id))}>✕</button></figure>
             ))}
-            {photos.length < MAX_PHOTOS && (
-              <label className="uform__add" aria-label="إضافة صورة">＋
+            {previews.map((u, i) => (
+              <figure key={u}><img src={u} alt={`صورة ${library.length + i + 1}`} /><button type="button" aria-label="حذف الصورة" onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>✕</button></figure>
+            ))}
+            {room > 0 && (
+              <label className="uform__add" aria-label="إضافة صورة من الجهاز">＋
                 <input type="file" accept="image/jpeg,image/png,image/webp" multiple
-                  onChange={(e) => { const list = Array.from(e.target.files ?? []); setPhotos((p) => [...p, ...list].slice(0, MAX_PHOTOS)); e.target.value = ''; }} />
+                  onChange={(e) => { const list = Array.from(e.target.files ?? []); setPhotos((p) => [...p, ...list].slice(0, MAX_PHOTOS - library.length)); e.target.value = ''; }} />
               </label>
             )}
           </div>
+          {room > 0 && (
+            <div className="mfield">
+              <MediaButton accept="image" multiple max={room} onPick={(l) => setLibrary((x) => [...x, ...l.filter((m) => !x.some((y) => y.id === m.id))].slice(0, MAX_PHOTOS - photos.length))} />
+              <small className="muted">حتى {MAX_PHOTOS} صور — من الجهاز (＋) أو من المجلدات</small>
+            </div>
+          )}
         </section>
 
         <section className="uform__sec">

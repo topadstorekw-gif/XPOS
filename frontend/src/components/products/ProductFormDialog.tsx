@@ -1,3 +1,5 @@
+import { MediaButton } from '../media/MediaButton';
+import type { MediaPick } from '../../types/media';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { ApiError } from '../../api/client';
 import { productsApi } from '../../api/products';
@@ -34,6 +36,7 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
   const [imeiText, setImeiText] = useState('');
   const [active, setActive] = useState(product?.is_active ?? true);
   const [image, setImage] = useState<File | null>(null);
+  const [mediaId, setMediaId] = useState<number | null>(null); // picture chosen from the media library
   const [preview, setPreview] = useState<string | null>(product?.image_url ?? null);
   const [supplierId, setSupplierId] = useState('');
 
@@ -70,7 +73,15 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
     if (!f.type.startsWith('image/')) return setErrors((e) => ({ ...e, image: 'الملف يجب أن يكون صورة' }));
     if (f.size > 4 * 1024 * 1024) return setErrors((e) => ({ ...e, image: 'حجم الصورة أكبر من 4MB' }));
     setImage(f);
+    setMediaId(null);
     setPreview(URL.createObjectURL(f));
+    setErrors((e) => ({ ...e, image: undefined }));
+  }
+  function pickMedia(m: MediaPick | undefined) {
+    if (!m) return;
+    setImage(null);
+    setMediaId(m.id);
+    setPreview(m.url);
     setErrors((e) => ({ ...e, image: undefined }));
   }
 
@@ -124,6 +135,7 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
     if (supplierId && stockQty > 0) f.append('supplier_id', supplierId);
     if (needImeis) codes.forEach((c) => f.append('imeis[]', c));
     if (image) f.append('image', image);
+    else if (mediaId) f.append('media_file_id', String(mediaId));
 
     setBusy(true);
     setApiError(null);
@@ -212,7 +224,10 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
                 {preview ? <img src={preview} alt="معاينة صورة المنتج" /> : <span>اضغط لرفع صورة<br /><small>JPG / PNG حتى 4MB</small></span>}
               </button>
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => pickImage(e.target.files?.[0])} />
-              {preview && <button type="button" className="link-btn" onClick={() => fileRef.current?.click()}>تغيير الصورة</button>}
+              <div className="mfield">
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileRef.current?.click()}>{preview ? 'تغيير — من الجهاز' : '⬆ من الجهاز'}</button>
+                <MediaButton accept="image" onPick={(l) => pickMedia(l[0])} />
+              </div>
               {errors.image && <span className="field__error">{errors.image}</span>}
             </div>
 

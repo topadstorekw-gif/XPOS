@@ -79,6 +79,7 @@ class PurchaseController extends Controller
             'payment_method' => 'nullable|in:cash,knet,transfer',
             'due_date' => 'nullable|date',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:8192',
+            'attachment_media_id' => 'nullable|integer', // the supplier invoice from the media library
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
@@ -90,6 +91,13 @@ class PurchaseController extends Controller
             'items.*.imeis2.*' => 'nullable|string|max:64',
         ]);
         $this->authorizeBranch($request, (int) $data['branch_id']);
+        if (! $request->file('attachment') && $request->filled('attachment_media_id')) {
+            $media = app(\App\Services\MediaLibraryService::class);
+            $copy = $media->attach($media->usable((int) $request->input('attachment_media_id'), $request->user()), 'purchase-invoices', 'local');
+            $data['attachment_path'] = $copy['path'];
+            $data['attachment_name'] = $copy['name'];
+        }
+        unset($data['attachment_media_id']);
         if ($file = $request->file('attachment')) {
             $data['attachment_path'] = $file->store('purchase-invoices', 'local');
             $data['attachment_name'] = $file->getClientOriginalName();

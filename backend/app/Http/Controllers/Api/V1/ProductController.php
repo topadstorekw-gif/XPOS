@@ -268,6 +268,7 @@ class ProductController extends Controller
             'description' => 'nullable|string',
             'is_active' => 'boolean',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
+            'media_file_id' => 'nullable|integer', // a picture from the media library (folder picker)
             'quantity' => $product ? 'prohibited' : 'required|numeric|min:0',
             'add_quantity' => $product ? 'nullable|numeric|min:0' : 'prohibited',
             'imeis' => 'nullable|array|max:1000',
@@ -280,8 +281,11 @@ class ProductController extends Controller
         }
         if ($request->hasFile('image')) {
             $data['image_path'] = $request->file('image')->store('products', 'public');
+        } elseif (! empty($data['media_file_id'])) {
+            $media = app(\App\Services\MediaLibraryService::class);
+            $data['image_path'] = $media->attach($media->usable((int) $data['media_file_id'], $request->user()), 'products', 'public', ['image/jpeg', 'image/png', 'image/webp'])['path'];
         }
-        unset($data['image']);
+        unset($data['image'], $data['media_file_id']);
 
         return $data;
     }

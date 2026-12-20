@@ -89,6 +89,12 @@ return [
         'expenses.view'          => ['reports', 'عرض المصاريف', false],
         'expenses.manage'        => ['reports', 'إضافة / حذف المصاريف', true],
 
+        // Media library (folder picker for every image / attachment field)
+        'media.view'             => ['media', 'عرض مكتبة الصور والملفات', false],
+        'media.upload'           => ['media', 'رفع الصور والملفات وإنشاء المجلدات', false],
+        'media.manage'           => ['media', 'إعادة تسمية / حذف الملفات والمجلدات', false],
+        'media.shared'           => ['media', 'إدارة المكتبة المشتركة لكل الفروع', false],
+
         // Settings
         'settings.manage'        => ['settings', 'إعدادات النظام', true],
         'audit.view'             => ['settings', 'سجل الرقابة (العمليات الحساسة)', true],
@@ -107,7 +113,7 @@ return [
         ],
         'branch_manager' => [
             'name' => 'رئيس الفرع', 'level' => 60, 'all_branches' => false,
-            'permissions' => ['*', '!branches.manage', '!settings.manage', '!reports.capital', '!licenses.manage'],
+            'permissions' => ['*', '!branches.manage', '!settings.manage', '!reports.capital', '!licenses.manage', '!media.shared'],
         ],
         'accountant' => [
             'name' => 'محاسب / مخزون', 'level' => 40, 'all_branches' => false,
@@ -119,12 +125,13 @@ return [
                 'reports.sales', 'reports.profit', 'reports.inventory', 'expenses.view', 'expenses.manage',
                 'returns.view', 'returns.purchases', 'cash.view_all',
                 'used.view', 'used.create', 'used.update',
+                'media.view', 'media.upload', 'media.manage',
             ],
         ],
         'cashier' => [
             'name' => 'كاشير / بائع', 'level' => 20, 'all_branches' => false,
             'permissions' => [
-                'products.view', 'inventory.view', 'imei.view', 'used.view',
+                'products.view', 'inventory.view', 'imei.view', 'used.view', 'media.view',
                 'transfers.view',
                 'sales.view', 'sales.create', 'sales.discount', 'sales.credit', 'sales.send_whatsapp', 'sales.hold',
                 'cash.open_close', 'returns.view', 'orders.manage',

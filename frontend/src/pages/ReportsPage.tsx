@@ -13,6 +13,9 @@ import { TextField } from '../components/ui/TextField';
 import type { BranchRow, CapitalBreakdown, CashierOption, ExpenseRow, ExpenseSummary, PaymentMethodsReport, ProductSalesReport, ProfitReport } from '../types/admin';
 import { isoDate, printHtml } from '../utils/print';
 import { a4Report, escHtml } from '../utils/report';
+import { MediaButton } from '../components/media/MediaButton';
+import { AttachmentViewer } from '../components/media/AttachmentViewer';
+import type { MediaPick } from '../types/media';
 
 type Tab = 'capital' | 'profit';
 const plain = (money: Money, n: number) => money.format(n).replace(/[\u2066\u2069]/g, '');
@@ -127,6 +130,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
   const [sold, setSold] = useState<ProductSalesReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<ExpenseRow | null>(null);
   const [adding, setAdding] = useState(false);
   const [tick, setTick] = useState(0);
   const canExp = can('expenses.view');
@@ -292,6 +296,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
                   <li key={e.id} className="eitem">
                     <div><b>{e.title}</b><small>{exp.summary.categories[e.category] ?? e.category} · {METHOD[e.method] ?? e.method} · {e.branch?.name}{e.user ? ` · ${e.user.name}` : ''} · <span dir="ltr">{e.expense_date}</span></small>{e.notes && <small>{e.notes}</small>}</div>
                     <b className="due">{money.format(e.amount)}</b>
+                    {e.has_attachment && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReceipt(e)} aria-label={`إيصال ${e.title}`}>📎 الإيصال</button>}
                     {can('expenses.manage') && <button type="button" className="btn btn--secondary btn--sm" onClick={() => remove(e)} aria-label={`حذف ${e.title}`}>حذف</button>}
                   </li>
                 ))}
@@ -300,6 +305,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
           </section>
         )}
       </div>
+      {receipt && <AttachmentViewer title={`إيصال: ${receipt.title}`} load={() => reportsApi.expenseAttachment(receipt.id)} onClose={() => setReceipt(null)} />}
       {adding && exp && <ExpenseDialog categories={exp.summary.categories} branchId={branchId} onClose={() => setAdding(false)} onSaved={(m) => { setAdding(false); setNotice(m); setTick((x) => x + 1); }} />}
     </>
   );
@@ -309,6 +315,8 @@ function ExpenseDialog({ categories, branchId, onClose, onSaved }: { categories:
   const me = getSession();
   const [branches, setBranches] = useState<BranchRow[]>([]);
   const [f, setF] = useState({ title: '', category: 'other', amount: '', expense_date: isoDate(new Date()), method: 'cash', notes: '', branch_id: branchId || String(me?.branch?.id ?? '') });
+  const [file, setFile] = useState<File | null>(null); // receipt from the device
+  const [libFile, setLibFile] = useState<MediaPick | null>(null); // or from the media library
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -325,7 +333,8 @@ function ExpenseDialog({ categories, branchId, onClose, onSaved }: { categories:
     if (Object.keys(errs).length) return;
     setBusy(true);
     try {
-      await reportsApi.addExpense({ title: f.title.trim(), category: f.category, amount: Number(f.amount), expense_date: f.expense_date, method: f.method, branch_id: Number(f.branch_id), notes: f.notes.trim() || undefined });
+      await reportsApi.addExpense({ title: f.title.trim(), category: f.category, amount: Number(f.amount), expense_date: f.expense_date, method: f.method, branch_id: Number(f.branch_id), notes: f.notes.trim() || undefined,
+        attachment_media_id: libFile?.id }, file);
       onSaved(`تم تسجيل المصروف «${f.title.trim()}»${f.method === 'cash' ? ' — خُصم من الوردية المفتوحة إن وُجدت' : ''}`);
     } catch (err) {
       setApiError((err as ApiError).message);
@@ -358,6 +367,16 @@ function ExpenseDialog({ categories, branchId, onClose, onSaved }: { categories:
         <div className="field"><span className="field__label">طريقة الدفع</span>
           <div className="seg" role="radiogroup">{Object.entries(METHOD).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={f.method === k} className="seg__btn" onClick={() => set('method')(k)}>{l}</button>)}</div></div>
         <TextField id="e_notes" label="ملاحظات" value={f.notes} onChange={set('notes')} optional />
+        <div className="field"><span className="field__label">صورة الإيصال / الفاتورة <span className="field__opt">(اختياري)</span></span>
+          <div className="mfield">
+            <label className="attach">
+              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setLibFile(null); e.target.value = ''; }} />
+              <span className="btn btn--secondary btn--sm">⬆ من الجهاز</span>
+            </label>
+            <MediaButton accept="any" onPick={(l) => { setLibFile(l[0] ?? null); setFile(null); }} />
+          </div>
+          {(file || libFile) && <small className="muted">📎 {file?.name ?? libFile?.name} · <button type="button" className="linkbtn" onClick={() => { setFile(null); setLibFile(null); }}>إزالة</button></small>}
+        </div>
         <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ…">حفظ المصروف</Button>
       </form>
     </Dialog>

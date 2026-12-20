@@ -101,6 +101,16 @@ Route::prefix('v1')->group(function () {
             Route::get('used-devices', [V1\UsedDeviceController::class, 'index'])->middleware(['permission:used.view', 'throttle:search']);
             Route::get('used-devices/counts', [V1\UsedDeviceController::class, 'counts'])->middleware('permission:used.view');
             Route::get('used-devices/{usedDevice}', [V1\UsedDeviceController::class, 'show'])->middleware('permission:used.view');
+            // ---------------------------------------------------------- media library (folder picker)
+            Route::get('media', [V1\MediaLibraryController::class, 'index'])->middleware('permission:media.view');
+            Route::get('media/files/{file}/raw', [V1\MediaLibraryController::class, 'raw'])->middleware('permission:media.view');
+            Route::post('media/folders', [V1\MediaLibraryController::class, 'storeFolder'])->middleware(['permission:media.upload', 'throttle:sensitive']);
+            Route::post('media/files', [V1\MediaLibraryController::class, 'storeFile'])->middleware(['permission:media.upload', 'idempotent', 'throttle:sensitive']);
+            Route::patch('media/folders/{folder}', [V1\MediaLibraryController::class, 'updateFolder'])->middleware('permission:media.manage');
+            Route::delete('media/folders/{folder}', [V1\MediaLibraryController::class, 'destroyFolder'])->middleware('permission:media.manage');
+            Route::patch('media/files/{file}', [V1\MediaLibraryController::class, 'updateFile'])->middleware('permission:media.manage');
+            Route::delete('media/files/{file}', [V1\MediaLibraryController::class, 'destroyFile'])->middleware('permission:media.manage');
+
             Route::post('used-devices', [V1\UsedDeviceController::class, 'store'])->middleware(['permission:used.create', 'idempotent', 'throttle:sensitive']);
             Route::put('used-devices/{usedDevice}', [V1\UsedDeviceController::class, 'update'])->middleware('permission:used.update');
 
@@ -247,6 +257,7 @@ Route::prefix('v1')->group(function () {
             Route::get('expenses', [V1\ExpenseController::class, 'index'])->middleware('permission:expenses.view');
             Route::post('expenses', [V1\ExpenseController::class, 'store'])->middleware(['permission:expenses.manage', 'idempotent', 'throttle:sensitive']);
             Route::delete('expenses/{expense}', [V1\ExpenseController::class, 'destroy'])->middleware('permission:expenses.manage');
+            Route::get('expenses/{expense}/attachment', [V1\ExpenseController::class, 'attachment'])->middleware('permission:expenses.view');
 
             // ---------------------------------------------- license admin (owner only)
             Route::prefix('license-admin')->middleware('permission:licenses.manage')->group(function () {

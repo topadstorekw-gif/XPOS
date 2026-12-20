@@ -136,6 +136,32 @@ export async function requestBlob(path: string): Promise<Blob> {
   throw error;
 }
 
+/**
+ * Multipart upload with a progress callback (0–100): XMLHttpRequest, because fetch has no upload progress.
+ * Always sends an Idempotency-Key, so a retry after a dropped connection never stores the file twice.
+ */
+export function uploadWithProgress<T>(path: string, form: FormData, onProgress: (pct: number) => void, idempotencyKey = newKey()): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE_URL}${path}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Idempotency-Key', idempotencyKey);
+    const token = getToken();
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onerror = () => reject(new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error'));
+    xhr.onload = () => {
+      let json: (ApiSuccess<T> | ApiFailure) | null = null;
+      try { json = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status >= 200 && xhr.status < 300 && json && json.success) { onProgress(100); resolve((json as ApiSuccess<T>).data); return; }
+      const error = toApiError(xhr.status, json as ApiFailure | null);
+      if (error.isLocked) window.dispatchEvent(new CustomEvent<LicenseLockDetail>(LICENSE_LOCK_EVENT, { detail: { reason: 'license_locked', message: error.message } }));
+      reject(error);
+    };
+    xhr.send(form);
+  });
+}
+
 function toApiError(status: number, json: ApiFailure | null): ApiError {
   // Laravel validation: { errors: { field: ["msg"] } } → first message per field
   const fieldErrors: Record<string, string> = {};

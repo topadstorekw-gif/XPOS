@@ -9,18 +9,28 @@ interface Props {
   xl?: boolean;
 }
 
+/** Open dialogs, oldest first: Esc closes only the top one (a picker over a form keeps the form). */
+const stack: string[] = [];
+
 /** Bordered modal sheet (bottom sheet on phones). Esc / backdrop closes. */
 export function Dialog({ title, onClose, children, footer, wide, xl }: Props) {
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
+    stack.push(id);
     const box = ref.current;
     (box?.querySelector<HTMLElement>('[data-autofocus]') ?? box?.querySelector<HTMLElement>('input, select, button:not(.dialog__close)'))?.focus({ preventScroll: true });
+    return () => { const i = stack.lastIndexOf(id); if (i >= 0) stack.splice(i, 1); };
+  }, [id]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && stack[stack.length - 1] === id) { e.stopPropagation(); close.current(); } };
+    window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [id]);
 
   return (
     <div className="dialog" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
