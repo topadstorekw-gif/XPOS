@@ -5,11 +5,16 @@
   $hasLineDiscount = $invoice->items->contains(fn ($i) => (float) $i->discount > 0);
 @endphp
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+@php
+  $rtl = app()->getLocale() !== 'en';
+  $start = $rtl ? 'right' : 'left';
+  $end = $rtl ? 'left' : 'right';
+@endphp
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>فاتورة {{ $invoice->number }} — {{ $company['name'] }}</title>
+<title>{{ __('فاتورة') }} {{ $invoice->number }} — {{ $company['name'] }}</title>
 <style>
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -33,7 +38,7 @@
   .r-title { margin: 4px 0; padding: 3px 0; border: 1.5px solid #000; text-align: center; font-weight: 800; font-size: 13px; letter-spacing: .3px; }
   .kv { display: flex; justify-content: space-between; gap: 8px; }
   .kv > :first-child { color: #333; }
-  .kv > :last-child { font-weight: 700; text-align: left; }
+  .kv > :last-child { font-weight: 700; text-align: {{ $end }}; }
   .item { padding: 5px 0; border-bottom: 1px dotted #555; }
   .item:last-child { border-bottom: 0; }
   .item-name { font-weight: 800; font-size: 13px; }
@@ -62,7 +67,7 @@
   .brand h1 { font-size: 21px; font-weight: 800; line-height: 1.2; }
   .brand p { color: #444; font-size: 12px; }
   .doc { display: flex; gap: 12px; align-items: flex-start; }
-  .doc-info { text-align: left; }
+  .doc-info { text-align: {{ $end }}; }
   .doc-title { display: inline-block; padding: 3px 12px; background: #131921; color: #fff; font-size: 15px; font-weight: 800; border-radius: 4px; }
   .doc-no { margin-top: 6px; font-size: 15px; font-weight: 800; }
   .doc .barcode { width: 210px; margin-top: 6px; }
@@ -80,7 +85,7 @@
   .lines thead th { background: #131921; color: #fff; font-weight: 700; padding: 7px 8px; border: 1px solid #131921; text-align: start; }
   .lines td { padding: 7px 8px; border: 1px solid #c4c9c9; vertical-align: top; }
   .lines tbody tr:nth-child(even) td { background: #f7fafa; }
-  .lines .n { text-align: left; white-space: nowrap; }
+  .lines .n { text-align: {{ $end }}; white-space: nowrap; }
   .lines .c { text-align: center; width: 34px; }
   .prod { font-weight: 700; }
   .meta { color: #565959; font-size: 11px; }
@@ -114,18 +119,18 @@
     @if ($company['phone'])<p class="r-sub ltr">{{ $company['phone'] }}</p>@endif
   </div>
   @if ($header)<p class="r-extra">{{ $header }}</p>@endif
-  <p class="r-title">فاتورة مبيعات</p>
-  @if ($voided)<p class="voided">*** فاتورة ملغاة ***</p>@endif
+  <p class="r-title">{{ __('فاتورة مبيعات') }}</p>
+  @if ($voided)<p class="voided">{{ __('*** فاتورة ملغاة ***') }}</p>@endif
 
-  <div class="kv"><span>رقم الفاتورة</span><span class="ltr">{{ $invoice->number }}</span></div>
-  <div class="kv"><span>التاريخ</span><span class="ltr">{{ $invoice->created_at->format('Y-m-d  H:i') }}</span></div>
-  <div class="kv"><span>الكاشير</span><span>{{ $invoice->user?->name }}</span></div>
-  <div class="kv"><span>نوع الطلب</span><span>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</span></div>
+  <div class="kv"><span>{{ __('رقم الفاتورة') }}</span><span class="ltr">{{ $invoice->number }}</span></div>
+  <div class="kv"><span>{{ __('التاريخ') }}</span><span class="ltr">{{ $invoice->created_at->format('Y-m-d  H:i') }}</span></div>
+  <div class="kv"><span>{{ __('الكاشير') }}</span><span>{{ $invoice->user?->name }}</span></div>
+  <div class="kv"><span>{{ __('نوع الطلب') }}</span><span>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</span></div>
   @if ($invoice->customer)
-    <div class="kv"><span>العميل</span><span>{{ $invoice->customer->name }}</span></div>
-    @if ($invoice->customer->phone)<div class="kv"><span>الهاتف</span><span class="ltr">{{ $invoice->customer->phone }}</span></div>@endif
+    <div class="kv"><span>{{ __('العميل') }}</span><span>{{ $invoice->customer->name }}</span></div>
+    @if ($invoice->customer->phone)<div class="kv"><span>{{ __('الهاتف') }}</span><span class="ltr">{{ $invoice->customer->phone }}</span></div>@endif
   @endif
-  @if ($invoice->delivery_address)<div class="kv"><span>العنوان</span><span>{{ $invoice->delivery_address }}</span></div>@endif
+  @if ($invoice->delivery_address)<div class="kv"><span>{{ __('العنوان') }}</span><span>{{ $invoice->delivery_address }}</span></div>@endif
 
   <hr class="sep sep--solid">
   @foreach ($invoice->items as $item)
@@ -135,36 +140,36 @@
         <span class="ltr">{{ (float) $item->quantity }} × {{ $money($item->unit_price) }}</span>
         <b class="ltr">{{ $money($item->line_total) }}</b>
       </div>
-      @if ((float) $item->discount > 0)<div class="item-row"><span>خصم</span><span class="ltr">-{{ $money($item->discount) }}</span></div>@endif
+      @if ((float) $item->discount > 0)<div class="item-row"><span>{{ __('خصم') }}</span><span class="ltr">-{{ $money($item->discount) }}</span></div>@endif
       @if ($item->imei)
         <span class="imei ltr">IMEI1 {{ $item->imei->imei }}</span>
         @if ($item->imei->imei2)<br><span class="imei ltr">IMEI2 {{ $item->imei->imei2 }}</span>@endif
         @if ($item->imei->serial)<br><span class="imei ltr">S/N {{ $item->imei->serial }}</span>@endif
       @endif
-      @if (($item->product->condition ?? 'new') === 'used')<div class="item-row"><span>جهاز مستعمل</span></div>@endif
-      @if ($item->warranty_days)<div class="item-row"><span>الضمان {{ $item->warranty_days }} يوم</span><span>حتى <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span></span></div>@endif
+      @if (($item->product->condition ?? 'new') === 'used')<div class="item-row"><span>{{ __('جهاز مستعمل') }}</span></div>@endif
+      @if ($item->warranty_days)<div class="item-row"><span>{{ __('الضمان') }} {{ $item->warranty_days }} {{ __('يوم') }}</span><span>{{ __('حتى') }} <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span></span></div>@endif
     </div>
   @endforeach
   <hr class="sep sep--solid">
 
-  <div class="kv"><span>المجموع</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
-  @if ($hasDiscount)<div class="kv"><span>الخصم</span><span class="ltr">-{{ $money($invoice->discount) }}</span></div>@endif
-  <div class="grand"><span>الإجمالي {{ $currency }}</span><span class="ltr">{{ $money($invoice->total) }}</span></div>
+  <div class="kv"><span>{{ __('المجموع') }}</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
+  @if ($hasDiscount)<div class="kv"><span>{{ __('الخصم') }}</span><span class="ltr">-{{ $money($invoice->discount) }}</span></div>@endif
+  <div class="grand"><span>{{ __('الإجمالي') }} {{ $currency }}</span><span class="ltr">{{ $money($invoice->total) }}</span></div>
 
   <div class="pay">
     @forelse ($payments as $p)
       <div class="kv"><span>{{ $methods[$p->method] ?? $p->method }}</span><span class="ltr">{{ $money($p->amount) }}</span></div>
     @empty
-      <div class="kv"><span>الدفع</span><span>آجل</span></div>
+      <div class="kv"><span>{{ __('الدفع') }}</span><span>{{ __('آجل') }}</span></div>
     @endforelse
-    <div class="kv"><span>المدفوع</span><span class="ltr">{{ $money($invoice->paid_amount) }}</span></div>
+    <div class="kv"><span>{{ __('المدفوع') }}</span><span class="ltr">{{ $money($invoice->paid_amount) }}</span></div>
   </div>
   @if ((float) $invoice->due_amount > 0)
-    <div class="due kv"><span>المتبقي (آجل)</span><span class="ltr">{{ $money($invoice->due_amount) }} {{ $currency }}</span></div>
+    <div class="due kv"><span>{{ __('المتبقي (آجل)') }}</span><span class="ltr">{{ $money($invoice->due_amount) }} {{ $currency }}</span></div>
   @endif
 
   <div class="r-foot">
-    <p><b>شكراً لتسوقكم معنا</b></p>
+    <p><b>{{ __('شكراً لتسوقكم معنا') }}</b></p>
     <p class="r-terms">{{ $terms }}</p>
     @if ($footer)<p class="r-extra">{{ $footer }}</p>@endif
   </div>
@@ -185,34 +190,34 @@
       </div>
       <div class="doc">
         <div class="doc-info">
-          <span class="doc-title">فاتورة مبيعات</span>
+          <span class="doc-title">{{ __('فاتورة مبيعات') }}</span>
           <p class="doc-no ltr">{{ $invoice->number }}</p>
           <div class="barcode">{!! $barcode !!}</div>
           @unless ($voided)<span class="status status--{{ $invoice->payment_status }}">{{ $statuses[$invoice->payment_status] ?? '' }}</span>@endunless
         </div>
-        @if ($showQr)<div class="qr" title="رابط الفاتورة">{!! $qr !!}</div>@endif
+        @if ($showQr)<div class="qr" title="{{ __('رابط الفاتورة') }}">{!! $qr !!}</div>@endif
       </div>
     </header>
     @if ($header)<p style="margin:8px 0;text-align:center;white-space:pre-line">{{ $header }}</p>@endif
-    @if ($voided)<p class="voided">فاتورة ملغاة @if ($invoice->void_reason) — {{ $invoice->void_reason }}@endif</p>@endif
+    @if ($voided)<p class="voided">{{ __('فاتورة ملغاة') }} @if ($invoice->void_reason) — {{ $invoice->void_reason }}@endif</p>@endif
 
     <section class="boxes">
       <div class="box">
-        <h3>بيانات العميل</h3>
+        <h3>{{ __('بيانات العميل') }}</h3>
         <dl>
-          <dt>الاسم</dt><dd>{{ $invoice->customer?->name ?? 'عميل نقدي' }}</dd>
-          <dt>الهاتف</dt><dd class="ltr" style="text-align:right">{{ $invoice->customer?->phone ?? '—' }}</dd>
-          <dt>نوع الطلب</dt><dd>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</dd>
-          @if ($invoice->delivery_address)<dt>العنوان</dt><dd>{{ $invoice->delivery_address }}</dd>@endif
+          <dt>{{ __('الاسم') }}</dt><dd>{{ $invoice->customer?->name ?? __('عميل نقدي') }}</dd>
+          <dt>{{ __('الهاتف') }}</dt><dd class="ltr" style="text-align:{{ $start }}">{{ $invoice->customer?->phone ?? '—' }}</dd>
+          <dt>{{ __('نوع الطلب') }}</dt><dd>{{ $orderTypes[$invoice->order_type] ?? $invoice->order_type }}</dd>
+          @if ($invoice->delivery_address)<dt>{{ __('العنوان') }}</dt><dd>{{ $invoice->delivery_address }}</dd>@endif
         </dl>
       </div>
       <div class="box">
-        <h3>بيانات الفاتورة</h3>
+        <h3>{{ __('بيانات الفاتورة') }}</h3>
         <dl>
-          <dt>التاريخ</dt><dd class="ltr" style="text-align:right">{{ $invoice->created_at->format('Y-m-d') }}</dd>
-          <dt>الوقت</dt><dd class="ltr" style="text-align:right">{{ $invoice->created_at->format('H:i') }}</dd>
-          <dt>الكاشير</dt><dd>{{ $invoice->user?->name }}</dd>
-          <dt>مصدر البيع</dt><dd>{{ $sources[$invoice->source] ?? $invoice->source }}</dd>
+          <dt>{{ __('التاريخ') }}</dt><dd class="ltr" style="text-align:{{ $start }}">{{ $invoice->created_at->format('Y-m-d') }}</dd>
+          <dt>{{ __('الوقت') }}</dt><dd class="ltr" style="text-align:{{ $start }}">{{ $invoice->created_at->format('H:i') }}</dd>
+          <dt>{{ __('الكاشير') }}</dt><dd>{{ $invoice->user?->name }}</dd>
+          <dt>{{ __('مصدر البيع') }}</dt><dd>{{ $sources[$invoice->source] ?? $invoice->source }}</dd>
         </dl>
       </div>
     </section>
@@ -220,9 +225,9 @@
     <table class="lines">
       <thead>
         <tr>
-          <th class="c">#</th><th>المنتج</th><th class="n">الكمية</th><th class="n">سعر الوحدة</th>
-          @if ($hasLineDiscount)<th class="n">الخصم</th>@endif
-          <th class="n">الإجمالي ({{ $currency }})</th>
+          <th class="c">#</th><th>{{ __('المنتج') }}</th><th class="n">{{ __('الكمية') }}</th><th class="n">{{ __('سعر الوحدة') }}</th>
+          @if ($hasLineDiscount)<th class="n">{{ __('الخصم') }}</th>@endif
+          <th class="n">{{ __('الإجمالي (:currency)', ['currency' => $currency]) }}</th>
         </tr>
       </thead>
       <tbody>
@@ -231,12 +236,12 @@
           <td class="c">{{ $i + 1 }}</td>
           <td>
             <div class="prod">{{ $item->product->name }}</div>
-            @if ($item->product->barcode || $item->product->sku)<div class="meta ltr" style="text-align:right">{{ $item->product->sku ?: $item->product->barcode }}</div>@endif
+            @if ($item->product->barcode || $item->product->sku)<div class="meta ltr" style="text-align:{{ $start }}">{{ $item->product->sku ?: $item->product->barcode }}</div>@endif
             @if ($item->imei)
               <div class="imeis"><span class="imei ltr">IMEI1 {{ $item->imei->imei }}</span>@if ($item->imei->imei2)<span class="imei ltr">IMEI2 {{ $item->imei->imei2 }}</span>@endif @if ($item->imei->serial)<span class="imei ltr">S/N {{ $item->imei->serial }}</span>@endif</div>
             @endif
             @if (($item->product->condition ?? 'new') === 'used' || $item->warranty_days)
-              <div class="meta">@if (($item->product->condition ?? 'new') === 'used')جهاز مستعمل @endif @if ($item->warranty_days)· الضمان {{ $item->warranty_days }} يوم حتى <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span>@endif</div>
+              <div class="meta">@if (($item->product->condition ?? 'new') === 'used'){{ __('جهاز مستعمل') }} @endif @if ($item->warranty_days){{ __('· الضمان') }} {{ $item->warranty_days }} {{ __('يوم حتى') }} <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span>@endif</div>
             @endif
           </td>
           <td class="n ltr">{{ (float) $item->quantity }}</td>
@@ -250,30 +255,30 @@
 
     <section class="bottom">
       <div class="paybox">
-        <h3>طريقة الدفع</h3>
+        <h3>{{ __('طريقة الدفع') }}</h3>
         @forelse ($payments as $p)
           <div class="row"><span>{{ $methods[$p->method] ?? $p->method }}@if ($p->reference) <span class="meta ltr">({{ $p->reference }})</span>@endif</span><span class="ltr">{{ $money($p->amount) }} {{ $currency }}</span></div>
         @empty
-          <div class="row"><span>آجل على حساب العميل</span><span></span></div>
+          <div class="row"><span>{{ __('آجل على حساب العميل') }}</span><span></span></div>
         @endforelse
       </div>
       <div class="sum">
-        <div class="row"><span>المجموع الفرعي</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
-        <div class="row"><span>الخصم</span><span class="ltr">{{ $hasDiscount ? '-'.$money($invoice->discount) : $money(0) }}</span></div>
-        <div class="row grand"><span>الإجمالي النهائي</span><span class="ltr">{{ $money($invoice->total) }} {{ $currency }}</span></div>
-        <div class="row"><span>المبلغ المدفوع</span><span class="ltr">{{ $money($invoice->paid_amount) }}</span></div>
-        <div class="row {{ (float) $invoice->due_amount > 0 ? 'due' : '' }}"><span>المتبقي / المستحق</span><span class="ltr">{{ $money($invoice->due_amount) }}</span></div>
+        <div class="row"><span>{{ __('المجموع الفرعي') }}</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
+        <div class="row"><span>{{ __('الخصم') }}</span><span class="ltr">{{ $hasDiscount ? '-'.$money($invoice->discount) : $money(0) }}</span></div>
+        <div class="row grand"><span>{{ __('الإجمالي النهائي') }}</span><span class="ltr">{{ $money($invoice->total) }} {{ $currency }}</span></div>
+        <div class="row"><span>{{ __('المبلغ المدفوع') }}</span><span class="ltr">{{ $money($invoice->paid_amount) }}</span></div>
+        <div class="row {{ (float) $invoice->due_amount > 0 ? 'due' : '' }}"><span>{{ __('المتبقي / المستحق') }}</span><span class="ltr">{{ $money($invoice->due_amount) }}</span></div>
       </div>
     </section>
 
     <footer class="ftr">
       <div>
-        <p class="thanks">شكراً لتعاملكم مع {{ $company['name'] }}</p>
-        <h4>سياسة الاستبدال والاسترجاع</h4>
+        <p class="thanks">{{ __('شكراً لتعاملكم مع') }} {{ $company['name'] }}</p>
+        <h4>{{ __('سياسة الاستبدال والاسترجاع') }}</h4>
         <p>{{ $terms }}</p>
         @if ($footer)<p style="white-space:pre-line">{{ $footer }}</p>@endif
       </div>
-      <div class="sign">توقيع المستلم<span></span></div>
+      <div class="sign">{{ __('توقيع المستلم') }}<span></span></div>
     </footer>
   </div>
 @endif

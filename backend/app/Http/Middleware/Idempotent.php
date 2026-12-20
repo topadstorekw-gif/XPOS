@@ -25,7 +25,7 @@ class Idempotent
             return $next($request);
         }
         if (strlen($key) > 100) {
-            return $this->error('idempotency_key_invalid', 'مفتاح Idempotency-Key طويل جداً', 422);
+            return $this->error('idempotency_key_invalid', __('مفتاح Idempotency-Key طويل جداً'), 422);
         }
 
         $route = $request->method().' '.($request->route()?->uri() ?? $request->path());
@@ -36,13 +36,13 @@ class Idempotent
         } catch (QueryException) {
             $row = IdempotencyKey::query()->where('user_id', $user->id)->where('key', $key)->first();
             if (! $row) {
-                return $this->error('request_in_progress', 'الطلب قيد التنفيذ', 409);
+                return $this->error('request_in_progress', __('الطلب قيد التنفيذ'), 409);
             }
             if ($row->request_hash !== $hash) {
-                return $this->error('idempotency_key_reused', 'مفتاح Idempotency-Key مستخدم لطلب مختلف', 422);
+                return $this->error('idempotency_key_reused', __('مفتاح Idempotency-Key مستخدم لطلب مختلف'), 422);
             }
             if ($row->status_code === null) {
-                return $this->error('request_in_progress', 'نفس الطلب ما زال قيد التنفيذ — انتظر النتيجة', 409);
+                return $this->error('request_in_progress', __('نفس الطلب ما زال قيد التنفيذ — انتظر النتيجة'), 409);
             }
 
             return response($row->response, $row->status_code)

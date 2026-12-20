@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/modules.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 /// Icon tile with a solid border and a coloured icon square.
 class ModuleTile extends StatelessWidget {
@@ -42,7 +43,7 @@ class ModuleTile extends StatelessWidget {
                   ),
                   SizedBox(height: large ? 12 : 10),
                   Text(
-                    module.label,
+                    tr(module.label),
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

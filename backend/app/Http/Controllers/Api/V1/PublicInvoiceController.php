@@ -14,7 +14,7 @@ class PublicInvoiceController extends Controller
     public function show(string $token)
     {
         $invoice = SaleInvoice::query()->where('public_token', $token)
-            ->with('branch:id,name,phone,address', 'customer:id,name', 'items.product:id,name', 'items.imei:id,imei', 'payments:id,sale_invoice_id,method,amount')
+            ->with('branch:id,name,phone,address', 'customer:id,name', 'items.product:id,name,name_en', 'items.imei:id,imei', 'payments:id,sale_invoice_id,method,amount')
             ->firstOrFail();
 
         return $this->ok([
@@ -44,8 +44,10 @@ class PublicInvoiceController extends Controller
     public function page(Request $request, string $token, LicenseService $license, InvoiceDocumentService $documents)
     {
         if (! $license->state()['valid']) {
-            return response('<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><body style="font-family:system-ui;padding:24px">'
-                .'<h1>تم إيقاف النظام</h1><p>يرجى التواصل مع المتجر. (LICENSE_LOCKED)</p></body></html>', 423, ['Content-Type' => 'text/html; charset=UTF-8']);
+            $l = app()->getLocale();
+
+            return response('<!DOCTYPE html><html lang="'.$l.'" dir="'.($l === 'en' ? 'ltr' : 'rtl').'"><meta charset="utf-8"><body style="font-family:system-ui;padding:24px">'
+                .'<h1>'.e(__('تم إيقاف النظام')).'</h1><p>'.e(__('يرجى التواصل مع المتجر.')).' (LICENSE_LOCKED)</p></body></html>', 423, ['Content-Type' => 'text/html; charset=UTF-8']);
         }
 
         $invoice = SaleInvoice::query()->where('public_token', $token)->firstOrFail();

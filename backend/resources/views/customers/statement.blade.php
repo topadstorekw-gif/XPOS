@@ -3,11 +3,16 @@
   $tz = config('app.timezone');
 @endphp
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+@php
+  $rtl = app()->getLocale() !== 'en';
+  $start = $rtl ? 'right' : 'left';
+  $end = $rtl ? 'left' : 'right';
+@endphp
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>كشف حساب {{ $customer->name }} — {{ $company['name'] }}</title>
+<title>{{ __('كشف حساب') }} {{ $customer->name }} — {{ $company['name'] }}</title>
 <style>
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -36,7 +41,7 @@
   th { background: #0f1111; color: #fff; padding: 6px 8px; text-align: start; font-size: 11.5px; }
   td { padding: 6px 8px; border-top: 1px solid #d5d9d9; vertical-align: top; }
   tbody tr:nth-child(even) td { background: #f7fafa; }
-  .num { text-align: left; white-space: nowrap; }
+  .num { text-align: {{ $end }}; white-space: nowrap; }
   .open td { font-weight: 700; background: #f0f2f2 !important; }
   .foot { margin-top: 14px; display: flex; justify-content: space-between; color: #565959; font-size: 11px; }
 </style>
@@ -48,41 +53,41 @@
       @if ($company['address'])<p class="muted">{{ $company['address'] }}</p>@endif
       @if ($company['phone'])<p class="muted ltr">{{ $company['phone'] }}</p>@endif
     </div>
-    <div style="text-align:left">
-      <span class="chip">كشف حساب عميل</span>
-      <p class="muted" style="margin-top:6px">الفترة: {{ $from ?: 'من البداية' }} — {{ $to ?: now($tz)->toDateString() }}</p>
+    <div style="text-align:{{ $end }}">
+      <span class="chip">{{ __('كشف حساب عميل') }}</span>
+      <p class="muted" style="margin-top:6px">{{ __('الفترة:') }} {{ $from ?: __('من البداية') }} — {{ $to ?: now($tz)->toDateString() }}</p>
     </div>
   </header>
 
   <section class="boxes">
     <div class="box">
-      <h2>بيانات العميل</h2>
-      <div class="kv"><span class="muted">الاسم</span><b>{{ $customer->name }}</b></div>
-      <div class="kv"><span class="muted">الجوال</span><b class="ltr">{{ $customer->phone ?: '—' }}</b></div>
-      @if ($customer->phone_alt)<div class="kv"><span class="muted">الهاتف</span><b class="ltr">{{ $customer->phone_alt }}</b></div>@endif
-      @if ($customer->address)<div class="kv"><span class="muted">العنوان</span><b>{{ $customer->address }}</b></div>@endif
+      <h2>{{ __('بيانات العميل') }}</h2>
+      <div class="kv"><span class="muted">{{ __('الاسم') }}</span><b>{{ $customer->name }}</b></div>
+      <div class="kv"><span class="muted">{{ __('الجوال') }}</span><b class="ltr">{{ $customer->phone ?: '—' }}</b></div>
+      @if ($customer->phone_alt)<div class="kv"><span class="muted">{{ __('الهاتف') }}</span><b class="ltr">{{ $customer->phone_alt }}</b></div>@endif
+      @if ($customer->address)<div class="kv"><span class="muted">{{ __('العنوان') }}</span><b>{{ $customer->address }}</b></div>@endif
     </div>
     <div class="box">
-      <h2>الحساب</h2>
-      <div class="kv"><span class="muted">الفرع المسجل</span><b>{{ $customer->branch?->name ?? '—' }}</b></div>
-      <div class="kv"><span class="muted">الحد الائتماني</span><b class="ltr">{{ $customer->credit_limit !== null ? $money($customer->credit_limit).' '.$currency : 'غير محدد' }}</b></div>
-      <div class="kv"><span class="muted">تاريخ الكشف</span><b class="ltr">{{ now($tz)->format('Y-m-d H:i') }}</b></div>
+      <h2>{{ __('الحساب') }}</h2>
+      <div class="kv"><span class="muted">{{ __('الفرع المسجل') }}</span><b>{{ $customer->branch?->name ?? '—' }}</b></div>
+      <div class="kv"><span class="muted">{{ __('الحد الائتماني') }}</span><b class="ltr">{{ $customer->credit_limit !== null ? $money($customer->credit_limit).' '.$currency : __('غير محدد') }}</b></div>
+      <div class="kv"><span class="muted">{{ __('تاريخ الكشف') }}</span><b class="ltr">{{ now($tz)->format('Y-m-d H:i') }}</b></div>
     </div>
   </section>
 
   <section class="sum">
-    <div><span>الرصيد الافتتاحي</span><b class="ltr">{{ $money($s['opening_balance']) }}</b></div>
-    <div><span>مدين (فواتير)</span><b class="ltr">{{ $money($s['total_debit']) }}</b></div>
-    <div><span>دائن (دفعات ومرتجعات)</span><b class="ltr">{{ $money($s['total_credit']) }}</b></div>
-    <div class="due"><span>الرصيد المستحق ({{ $currency }})</span><b class="ltr">{{ $money($s['closing_balance']) }}</b></div>
+    <div><span>{{ __('الرصيد الافتتاحي') }}</span><b class="ltr">{{ $money($s['opening_balance']) }}</b></div>
+    <div><span>{{ __('مدين (فواتير)') }}</span><b class="ltr">{{ $money($s['total_debit']) }}</b></div>
+    <div><span>{{ __('دائن (دفعات ومرتجعات)') }}</span><b class="ltr">{{ $money($s['total_credit']) }}</b></div>
+    <div class="due"><span>{{ __('الرصيد المستحق (:currency)', ['currency' => $currency]) }}</span><b class="ltr">{{ $money($s['closing_balance']) }}</b></div>
   </section>
 
   <table>
     <thead>
-      <tr><th>التاريخ</th><th>البيان</th><th>المرجع</th><th class="num">مدين</th><th class="num">دائن</th><th class="num">الرصيد</th></tr>
+      <tr><th>{{ __('التاريخ') }}</th><th>{{ __('البيان') }}</th><th>{{ __('المرجع') }}</th><th class="num">{{ __('مدين') }}</th><th class="num">{{ __('دائن') }}</th><th class="num">{{ __('الرصيد') }}</th></tr>
     </thead>
     <tbody>
-      <tr class="open"><td colspan="5">رصيد افتتاحي</td><td class="num">{{ $money($s['opening_balance']) }}</td></tr>
+      <tr class="open"><td colspan="5">{{ __('رصيد افتتاحي') }}</td><td class="num">{{ $money($s['opening_balance']) }}</td></tr>
       @forelse ($s['entries'] as $e)
         <tr>
           <td class="ltr nowrap">{{ $e->created_at->setTimezone($tz)->format('Y-m-d H:i') }}</td>
@@ -93,14 +98,14 @@
           <td class="num"><b>{{ $money($e->balance_after) }}</b></td>
         </tr>
       @empty
-        <tr><td colspan="6" class="muted" style="text-align:center">لا توجد حركات في هذه الفترة</td></tr>
+        <tr><td colspan="6" class="muted" style="text-align:center">{{ __('لا توجد حركات في هذه الفترة') }}</td></tr>
       @endforelse
     </tbody>
   </table>
 
   <footer class="foot">
-    <span>طُبع بواسطة: {{ $by }}</span>
-    <span>الرصيد الموجب = مستحق على العميل</span>
+    <span>{{ __('طُبع بواسطة:') }} {{ $by }}</span>
+    <span>{{ __('الرصيد الموجب = مستحق على العميل') }}</span>
   </footer>
 </body>
 </html>

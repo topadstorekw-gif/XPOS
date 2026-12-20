@@ -12,6 +12,7 @@ import { TextField } from '../components/ui/TextField';
 import type { FieldErrors } from '../types/api';
 import type { AuthSession } from '../types/auth';
 import { validateLogin, type LoginField, type LoginForm } from '../validation/login';
+import { tt } from '../i18n';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -62,7 +63,7 @@ export function LoginPage() {
       setSession(s);
       navigate('/apps', { replace: true });
     } catch (err) {
-      const apiErr = err instanceof ApiError ? err : new ApiError('حدث خطأ غير متوقع', 0, 'unknown');
+      const apiErr = err instanceof ApiError ? err : new ApiError(tt("حدث خطأ غير متوقع"), 0, 'unknown');
       // Wrong credentials come back as a validation error on "username": show it once, at the top
       if (apiErr.status === 422 && apiErr.fieldErrors.password) {
         setErrors({ password: apiErr.fieldErrors.password });
@@ -78,23 +79,23 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="تسجيل الدخول"
-      subtitle="أدخل بياناتك للدخول إلى النظام"
-      switchTo={{ prompt: 'أول مرة تستخدم XPOS؟', to: '/setup', label: 'تسجيل شركة جديدة' }}
+      title={tt("تسجيل الدخول")}
+      subtitle={tt("أدخل بياناتك للدخول إلى النظام")}
+      switchTo={{ prompt: tt("أول مرة تستخدم XPOS؟"), to: '/setup', label: tt("تسجيل شركة جديدة") }}
     >
       <form className="form" onSubmit={onSubmit} noValidate>
-        {justSetUp && <Alert tone="success">تم إنشاء حساب الشركة. سجّل دخولك الآن.</Alert>}
+        {justSetUp && <Alert tone="success">{tt("تم إنشاء حساب الشركة. سجّل دخولك الآن.")}</Alert>}
 
         {formError && (
-          <Alert tone={formError.isLicense ? 'warning' : 'error'} title={formError.isLicense ? 'مشكلة في الترخيص' : undefined}>
-            {formError.status === 422 ? 'بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.' : formError.message}
+          <Alert tone={formError.isLicense ? 'warning' : 'error'} title={formError.isLicense ? tt("مشكلة في الترخيص") : undefined}>
+            {formError.status === 422 ? tt("بيانات الدخول غير صحيحة. تأكد من اسم المستخدم وكلمة المرور.") : formError.message}
           </Alert>
         )}
 
         <TextField
           ref={usernameRef}
           id="username"
-          label="البريد الإلكتروني أو اسم المستخدم أو رقم الهاتف"
+          label={tt("البريد الإلكتروني أو اسم المستخدم أو رقم الهاتف")}
           value={form.username}
           onChange={update('username')}
           error={errors.username}
@@ -108,7 +109,7 @@ export function LoginPage() {
 
         <PasswordField
           id="password"
-          label="كلمة المرور"
+          label={tt("كلمة المرور")}
           value={form.password}
           onChange={update('password')}
           error={errors.password}
@@ -116,8 +117,8 @@ export function LoginPage() {
           autoComplete="current-password"
         />
 
-        <Button type="submit" block loading={submitting} loadingText="جارٍ تسجيل الدخول…">
-          تسجيل الدخول
+        <Button type="submit" block loading={submitting} loadingText={tt("جارٍ تسجيل الدخول…")}>
+          {tt("تسجيل الدخول")}
         </Button>
       </form>
     </AuthLayout>

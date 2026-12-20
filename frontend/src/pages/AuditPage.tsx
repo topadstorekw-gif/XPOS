@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { auditApi } from '../api/ops';
 import { AppHeader } from '../components/layout/AppHeader';
 import type { AuditRow } from '../types/ops';
+import { tt } from '../i18n';
 
 const fmt = (s: string) => new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'medium' });
 const show = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v, null, 1) : String(v));
@@ -21,36 +22,36 @@ export function AuditPage() {
 
   return (
     <div className="app">
-      <AppHeader title="سجل الرقابة" back={<Link to="/apps" className="appbar__back" aria-label="رجوع للتطبيقات">→</Link>} />
+      <AppHeader title={tt("سجل الرقابة")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
       <main className="sales">
-        <p className="muted">سجل غير قابل للتعديل أو الحذف: كل عملية حساسة مع القيمة قبل وبعد، المستخدم، الفرع والوقت.</p>
+        <p className="muted">{tt("سجل غير قابل للتعديل أو الحذف: كل عملية حساسة مع القيمة قبل وبعد، المستخدم، الفرع والوقت.")}</p>
         <div className="rbar">
-          <div className="field"><label className="field__label" htmlFor="au_a">العملية</label>
+          <div className="field"><label className="field__label" htmlFor="au_a">{tt("العملية")}</label>
             <select id="au_a" className="input" value={action} onChange={(e) => { setAction(e.target.value); setP(1); }}>
-              <option value="">كل العمليات الحساسة</option>{Object.entries(actions).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              <option value="">{tt("كل العمليات الحساسة")}</option>{Object.entries(actions).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select></div>
-          <div className="field"><label className="field__label" htmlFor="au_f">من</label><input id="au_f" className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setP(1); }} /></div>
-          <div className="field"><label className="field__label" htmlFor="au_t">إلى</label><input id="au_t" className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setP(1); }} /></div>
+          <div className="field"><label className="field__label" htmlFor="au_f">{tt("من")}</label><input id="au_f" className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setP(1); }} /></div>
+          <div className="field"><label className="field__label" htmlFor="au_t">{tt("إلى")}</label><input id="au_t" className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setP(1); }} /></div>
         </div>
         <div className="tscroll"><table className="stable stable--always">
-          <thead><tr><th>الوقت</th><th>العملية</th><th>المستخدم</th><th>الفرع</th><th>قبل</th><th>بعد</th><th></th></tr></thead>
+          <thead><tr><th>{tt("الوقت")}</th><th>{tt("العملية")}</th><th>{tt("المستخدم")}</th><th>{tt("الفرع")}</th><th>{tt("قبل")}</th><th>{tt("بعد")}</th><th></th></tr></thead>
           <tbody>{res?.data.map((r) => (
             <tr key={r.id}>
               <td>{fmt(r.created_at)}</td><td><b>{actions[r.action] ?? r.action}</b><small className="mono" dir="ltr">{r.subject_type?.split('\\').pop()} #{r.subject_id}</small></td>
-              <td>{r.user?.name ?? 'النظام'}</td><td>{r.branch?.name ?? '—'}</td>
+              <td>{r.user?.name ?? tt("النظام")}</td><td>{r.branch?.name ?? '—'}</td>
               <td className="audit__val">{show(r.properties?.before)}</td><td className="audit__val">{show(r.properties?.after)}</td>
-              <td><button type="button" className="btn btn--secondary btn--sm" onClick={() => setOpen(r)}>عرض</button></td>
+              <td><button type="button" className="btn btn--secondary btn--sm" onClick={() => setOpen(r)}>{tt("عرض")}</button></td>
             </tr>
           ))}</tbody>
         </table></div>
         {res && res.meta.last_page > 1 && (
-          <nav className="spager"><button type="button" className="btn btn--secondary btn--sm" disabled={p <= 1} onClick={() => setP(p - 1)}>السابق</button>
-            <span>صفحة {p} من {res.meta.last_page} · {res.meta.total}</span><button type="button" className="btn btn--secondary btn--sm" disabled={p >= res.meta.last_page} onClick={() => setP(p + 1)}>التالي</button></nav>
+          <nav className="spager"><button type="button" className="btn btn--secondary btn--sm" disabled={p <= 1} onClick={() => setP(p - 1)}>{tt("السابق")}</button>
+            <span>{tt("صفحة")} {p} {tt("من")} {res.meta.last_page} · {res.meta.total}</span><button type="button" className="btn btn--secondary btn--sm" disabled={p >= res.meta.last_page} onClick={() => setP(p + 1)}>{tt("التالي")}</button></nav>
         )}
         {open && (
           <div className="dialog" onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
             <div className="dialog__box dialog__box--wide" role="dialog" aria-modal="true">
-              <div className="dialog__head"><h2 className="dialog__title">{actions[open.action] ?? open.action}</h2><button type="button" className="dialog__close" onClick={() => setOpen(null)} aria-label="إغلاق">✕</button></div>
+              <div className="dialog__head"><h2 className="dialog__title">{actions[open.action] ?? open.action}</h2><button type="button" className="dialog__close" onClick={() => setOpen(null)} aria-label={tt("إغلاق")}>✕</button></div>
               <div className="dialog__body"><pre className="audit__pre" dir="ltr">{JSON.stringify(open.properties, null, 2)}</pre>
                 <p className="muted">{fmt(open.created_at)} · {open.user?.name} · IP {open.ip_address}</p></div>
             </div>

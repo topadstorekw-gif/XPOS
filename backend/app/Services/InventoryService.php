@@ -73,7 +73,7 @@ class InventoryService
         $available = (float) $stock->quantity - (float) $stock->reserved_quantity;
         if (! $allowNegative && $available + 0.0005 < $qty) {
             throw new BusinessException(
-                "الكمية غير كافية للمنتج: {$product->name} (المتوفر {$available})",
+                __('الكمية غير كافية للمنتج: :name (المتوفر :available)', ['name' => $product->name, 'available' => $available]),
                 'insufficient_stock', 422, ['product_id' => $product->id, 'available' => $available, 'reserved' => (float) $stock->reserved_quantity]
             );
         }

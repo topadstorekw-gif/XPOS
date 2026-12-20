@@ -98,3 +98,31 @@
 @media (max-width: 900px) { .updatebar { bottom: calc(96px + env(safe-area-inset-bottom)); } }
 .updatebar span { flex: 1 1 180px; }
 .pbox__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- AR | EN switcher */
+.langsw { display: inline-flex; border-radius: 8px; overflow: hidden; flex: 0 0 auto; direction: ltr; }
+.langsw__btn { min-width: 38px; min-height: 32px; padding: 0 8px; font: 700 12px/1 system-ui, sans-serif; cursor: pointer; border: 0; }
+.langsw--dark { border: 1.5px solid #fff; }
+.langsw--dark .langsw__btn { background: transparent; color: #fff; }
+.langsw--dark .langsw__btn[aria-pressed="true"] { background: #fff; color: #0f1111; }
+.langsw--light { border: 1.5px solid #0f1111; }
+.langsw--light .langsw__btn { background: #fff; color: #0f1111; }
+.langsw--light .langsw__btn[aria-pressed="true"] { background: #0f1111; color: #fff; }
+.langsw__btn:focus-visible { outline: 3px solid #e47911; outline-offset: -3px; }
+@media (max-width: 420px) { .langsw__btn { min-width: 32px; padding: 0 6px; } }
+
+/* ---- English (LTR): same layout mirrored; a few spots that pinned a side */
+.lang-en body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+:root[dir="ltr"] .input--ltr { text-align: left; }
+:root[dir="ltr"] .cust__meta, :root[dir="ltr"] .rcpt__number, :root[dir="ltr"] .isrc__imei, :root[dir="ltr"] .dev__imei,
+:root[dir="ltr"] .bcard dd[dir="ltr"], :root[dir="ltr"] .pinfo dd[dir="ltr"], :root[dir="ltr"] .wac small { text-align: left; }
+:root[dir="ltr"] .totals dd { text-align: right; }
+:root[dir="ltr"] .prow__calc { text-align: right; }
+.setlang { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.setlang small { display: block; }
+.store__footlang { margin-inline-end: 10px; vertical-align: middle; }
+.auth__brand { position: relative; }
+.auth__lang { position: absolute; inset-inline-end: 12px; top: 6px; }
+:root[dir="ltr"] .appbar__back { display: inline-block; transform: scaleX(-1); }
+/* chevrons that point "forward" follow the reading direction */
+:root[dir="ltr"] .schev, :root[dir="ltr"] .pos__bar-go svg { transform: scaleX(-1); }

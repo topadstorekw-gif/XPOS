@@ -14,6 +14,7 @@ import { detectTimezone, timezoneGroups } from '../data/timezones';
 import type { FieldErrors } from '../types/api';
 import type { SetupField, SetupStatus } from '../types/setup';
 import { toSetupPayload, validateSetup, type SetupForm } from '../validation/setup';
+import { tt } from '../i18n';
 
 /** Order used to focus the first invalid field. */
 const FIELD_ORDER: SetupField[] = [
@@ -90,7 +91,7 @@ export function SetupPage() {
       saveSession(res);
       navigate('/login', { replace: true, state: { setupDone: true } });
     } catch (err) {
-      const apiErr = err instanceof ApiError ? err : new ApiError('حدث خطأ غير متوقع', 0, 'unknown');
+      const apiErr = err instanceof ApiError ? err : new ApiError(tt("حدث خطأ غير متوقع"), 0, 'unknown');
       const fieldErrs: FieldErrors<SetupField> = { ...(apiErr.fieldErrors as FieldErrors<SetupField>) };
 
       // The API asks for (or rejected) the license key → show the field with the message
@@ -107,15 +108,15 @@ export function SetupPage() {
     }
   }
 
-  const footer = { prompt: 'لديك حساب بالفعل؟', to: '/login', label: 'تسجيل الدخول' };
+  const footer = { prompt: tt("لديك حساب بالفعل؟"), to: '/login', label: tt("تسجيل الدخول") };
 
   // ---- loading / status states ------------------------------------------------
   if (statusError) {
     return (
-      <AuthLayout title="تسجيل شركة جديدة" switchTo={footer}>
+      <AuthLayout title={tt("تسجيل شركة جديدة")} switchTo={footer}>
         <div className="stack">
           <Alert tone="error">{statusError.message}</Alert>
-          <Button variant="secondary" block onClick={() => setReload((n) => n + 1)}>إعادة المحاولة</Button>
+          <Button variant="secondary" block onClick={() => setReload((n) => n + 1)}>{tt("إعادة المحاولة")}</Button>
         </div>
       </AuthLayout>
     );
@@ -123,9 +124,9 @@ export function SetupPage() {
 
   if (!status) {
     return (
-      <AuthLayout title="تسجيل شركة جديدة" switchTo={footer}>
+      <AuthLayout title={tt("تسجيل شركة جديدة")} switchTo={footer}>
         <div className="stack" aria-busy="true">
-          <p>جارٍ التحقق من حالة النظام…</p>
+          <p>{tt("جارٍ التحقق من حالة النظام…")}</p>
         </div>
       </AuthLayout>
     );
@@ -133,12 +134,12 @@ export function SetupPage() {
 
   if (!status.setup_required) {
     return (
-      <AuthLayout title="تسجيل شركة جديدة" switchTo={footer}>
+      <AuthLayout title={tt("تسجيل شركة جديدة")} switchTo={footer}>
         <div className="stack">
-          <Alert tone="warning" title="النظام مُهيأ مسبقاً">
-            تم تسجيل الشركة على هذا النظام من قبل. يمكنك تسجيل الدخول بحساب المالك.
+          <Alert tone="warning" title={tt("النظام مُهيأ مسبقاً")}>
+            {tt("تم تسجيل الشركة على هذا النظام من قبل. يمكنك تسجيل الدخول بحساب المالك.")}
           </Alert>
-          <Link className="btn btn--primary btn--block" to="/login">الذهاب لتسجيل الدخول</Link>
+          <Link className="btn btn--primary btn--block" to="/login">{tt("الذهاب لتسجيل الدخول")}</Link>
         </div>
       </AuthLayout>
     );
@@ -146,48 +147,48 @@ export function SetupPage() {
 
   // ---- form -------------------------------------------------------------------
   return (
-    <AuthLayout title="تسجيل شركة جديدة" subtitle="خطوة واحدة لتجهيز النظام لأول مرة. الحقول المعلّمة بـ * مطلوبة." wide switchTo={footer}>
+    <AuthLayout title={tt("تسجيل شركة جديدة")} subtitle={tt("خطوة واحدة لتجهيز النظام لأول مرة. الحقول المعلّمة بـ * مطلوبة.")} wide switchTo={footer}>
       <form className="form" onSubmit={onSubmit} noValidate>
         {formError && (
-          <Alert tone={formError.isLicense ? 'warning' : 'error'} title={formError.isLicense ? 'مشكلة في الترخيص' : undefined}>
+          <Alert tone={formError.isLicense ? 'warning' : 'error'} title={formError.isLicense ? tt("مشكلة في الترخيص") : undefined}>
             {formError.message}
-            {formError.code === 'setup_completed' && <> — <Link to="/login">تسجيل الدخول</Link></>}
+            {formError.code === 'setup_completed' && <> — <Link to="/login">{tt("تسجيل الدخول")}</Link></>}
           </Alert>
         )}
 
         <section className="section" aria-labelledby="sec-company">
-          <h2 id="sec-company" className="section__title">بيانات الشركة</h2>
+          <h2 id="sec-company" className="section__title">{tt("بيانات الشركة")}</h2>
           <div className="grid">
-            <TextField id="company_name" label="اسم الشركة" value={form.company_name} onChange={update('company_name')}
+            <TextField id="company_name" label={tt("اسم الشركة")} value={form.company_name} onChange={update('company_name')}
               error={errors.company_name} required autoComplete="organization" className="grid__full" />
-            <TextField id="phone" label="رقم الهاتف" value={form.phone} onChange={update('phone')} error={errors.phone}
+            <TextField id="phone" label={tt("رقم الهاتف")} value={form.phone} onChange={update('phone')} error={errors.phone}
               required ltr type="tel" inputMode="tel" autoComplete="tel" placeholder="+965 5000 0000" />
-            <TextField id="email" label="البريد الإلكتروني" value={form.email} onChange={update('email')} error={errors.email}
+            <TextField id="email" label={tt("البريد الإلكتروني")} value={form.email} onChange={update('email')} error={errors.email}
               required ltr type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
-              hint="يُستخدم لتسجيل الدخول بحساب المالك" />
-            <TextField id="address" label="الموقع / العنوان" value={form.address} onChange={update('address')} error={errors.address}
+              hint={tt("يُستخدم لتسجيل الدخول بحساب المالك")} />
+            <TextField id="address" label={tt("الموقع / العنوان")} value={form.address} onChange={update('address')} error={errors.address}
               optional autoComplete="street-address" className="grid__full" />
           </div>
         </section>
 
         <section className="section" aria-labelledby="sec-owner">
-          <h2 id="sec-owner" className="section__title">حساب المالك</h2>
+          <h2 id="sec-owner" className="section__title">{tt("حساب المالك")}</h2>
           <div className="grid">
-            <TextField id="owner_name" label="اسم المدير / المالك" value={form.owner_name} onChange={update('owner_name')}
+            <TextField id="owner_name" label={tt("اسم المدير / المالك")} value={form.owner_name} onChange={update('owner_name')}
               error={errors.owner_name} required autoComplete="name" className="grid__full" />
-            <PasswordField id="password" label="كلمة المرور" value={form.password} onChange={update('password')}
-              error={errors.password} required autoComplete="new-password" hint="8 أحرف على الأقل" />
-            <PasswordField id="password_confirmation" label="تأكيد كلمة المرور" value={form.password_confirmation}
+            <PasswordField id="password" label={tt("كلمة المرور")} value={form.password} onChange={update('password')}
+              error={errors.password} required autoComplete="new-password" hint={tt("8 أحرف على الأقل")} />
+            <PasswordField id="password_confirmation" label={tt("تأكيد كلمة المرور")} value={form.password_confirmation}
               onChange={update('password_confirmation')} error={errors.password_confirmation} required autoComplete="new-password" />
           </div>
         </section>
 
         <section className="section" aria-labelledby="sec-region">
-          <h2 id="sec-region" className="section__title">التوقيت والعملة</h2>
+          <h2 id="sec-region" className="section__title">{tt("التوقيت والعملة")}</h2>
           <div className="grid">
-            <SelectField id="timezone" label="المنطقة الزمنية" value={form.timezone} onChange={update('timezone')}
-              error={errors.timezone} required className="grid__full" hint="تم اختيار توقيت جهازك تلقائياً"
-              groups={[{ label: 'الأكثر استخداماً', options: tz.common }, { label: 'كل المناطق', options: tz.others }]} />
+            <SelectField id="timezone" label={tt("المنطقة الزمنية")} value={form.timezone} onChange={update('timezone')}
+              error={errors.timezone} required className="grid__full" hint={tt("تم اختيار توقيت جهازك تلقائياً")}
+              groups={[{ label: tt("الأكثر استخداماً"), options: tz.common }, { label: tt("كل المناطق"), options: tz.others }]} />
             <CurrencyPicker id="currency" value={form.currency} onChange={update('currency')} error={errors.currency}
               allowed={status.currencies.map((c) => c.code)} className="grid__full" />
           </div>
@@ -195,15 +196,15 @@ export function SetupPage() {
 
         {requiresKey && (
           <section className="section" aria-labelledby="sec-license">
-            <h2 id="sec-license" className="section__title">تفعيل الترخيص</h2>
-            <TextField id="license_key" label="مفتاح الترخيص" value={form.license_key} onChange={update('license_key')}
+            <h2 id="sec-license" className="section__title">{tt("تفعيل الترخيص")}</h2>
+            <TextField id="license_key" label={tt("مفتاح الترخيص")} value={form.license_key} onChange={update('license_key')}
               error={errors.license_key} required ltr autoCapitalize="characters" spellCheck={false}
-              placeholder="XPOS-XXXXX-XXXXX-XXXXX-XXXXX" hint="المفتاح الذي استلمته عند شراء الاشتراك" />
+              placeholder="XPOS-XXXXX-XXXXX-XXXXX-XXXXX" hint={tt("المفتاح الذي استلمته عند شراء الاشتراك")} />
           </section>
         )}
 
-        <Button type="submit" block loading={submitting} loadingText="جارٍ إنشاء الحساب…">
-          حفظ وإنشاء الحساب
+        <Button type="submit" block loading={submitting} loadingText={tt("جارٍ إنشاء الحساب…")}>
+          {tt("حفظ وإنشاء الحساب")}
         </Button>
       </form>
     </AuthLayout>

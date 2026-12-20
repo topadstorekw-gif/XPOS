@@ -1,9 +1,14 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+@php
+  $rtl = app()->getLocale() !== 'en';
+  $start = $rtl ? 'right' : 'left';
+  $end = $rtl ? 'left' : 'right';
+@endphp
+<html lang="{{ app()->getLocale() }}" dir="{{ $rtl ? 'rtl' : 'ltr' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ملصقات IMEI</title>
+<title>{{ __('ملصقات IMEI') }}</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, sans-serif; color: #0f1111; background: #fff; }

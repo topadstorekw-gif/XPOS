@@ -1,3 +1,4 @@
+import { tt } from '../i18n';
 export interface TimezoneOption {
   value: string;
   label: string;
@@ -5,18 +6,18 @@ export interface TimezoneOption {
 
 /** Most used zones for the region, shown first. */
 const COMMON: [string, string][] = [
-  ['Asia/Kuwait', 'الكويت'],
-  ['Asia/Riyadh', 'السعودية - الرياض'],
-  ['Asia/Dubai', 'الإمارات - دبي'],
-  ['Asia/Qatar', 'قطر - الدوحة'],
-  ['Asia/Bahrain', 'البحرين - المنامة'],
-  ['Asia/Muscat', 'عُمان - مسقط'],
-  ['Asia/Baghdad', 'العراق - بغداد'],
-  ['Asia/Amman', 'الأردن - عمّان'],
-  ['Africa/Cairo', 'مصر - القاهرة'],
-  ['Europe/Istanbul', 'تركيا - إسطنبول'],
-  ['Europe/London', 'لندن'],
-  ['UTC', 'التوقيت العالمي UTC'],
+  ['Asia/Kuwait', tt("الكويت")],
+  ['Asia/Riyadh', tt("السعودية - الرياض")],
+  ['Asia/Dubai', tt("الإمارات - دبي")],
+  ['Asia/Qatar', tt("قطر - الدوحة")],
+  ['Asia/Bahrain', tt("البحرين - المنامة")],
+  ['Asia/Muscat', tt("عُمان - مسقط")],
+  ['Asia/Baghdad', tt("العراق - بغداد")],
+  ['Asia/Amman', tt("الأردن - عمّان")],
+  ['Africa/Cairo', tt("مصر - القاهرة")],
+  ['Europe/Istanbul', tt("تركيا - إسطنبول")],
+  ['Europe/London', tt("لندن")],
+  ['UTC', tt("التوقيت العالمي UTC")],
 ];
 
 function offsetOf(zone: string): string {

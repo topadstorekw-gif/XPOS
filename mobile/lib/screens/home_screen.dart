@@ -12,6 +12,7 @@ import '../widgets/section_title.dart';
 import 'notifications_screen.dart';
 import 'warranty_sheet.dart';
 import 'web_module_screen.dart';
+import '../core/i18n.dart';
 
 /// Home (layout 6 — Alerts & Operations): search / scanner, live alerts, then the module grid of this user.
 class HomeScreen extends StatefulWidget {
@@ -98,11 +99,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text('تأكيد الخروج من هذا الجهاز؟'),
+        title: Text(tr('تسجيل الخروج')),
+        content: Text(tr('تأكيد الخروج من هذا الجهاز؟')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('خروج')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('خروج'))),
         ],
       ),
     );
@@ -122,13 +123,13 @@ class _HomeScreenState extends State<HomeScreen> {
           const Text('XPOS', style: TextStyle(fontWeight: FontWeight.w900, color: XTheme.orange, fontSize: 22)),
           const SizedBox(width: 10),
           Flexible(
-            child: Text(s.allBranches ? 'كل الفروع' : (s.branchName ?? ''),
+            child: Text(s.allBranches ? tr('كل الفروع') : (s.branchName ?? ''),
                 overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
           ),
         ]),
         actions: [
           IconButton(
-            tooltip: 'التنبيهات',
+            tooltip: tr('التنبيهات'),
             onPressed: () => _open(moduleById('notifications')),
             icon: Badge(
               isLabelVisible: total > 0,
@@ -145,10 +146,20 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Text(s.userName.isEmpty ? '؟' : s.userName.characters.first,
                   style: const TextStyle(color: XTheme.ink, fontWeight: FontWeight.w900)),
             ),
-            onSelected: (v) => v == 'logout' ? _confirmLogout() : null,
+            onSelected: (v) {
+              if (v == 'logout') _confirmLogout();
+              if (v == 'lang') I18n.set(I18n.isEn ? 'ar' : 'en');
+            },
             itemBuilder: (_) => [
               PopupMenuItem(enabled: false, child: Text('${s.userName} · ${s.roleName}')),
-              const PopupMenuItem(value: 'logout', child: Text('تسجيل الخروج')),
+              PopupMenuItem(
+                  value: 'lang',
+                  child: Row(children: [
+                    const Icon(Icons.translate, size: 20),
+                    const SizedBox(width: 8),
+                    Text(I18n.isEn ? 'العربية' : 'English'),
+                  ])),
+              PopupMenuItem(value: 'logout', child: Text(tr('تسجيل الخروج'))),
             ],
           ),
         ],
@@ -158,9 +169,9 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(padding: const EdgeInsets.all(12), children: [
           ScanBar(onCode: _onCode),
           SectionTitle(
-            'يحتاج انتباهك${items.isEmpty ? '' : ' (${(_feed?['total'] as num?)?.toInt() ?? items.length})'}',
+            '${tr('يحتاج انتباهك')}${items.isEmpty ? '' : ' (${(_feed?['total'] as num?)?.toInt() ?? items.length})'}',
             trailing: items.length > 3
-                ? TextButton(onPressed: () => _open(moduleById('notifications')), child: const Text('عرض الكل'))
+                ? TextButton(onPressed: () => _open(moduleById('notifications')), child: Text(tr('عرض الكل')))
                 : null,
           ),
           if (_error != null)
@@ -168,13 +179,13 @@ class _HomeScreenState extends State<HomeScreen> {
           else if (_feed == null)
             const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
           else if (items.isEmpty)
-            const Text('لا توجد تنبيهات', style: TextStyle(fontWeight: FontWeight.w700))
+            Text(tr('لا توجد تنبيهات'), style: const TextStyle(fontWeight: FontWeight.w700))
           else
             for (final a in items.take(3))
               Padding(padding: const EdgeInsets.only(bottom: 8), child: AlertRow(a, onTap: () => _openAlert(a))),
-          const SectionTitle('التطبيقات'),
+          SectionTitle(tr('التطبيقات')),
           if (mods.isEmpty)
-            const Text('لا توجد أقسام متاحة لصلاحياتك. تواصل مع مدير النظام.')
+            Text(tr('لا توجد أقسام متاحة لصلاحياتك. تواصل مع مدير النظام.'))
           else
             ModuleGrid(items: mods, badges: badges, onOpen: _open),
         ]),

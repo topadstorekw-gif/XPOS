@@ -65,7 +65,7 @@ class LicenseGuard
             throw new LicenseException($state['message'], $state['code'], ['license' => $state['payload']]);
         }
 
-        $p = $this->license->signedPayload() ?? throw new LicenseException('تعذر التحقق من الترخيص', 'license_unverified');
+        $p = $this->license->signedPayload() ?? throw new LicenseException(__('تعذر التحقق من الترخيص'), 'license_unverified');
 
         $ctx = $this->sign(
             requestId: $this->requestId($request),
@@ -107,16 +107,16 @@ class LicenseGuard
             $this->lock('context_stale', 'License answer changed during the request');
         }
         if ($ctx->expiresAt && Carbon::parse($ctx->expiresAt)->isPast()) {
-            throw new LicenseException('انتهى الاشتراك، يرجى التجديد', 'license_expired');
+            throw new LicenseException(__('انتهى الاشتراك، يرجى التجديد'), 'license_expired');
         }
         if (! $ctx->validUntil || Carbon::parse($ctx->validUntil)->isPast()) {
-            throw new LicenseException('تعذر التحقق من الترخيص، تأكد من اتصال السيرفر بالإنترنت', 'license_unverified');
+            throw new LicenseException(__('تعذر التحقق من الترخيص، تأكد من اتصال السيرفر بالإنترنت'), 'license_unverified');
         }
         if (! $this->license->domainMatchesHost($ctx->domain, $request->getHost())) {
-            throw new LicenseException('الترخيص غير صالح لهذا النطاق', 'license_domain');
+            throw new LicenseException(__('الترخيص غير صالح لهذا النطاق'), 'license_domain');
         }
         if (in_array($module, $ctx->disabledModules, true)) {
-            throw new LicenseException('هذه الوحدة غير مشمولة في ترخيصك', 'module_not_licensed');
+            throw new LicenseException(__('هذه الوحدة غير مشمولة في ترخيصك'), 'module_not_licensed');
         }
     }
 
@@ -162,6 +162,6 @@ class LicenseGuard
     {
         logger()->critical('[XPOS License Guard] '.$log);
 
-        throw new LicenseException('تم إيقاف النظام: يرجى التحقق من الترخيص أو إعادة ربط الـ API الرسمي', $reason);
+        throw new LicenseException(__('تم إيقاف النظام: يرجى التحقق من الترخيص أو إعادة ربط الـ API الرسمي'), $reason);
     }
 }

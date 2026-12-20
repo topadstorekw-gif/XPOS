@@ -59,18 +59,18 @@ class CustomerController extends Controller
         app(LicenseGuard::class)->require('customers');
         $customer->update($this->validated($request, $customer));
 
-        return $this->ok($customer->load('branch:id,code,name'), 'تم التحديث');
+        return $this->ok($customer->load('branch:id,code,name'), __('تم التحديث'));
     }
 
     public function destroy(Customer $customer)
     {
         app(LicenseGuard::class)->require('customers');
         if ((float) $customer->balance != 0.0) {
-            throw new BusinessException('لا يمكن حذف عميل عليه رصيد', 'customer_has_balance');
+            throw new BusinessException(__('لا يمكن حذف عميل عليه رصيد'), 'customer_has_balance');
         }
         $customer->delete();
 
-        return $this->ok(null, 'تم الحذف');
+        return $this->ok(null, __('تم الحذف'));
     }
 
     /** GET /customers/{customer}/invoices?payment_status=&status= — purchases history */
@@ -79,7 +79,7 @@ class CustomerController extends Controller
         app(LicenseGuard::class)->require('customers');
         $request->validate(['payment_status' => 'nullable|in:paid,partial,unpaid', 'status' => 'nullable|in:completed,voided']);
 
-        return $this->ok($customer->saleInvoices()->with('branch:id,code,name', 'user:id,name', 'items.product:id,name', 'items.imei:id,imei')
+        return $this->ok($customer->saleInvoices()->with('branch:id,code,name', 'user:id,name', 'items.product:id,name,name_en', 'items.imei:id,imei')
             ->when($request->filled('payment_status'), fn ($q) => $q->where('status', 'completed')->where('payment_status', $request->payment_status))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->latest()->paginate($this->perPage($request)));

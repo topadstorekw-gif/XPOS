@@ -21,7 +21,7 @@ class BrandController extends Controller
     public function store(Request $request)
     {
         app(LicenseGuard::class)->require('inventory');
-        $data = $request->validate(['name' => 'required|string|max:100|unique:brands,name'], [], ['name' => 'اسم الماركة']);
+        $data = $request->validate(['name' => 'required|string|max:100|unique:brands,name'], [], ['name' => __('اسم الماركة')]);
 
         return $this->created(Brand::create($data));
     }

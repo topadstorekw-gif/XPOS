@@ -31,11 +31,11 @@ class ExpenseController extends Controller
                 ->orWhereIn('cash_session_id', \App\Models\CashSession::query()->select('id')->where('user_id', $uid))));
 
         $byCategory = (clone $q)->selectRaw('category, SUM(amount) as total, COUNT(*) as count')->groupBy('category')->get()
-            ->map(fn ($r) => ['category' => $r->category, 'label' => Expense::CATEGORIES[$r->category] ?? $r->category, 'total' => Money::round((float) $r->total), 'count' => (int) $r->count])
+            ->map(fn ($r) => ['category' => $r->category, 'label' => __(Expense::CATEGORIES[$r->category] ?? $r->category), 'total' => Money::round((float) $r->total), 'count' => (int) $r->count])
             ->sortByDesc('total')->values();
 
         $res = $this->ok($q->with('branch:id,name', 'user:id,name')->orderByDesc('expense_date')->orderByDesc('id')->paginate($this->perPage($request)))->getData(true);
-        $res['summary'] = ['total' => Money::round((float) $byCategory->sum('total')), 'by_category' => $byCategory, 'categories' => Expense::CATEGORIES];
+        $res['summary'] = ['total' => Money::round((float) $byCategory->sum('total')), 'by_category' => $byCategory, 'categories' => array_map(fn ($l) => __($l), Expense::CATEGORIES)];
 
         return response()->json($res);
     }
@@ -77,7 +77,7 @@ class ExpenseController extends Controller
             return $expense;
         });
 
-        return $this->created($expense->load('branch:id,name', 'user:id,name'), 'تم تسجيل المصروف');
+        return $this->created($expense->load('branch:id,name', 'user:id,name'), __('تم تسجيل المصروف'));
     }
 
     /** DELETE /expenses/{id} — soft delete (kept for audit), its drawer movement is reversed. */
@@ -86,7 +86,7 @@ class ExpenseController extends Controller
         app(LicenseGuard::class)->require('reports');
         $this->authorizeBranch($request, $expense->branch_id);
         if ($expense->cash_session_id && DB::table('cash_sessions')->where('id', $expense->cash_session_id)->value('status') !== 'open') {
-            throw new BusinessException('لا يمكن حذف مصروف من وردية مغلقة', 'shift_closed');
+            throw new BusinessException(__('لا يمكن حذف مصروف من وردية مغلقة'), 'shift_closed');
         }
         DB::transaction(function () use ($expense) {
             Payment::query()->where('expense_id', $expense->id)->delete();
@@ -94,7 +94,7 @@ class ExpenseController extends Controller
         });
         app(\App\Services\ActivityLogger::class)->log('expense.deleted', $expense, $expense->only(['title', 'amount', 'expense_date']));
 
-        return $this->ok(null, 'تم حذف المصروف');
+        return $this->ok(null, __('تم حذف المصروف'));
     }
 
     /** GET /expenses/{expense}/attachment — the receipt (image / PDF), login + branch */

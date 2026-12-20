@@ -47,7 +47,7 @@ class SaleService
         $result = DB::transaction(function () use ($data, $user) {
             $branch = Branch::query()->findOrFail($data['branch_id']);
             if (! $branch->is_active) {
-                throw new BusinessException('الفرع موقوف — لا يمكن البيع حالياً، والبيانات محفوظة', 'branch_inactive', 409);
+                throw new BusinessException(__('الفرع موقوف — لا يمكن البيع حالياً، والبيانات محفوظة'), 'branch_inactive', 409);
             }
 
             $invoice = new SaleInvoice([
@@ -69,7 +69,7 @@ class SaleService
         event(new SaleCompleted($result['invoice'], (bool) ($data['send_whatsapp'] ?? config('xpos.whatsapp.auto_send'))));
 
         return [
-            'invoice' => $result['invoice']->fresh(['items.product:id,name,barcode', 'items.imei:id,imei,imei2,serial', 'payments', 'customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name']),
+            'invoice' => $result['invoice']->fresh(['items.product:id,name,name_en,barcode', 'items.imei:id,imei,imei2,serial', 'payments', 'customer:id,name,phone,balance', 'user:id,name', 'branch:id,code,name']),
             'change_due' => $result['change'],
             'public_url' => $result['invoice']->publicUrl(),
         ];
@@ -94,7 +94,7 @@ class SaleService
                     }
                 }
             }
-            $this->reverse($invoice, $user, 'sale_edit', 'تعديل الفاتورة');
+            $this->reverse($invoice, $user, 'sale_edit', __('تعديل الفاتورة'));
             $invoice->items()->delete();
 
             $data['branch_id'] = $invoice->branch_id; // branch cannot change
@@ -104,7 +104,7 @@ class SaleService
             $after = $invoice->fresh(['items', 'payments'])->toArray();
             $this->logger->change('sale.updated', $invoice, $before, $after, ['reason' => $data['edit_reason'] ?? null]);
 
-            return $invoice->fresh(['items.product:id,name', 'items.imei:id,imei,imei2,serial', 'payments', 'customer:id,name,balance']);
+            return $invoice->fresh(['items.product:id,name,name_en', 'items.imei:id,imei,imei2,serial', 'payments', 'customer:id,name,balance']);
         });
     }
 
@@ -115,10 +115,10 @@ class SaleService
         return DB::transaction(function () use ($invoice, $user, $reason) {
             $invoice = SaleInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($invoice->status === SaleInvoice::VOIDED) {
-                throw new BusinessException('الفاتورة ملغاة بالفعل', 'already_voided');
+                throw new BusinessException(__('الفاتورة ملغاة بالفعل'), 'already_voided');
             }
             if ((float) $invoice->returned_total > 0) {
-                throw new BusinessException('لا يمكن إلغاء فاتورة عليها مرتجعات', 'invoice_has_returns', 409);
+                throw new BusinessException(__('لا يمكن إلغاء فاتورة عليها مرتجعات'), 'invoice_has_returns', 409);
             }
 
             $this->reverse($invoice, $user, 'sale_void', $reason);
@@ -146,7 +146,7 @@ class SaleService
 
         $lines = $this->buildLines($data['items'] ?? [], $branchId, $user);
         if (empty($lines)) {
-            throw new BusinessException('الفاتورة لا تحتوي على أصناف', 'empty_invoice');
+            throw new BusinessException(__('الفاتورة لا تحتوي على أصناف'), 'empty_invoice');
         }
 
         $gross = Money::round(array_sum(array_map(fn ($l) => $l['quantity'] * $l['unit_price'], $lines)));
@@ -159,7 +159,7 @@ class SaleService
 
         $total = Money::round($gross - $lineDiscounts - $invoiceDiscount);
         if ($total < 0) {
-            throw new BusinessException('الخصم أكبر من قيمة الفاتورة', 'invalid_discount');
+            throw new BusinessException(__('الخصم أكبر من قيمة الفاتورة'), 'invalid_discount');
         }
 
         // ---- anti-fraud: manual price / below cost needs the permission or a one-time manager approval
@@ -170,7 +170,7 @@ class SaleService
             $override = app(ControlService::class)->findOverride($data['override_token'] ?? null, $user, $branchId);
             if (! $override) {
                 $below = collect($exceptions)->contains('below_cost', true);
-                throw new BusinessException($below ? 'البيع بأقل من التكلفة يحتاج موافقة المدير' : 'تعديل السعر يدوياً يحتاج موافقة المدير',
+                throw new BusinessException($below ? __('البيع بأقل من التكلفة يحتاج موافقة المدير') : __('تعديل السعر يدوياً يحتاج موافقة المدير'),
                     'manager_override_required', 403, ['lines' => $user->hasPermission('products.view_cost') ? $exceptions
                         : array_map(fn ($l) => array_diff_key($l, ['cost' => 1, 'net' => 1]), $exceptions)]);
             }
@@ -182,10 +182,10 @@ class SaleService
 
         if ($due > 0) {
             if (! $customer) {
-                throw new BusinessException('البيع الآجل / الجزئي يتطلب اختيار عميل', 'customer_required');
+                throw new BusinessException(__('البيع الآجل / الجزئي يتطلب اختيار عميل'), 'customer_required');
             }
             if (! $user->hasPermission('sales.credit')) {
-                throw new BusinessException('ليس لديك صلاحية البيع الآجل', 'forbidden', 403);
+                throw new BusinessException(__('ليس لديك صلاحية البيع الآجل'), 'forbidden', 403);
             }
             $this->accounts->assertCreditAllowed($customer, $due);
         }
@@ -279,9 +279,9 @@ class SaleService
 
         $lines = [];
         foreach ($items as $idx => $item) {
-            $product = $products[$item['product_id']] ?? throw new BusinessException('منتج غير موجود', 'product_not_found', 422, ['item' => $idx]);
+            $product = $products[$item['product_id']] ?? throw new BusinessException(__('منتج غير موجود'), 'product_not_found', 422, ['item' => $idx]);
             if (! $product->is_active) {
-                throw new BusinessException("المنتج {$product->name} غير مفعل", 'product_inactive');
+                throw new BusinessException(__('المنتج :name غير مفعل', ['name' => $product->name]), 'product_inactive');
             }
 
             $listPrice = (float) ($branchPrices[$product->id] ?? $product->sale_price);
@@ -290,16 +290,16 @@ class SaleService
             $warranty = isset($item['warranty_days']) && $item['warranty_days'] !== '' ? max(min((int) $item['warranty_days'], 3650), 0) : null;
 
             if ($price < $listPrice - 0.0005 && ! $user->hasPermission('sales.discount')) {
-                throw new BusinessException('ليس لديك صلاحية تخفيض السعر', 'forbidden', 403);
+                throw new BusinessException(__('ليس لديك صلاحية تخفيض السعر'), 'forbidden', 403);
             }
             if ($product->min_sale_price !== null && $price < (float) $product->min_sale_price - 0.0005 && ! $user->hasPermission('sales.below_min_price')) {
-                throw new BusinessException("سعر {$product->name} أقل من الحد الأدنى المسموح", 'below_min_price', 403);
+                throw new BusinessException(__('سعر :name أقل من الحد الأدنى المسموح', ['name' => $product->name]), 'below_min_price', 403);
             }
 
             if ($product->tracks_imei) {
                 $list = $item['imeis'] ?? [];
                 if (empty($list)) {
-                    throw new BusinessException("يجب مسح / اختيار IMEI للمنتج {$product->name}", 'imei_required', 422, ['item' => $idx]);
+                    throw new BusinessException(__('يجب مسح / اختيار IMEI للمنتج :name', ['name' => $product->name]), 'imei_required', 422, ['item' => $idx]);
                 }
                 $rows = $this->imeis->lockAvailable($product->id, $branchId, $list);
                 $qty = count($rows);
@@ -314,7 +314,7 @@ class SaleService
             } else {
                 $qty = (float) ($item['quantity'] ?? 1);
                 if ($qty <= 0) {
-                    throw new BusinessException('الكمية يجب أن تكون أكبر من صفر', 'invalid_quantity');
+                    throw new BusinessException(__('الكمية يجب أن تكون أكبر من صفر'), 'invalid_quantity');
                 }
                 if ($discount > 0) {
                     $this->assertDiscountAllowed($user, $discount, $price * $qty);
@@ -357,15 +357,15 @@ class SaleService
     protected function assertDiscountAllowed(User $user, float $discount, float $base): void
     {
         if (! $user->hasPermission('sales.discount')) {
-            throw new BusinessException('ليس لديك صلاحية منح خصم', 'forbidden', 403);
+            throw new BusinessException(__('ليس لديك صلاحية منح خصم'), 'forbidden', 403);
         }
         if ($discount > $base + 0.0005) {
-            throw new BusinessException('الخصم أكبر من القيمة', 'invalid_discount');
+            throw new BusinessException(__('الخصم أكبر من القيمة'), 'invalid_discount');
         }
 
         $max = (float) config('xpos.max_cashier_discount_percent');
         if (! $user->hasPermission('sales.below_min_price') && $base > 0 && ($discount / $base) * 100 > $max + 0.0001) {
-            throw new BusinessException("الحد الأقصى للخصم المسموح لك {$max}%", 'discount_limit', 403);
+            throw new BusinessException(__('الحد الأقصى للخصم المسموح لك :max%', ['max' => $max]), 'discount_limit', 403);
         }
     }
 
@@ -376,7 +376,7 @@ class SaleService
         $clean = [];
         foreach ($payments as $p) {
             if (! in_array($p['method'] ?? null, $allowed, true)) {
-                throw new BusinessException('طريقة دفع غير مدعومة: '.($p['method'] ?? ''), 'invalid_payment_method');
+                throw new BusinessException(__('طريقة دفع غير مدعومة: ').($p['method'] ?? ''), 'invalid_payment_method');
             }
             $amount = Money::round($p['amount'] ?? 0);
             if ($amount <= 0) {
@@ -392,7 +392,7 @@ class SaleService
             $change = Money::round($tendered - $total);
             $cashTotal = array_sum(array_map(fn ($p) => $p['method'] === Payment::CASH ? $p['amount'] : 0, $clean));
             if ($change > $cashTotal + 0.0005) {
-                throw new BusinessException('المبلغ المدفوع إلكترونياً أكبر من قيمة الفاتورة', 'overpayment');
+                throw new BusinessException(__('المبلغ المدفوع إلكترونياً أكبر من قيمة الفاتورة'), 'overpayment');
             }
             // Keep only the net cash actually retained
             $remaining = $change;
@@ -415,13 +415,13 @@ class SaleService
     protected function assertEditable(SaleInvoice $invoice): void
     {
         if ($invoice->status !== SaleInvoice::COMPLETED) {
-            throw new BusinessException('لا يمكن تعديل فاتورة ملغاة', 'invoice_voided');
+            throw new BusinessException(__('لا يمكن تعديل فاتورة ملغاة'), 'invoice_voided');
         }
         if ((float) $invoice->returned_total > 0) {
-            throw new BusinessException('لا يمكن تعديل فاتورة عليها مرتجعات', 'invoice_has_returns', 409);
+            throw new BusinessException(__('لا يمكن تعديل فاتورة عليها مرتجعات'), 'invoice_has_returns', 409);
         }
         if (ReceiptAllocation::query()->where('sale_invoice_id', $invoice->id)->exists()) {
-            throw new BusinessException('لا يمكن تعديل فاتورة عليها سندات قبض، قم بإلغائها وإصدار فاتورة جديدة', 'invoice_has_receipts');
+            throw new BusinessException(__('لا يمكن تعديل فاتورة عليها سندات قبض، قم بإلغائها وإصدار فاتورة جديدة'), 'invoice_has_receipts');
         }
     }
 

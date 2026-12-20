@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { tt } from '../../i18n';
 
 interface Props {
   title: string;
@@ -37,7 +38,7 @@ export function Dialog({ title, onClose, children, footer, wide, xl }: Props) {
       <div ref={ref} className={`dialog__box${wide ? ' dialog__box--wide' : ''}${xl ? ' dialog__box--xl' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id}>
         <div className="dialog__head">
           <h2 id={id} className="dialog__title">{title}</h2>
-          <button type="button" className="dialog__close" onClick={onClose} aria-label="إغلاق">✕</button>
+          <button type="button" className="dialog__close" onClick={onClose} aria-label={tt("إغلاق")}>✕</button>
         </div>
         <div className="dialog__body">{children}</div>
         {footer && <div className="dialog__foot">{footer}</div>}

@@ -55,10 +55,10 @@ class ReturnService
         return DB::transaction(function () use ($data, $user) {
             $invoice = SaleInvoice::query()->lockForUpdate()->findOrFail($data['sale_invoice_id']);
             if ($invoice->status !== SaleInvoice::COMPLETED) {
-                throw new BusinessException('لا يمكن إرجاع فاتورة ملغاة', 'invoice_voided', 409);
+                throw new BusinessException(__('لا يمكن إرجاع فاتورة ملغاة'), 'invoice_voided', 409);
             }
             if (! $user->canAccessBranch($invoice->branch_id)) {
-                throw new BusinessException('لا تملك صلاحية الوصول لهذا الفرع', 'branch_forbidden', 403);
+                throw new BusinessException(__('لا تملك صلاحية الوصول لهذا الفرع'), 'branch_forbidden', 403);
             }
 
             $items = SaleItem::query()->where('sale_invoice_id', $invoice->id)->lockForUpdate()->get()->keyBy('id');
@@ -77,16 +77,16 @@ class ReturnService
             $seen = [];
             foreach ($data['items'] as $idx => $row) {
                 $item = $items->get((int) $row['sale_item_id'])
-                    ?? throw new BusinessException('الصنف لا يتبع هذه الفاتورة', 'item_not_in_invoice', 422, ['item' => $idx]);
+                    ?? throw new BusinessException(__('الصنف لا يتبع هذه الفاتورة'), 'item_not_in_invoice', 422, ['item' => $idx]);
                 if (isset($seen[$item->id])) {
-                    throw new BusinessException('الصنف مكرر في طلب الإرجاع', 'duplicate_item', 422, ['item' => $idx]);
+                    throw new BusinessException(__('الصنف مكرر في طلب الإرجاع'), 'duplicate_item', 422, ['item' => $idx]);
                 }
                 $seen[$item->id] = true;
 
                 $left = Money::round((float) $item->quantity - (float) $item->returned_quantity);
                 $qty = $item->product_imei_id ? 1.0 : (float) ($row['quantity'] ?? $left);
                 if ($qty <= 0 || $qty > $left + 0.0005) {
-                    throw new BusinessException('الكمية المرتجعة أكبر من المتبقي في الفاتورة ('.$left.')', 'return_exceeds_sold', 409, ['item' => $idx]);
+                    throw new BusinessException(__('الكمية المرتجعة أكبر من المتبقي في الفاتورة (:left)', ['left' => $left]), 'return_exceeds_sold', 409, ['item' => $idx]);
                 }
                 $condition = $row['condition'] ?? 'resellable';
                 $value = Money::round((float) $item->line_total / (float) $item->quantity * $qty * $factor);
@@ -96,7 +96,7 @@ class ReturnService
                 if ($item->product_imei_id) {
                     $imei = ProductImei::query()->lockForUpdate()->findOrFail($item->product_imei_id);
                     if ($imei->status !== ProductImei::SOLD || (int) $imei->sale_invoice_id !== (int) $invoice->id) {
-                        throw new BusinessException("IMEI {$imei->imei} لم يعد مرتبطاً بهذه الفاتورة", 'imei_state_conflict', 409);
+                        throw new BusinessException(__('IMEI :imei لم يعد مرتبطاً بهذه الفاتورة', ['imei' => $imei->imei]), 'imei_state_conflict', 409);
                     }
                 }
 
@@ -130,7 +130,7 @@ class ReturnService
 
             $total = Money::round(min($total, (float) $invoice->total - (float) $invoice->returned_total));
             if ($total < 0) {
-                throw new BusinessException('قيمة المرتجع غير صحيحة', 'invalid_return');
+                throw new BusinessException(__('قيمة المرتجع غير صحيحة'), 'invalid_return');
             }
 
             // 1) clear what the customer still owes on this invoice
@@ -147,18 +147,18 @@ class ReturnService
             if ($refund > 0) {
                 if ($data['refund_method'] === 'credit') {
                     if (! $customer) {
-                        throw new BusinessException('الاسترداد كرصيد يتطلب فاتورة عليها عميل', 'customer_required');
+                        throw new BusinessException(__('الاسترداد كرصيد يتطلب فاتورة عليها عميل'), 'customer_required');
                     }
-                    $this->accounts->credit($customer, $refund, 'sale_return', $return, $user, $invoice->branch_id, $return->number.' — رصيد للعميل');
+                    $this->accounts->credit($customer, $refund, 'sale_return', $return, $user, $invoice->branch_id, $return->number.__(' — رصيد للعميل'));
                 } else {
                     $session = $this->cash->sessionFor($user, $invoice->branch_id, $data['refund_method'] === Payment::CASH);
                     if ($data['refund_method'] === Payment::CASH && ! $session) {
-                        throw new BusinessException('يجب فتح وردية لصرف المرتجع نقداً', 'cash_session_required');
+                        throw new BusinessException(__('يجب فتح وردية لصرف المرتجع نقداً'), 'cash_session_required');
                     }
                     if ($data['refund_method'] === Payment::CASH) {
                         $inDrawer = $this->cash->summary($session)['expected_cash'];
                         if ($refund > $inDrawer + 0.0005) {
-                            throw new BusinessException('الكاش في الدرج ('.number_format($inDrawer, 3).') لا يكفي للاسترداد — استخدم كي نت أو رصيد للعميل', 'insufficient_drawer_cash', 409, ['in_drawer' => $inDrawer]);
+                            throw new BusinessException(__('الكاش في الدرج (:cash) لا يكفي للاسترداد — استخدم كي نت أو رصيد للعميل', ['cash' => number_format($inDrawer, 3)]), 'insufficient_drawer_cash', 409, ['in_drawer' => $inDrawer]);
                         }
                     }
                     Payment::create([
@@ -183,7 +183,7 @@ class ReturnService
             $this->logger->change('sale.returned', $return, ['returned_total' => (float) $invoice->getOriginal('returned_total')],
                 ['returned_total' => (float) $invoice->returned_total], ['invoice' => $invoice->number, 'refund' => $refund, 'method' => $data['refund_method']]);
 
-            return $return->load('items.product:id,name', 'items.imei:id,imei,status', 'invoice:id,number', 'customer:id,name,phone,balance');
+            return $return->load('items.product:id,name,name_en', 'items.imei:id,imei,status', 'invoice:id,number', 'customer:id,name,phone,balance');
         });
     }
 
@@ -202,7 +202,7 @@ class ReturnService
             if (! empty($data['purchase_invoice_id'])) {
                 $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($data['purchase_invoice_id']);
                 if ((int) $invoice->supplier_id !== (int) $supplier->id || $invoice->status !== PurchaseInvoice::POSTED) {
-                    throw new BusinessException('فاتورة الشراء لا تتبع هذا المورد أو ملغاة', 'invoice_mismatch', 409);
+                    throw new BusinessException(__('فاتورة الشراء لا تتبع هذا المورد أو ملغاة'), 'invoice_mismatch', 409);
                 }
             }
 
@@ -218,20 +218,20 @@ class ReturnService
                 if ($product->tracks_imei) {
                     $list = array_values(array_unique(array_map(fn ($i) => strtoupper(trim((string) $i)), $row['imeis'] ?? [])));
                     if (! $list) {
-                        throw new BusinessException("حدد أرقام IMEI للمنتج {$product->name}", 'imei_required', 422, ['item' => $idx]);
+                        throw new BusinessException(__('حدد أرقام IMEI للمنتج :name', ['name' => $product->name]), 'imei_required', 422, ['item' => $idx]);
                     }
                     $rows = $this->imeis->resolve($list, true); // IMEI1 or IMEI2
                     foreach ($list as $code) {
-                        $imei = $rows->get($code) ?? throw new BusinessException("IMEI غير موجود: {$code}", 'imei_not_found', 404);
+                        $imei = $rows->get($code) ?? throw new BusinessException(__('IMEI غير موجود: :code', ['code' => $code]), 'imei_not_found', 404);
                         if ((int) $imei->product_id !== (int) $product->id) {
-                            throw new BusinessException("IMEI {$code} لا يتبع هذا المنتج", 'imei_product_mismatch', 409);
+                            throw new BusinessException(__('IMEI :code لا يتبع هذا المنتج', ['code' => $code]), 'imei_product_mismatch', 409);
                         }
                         if ((int) $imei->branch_id !== (int) $branch->id
                             || ! in_array($imei->status, [ProductImei::IN_STOCK, ProductImei::DEFECTIVE, ProductImei::RETURNED_INSPECT], true)) {
-                            throw new BusinessException("IMEI {$code} غير متاح للإرجاع من هذا الفرع (الحالة: {$imei->status})", 'imei_unavailable', 409);
+                            throw new BusinessException(__('IMEI :code غير متاح للإرجاع من هذا الفرع (الحالة: :status)', ['code' => $code, 'status' => $imei->status]), 'imei_unavailable', 409);
                         }
                         if ($invoice && (int) $imei->purchase_invoice_id !== (int) $invoice->id) {
-                            throw new BusinessException("IMEI {$code} ليس من فاتورة الشراء المحددة", 'imei_not_in_invoice', 409);
+                            throw new BusinessException(__('IMEI :code ليس من فاتورة الشراء المحددة', ['code' => $code]), 'imei_not_in_invoice', 409);
                         }
                         if ($imei->status === ProductImei::IN_STOCK) {
                             $this->inventory->decrease($branch->id, $product, 1, 'purchase_return', $return, $user, $code, false);
@@ -248,7 +248,7 @@ class ReturnService
                 } else {
                     $qty = (float) ($row['quantity'] ?? 0);
                     if ($qty <= 0) {
-                        throw new BusinessException('الكمية يجب أن تكون أكبر من صفر', 'invalid_quantity', 422, ['item' => $idx]);
+                        throw new BusinessException(__('الكمية يجب أن تكون أكبر من صفر'), 'invalid_quantity', 422, ['item' => $idx]);
                     }
                     $avg = $this->inventory->decrease($branch->id, $product, $qty, 'purchase_return', $return, $user, $data['reason'], false);
                     $unit = Money::round(isset($row['unit_cost']) ? (float) $row['unit_cost'] : $avg);
@@ -269,7 +269,7 @@ class ReturnService
             $this->logger->change('purchase.returned', $return, ['supplier_balance' => (float) $supplier->getOriginal('balance')],
                 ['supplier_balance' => (float) $supplier->fresh()->balance], ['total' => $total]);
 
-            return $return->load('items.product:id,name', 'items.imei:id,imei,status', 'supplier:id,name,balance');
+            return $return->load('items.product:id,name,name_en', 'items.imei:id,imei,status', 'supplier:id,name,balance');
         });
     }
 
@@ -283,7 +283,7 @@ class ReturnService
         $q = trim($q);
         $code = strtoupper(preg_replace('/\s+/', '', $q));
         if (mb_strlen($code) < 4) {
-            throw new BusinessException('اكتب رقم الهاتف أو آخر 4 أرقام على الأقل من IMEI / السيريال', 'validation_error', 422);
+            throw new BusinessException(__('اكتب رقم الهاتف أو آخر 4 أرقام على الأقل من IMEI / السيريال'), 'validation_error', 422);
         }
         $digits = preg_replace('/\D+/', '', $q);
 
@@ -296,7 +296,7 @@ class ReturnService
                 }
             })
             ->with('invoice:id,number,branch_id,user_id,customer_id,created_at', 'invoice.branch:id,code,name', 'invoice.user:id,name',
-                'invoice.customer:id,name,phone', 'product:id,name,condition,warranty_period,warranty_unit,warranty_type', 'imei:id,imei,imei2,serial,status')
+                'invoice.customer:id,name,phone', 'product:id,name,name_en,condition,warranty_period,warranty_unit,warranty_type', 'imei:id,imei,imei2,serial,status')
             ->latest('id')->limit(60)->get();
 
         $today = now()->startOfDay();
@@ -343,7 +343,7 @@ class ReturnService
         $days = $until ? (int) max(now()->startOfDay()->diffInDays($until->copy()->startOfDay(), false), 0) : null;
 
         $returns = \App\Models\SaleReturnItem::query()->where('product_imei_id', $imei->id)
-            ->with('product:id,name')->latest('id')->get()
+            ->with('product:id,name,name_en')->latest('id')->get()
             ->map(function ($r) {
                 $ret = SaleReturn::with('invoice:id,number', 'user:id,name')->find($r->sale_return_id);
 

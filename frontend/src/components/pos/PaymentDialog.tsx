@@ -6,6 +6,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 type Mode = 'cash' | 'knet' | 'partial';
 
@@ -48,14 +49,14 @@ export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onO
     let payments: CheckoutPayload['payments'];
 
     if (mode === 'cash') {
-      if (Number.isNaN(num(received)) || num(received) < total) return setError('المبلغ المستلم أقل من الإجمالي');
+      if (Number.isNaN(num(received)) || num(received) < total) return setError(tt("المبلغ المستلم أقل من الإجمالي"));
       payments = [{ method: 'cash', amount: num(received) }];
     } else if (mode === 'knet') {
       payments = [{ method: 'knet', amount: total, reference: knetRef.trim() || undefined }];
     } else {
-      if (Number.isNaN(partialPaid) || num(pCash) < 0 || num(pKnet) < 0) return setError('قيمة غير صحيحة');
-      if (remainder <= 0) return setError('المبلغ المدفوع يغطي الإجمالي، اختر كاش أو كي نت');
-      if (!customer) return setError('الدفع الجزئي يتطلب اختيار عميل لتسجيل المتبقي على حسابه');
+      if (Number.isNaN(partialPaid) || num(pCash) < 0 || num(pKnet) < 0) return setError(tt("قيمة غير صحيحة"));
+      if (remainder <= 0) return setError(tt("المبلغ المدفوع يغطي الإجمالي، اختر كاش أو كي نت"));
+      if (!customer) return setError(tt("الدفع الجزئي يتطلب اختيار عميل لتسجيل المتبقي على حسابه"));
       payments = ([['cash', num(pCash)], ['knet', num(pKnet)]] as [PaymentMethod, number][])
         .filter(([, a]) => a > 0).map(([method, amount]) => ({ method, amount }));
     }
@@ -71,11 +72,11 @@ export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onO
   }
 
   return (
-    <Dialog title={`الدفع · ${money.format(total)}`} onClose={onClose}
-      footer={<Button block className="btn--lg" loading={busy} loadingText="جارٍ إصدار الفاتورة…" onClick={confirm}
-        disabled={mode === 'partial' && (!customer || !canCredit)}>تأكيد الدفع</Button>}>
-      <div className="paytabs" role="radiogroup" aria-label="طريقة الدفع">
-        {([['cash', 'كاش'], ['knet', 'كي نت'], ['partial', 'دفع جزئي']] as [Mode, string][]).map(([m, label]) => (
+    <Dialog title={tt("الدفع · {0}", money.format(total))} onClose={onClose}
+      footer={<Button block className="btn--lg" loading={busy} loadingText={tt("جارٍ إصدار الفاتورة…")} onClick={confirm}
+        disabled={mode === 'partial' && (!customer || !canCredit)}>{tt("تأكيد الدفع")}</Button>}>
+      <div className="paytabs" role="radiogroup" aria-label={tt("طريقة الدفع")}>
+        {([['cash', tt("كاش")], ['knet', tt("كي نت")], ['partial', tt("دفع جزئي")]] as [Mode, string][]).map(([m, label]) => (
           <button key={m} type="button" role="radio" aria-checked={mode === m} className="paytab"
             onClick={() => { setMode(m); setError(undefined); setApiError(null); }}>{label}</button>
         ))}
@@ -84,16 +85,16 @@ export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onO
       {apiError && (
         <Alert tone="error">
           {apiError.message}
-          {apiError.code === 'cash_session_required' && <> — <button type="button" className="linkbtn" onClick={onOpenCash}>فتح الصندوق</button></>}
+          {apiError.code === 'cash_session_required' && <> — <button type="button" className="linkbtn" onClick={onOpenCash}>{tt("فتح الصندوق")}</button></>}
         </Alert>
       )}
       {needsCash && !cashOpen && !apiError && (
-        <Alert tone="warning">الصندوق مغلق. <button type="button" className="linkbtn" onClick={onOpenCash}>فتح الصندوق</button></Alert>
+        <Alert tone="warning">{tt("الصندوق مغلق.")} <button type="button" className="linkbtn" onClick={onOpenCash}>{tt("فتح الصندوق")}</button></Alert>
       )}
 
       {mode === 'cash' && (
         <>
-          <TextField id="received" label="المبلغ المستلم" value={received} onChange={(v) => { setReceived(v); setError(undefined); }}
+          <TextField id="received" label={tt("المبلغ المستلم")} value={received} onChange={(v) => { setReceived(v); setError(undefined); }}
             error={error} ltr inputMode="decimal" autoComplete="off" />
           <div className="chips">
             {quick.map((v) => (
@@ -101,30 +102,30 @@ export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onO
             ))}
           </div>
           <div className={`bigline${change < 0 ? ' bigline--bad' : ''}`}>
-            <span>الباقي للعميل</span><strong>{money.format(Math.max(change, 0))}</strong>
+            <span>{tt("الباقي للعميل")}</span><strong>{money.format(Math.max(change, 0))}</strong>
           </div>
         </>
       )}
 
       {mode === 'knet' && (
         <>
-          <div className="bigline"><span>المبلغ على جهاز كي نت</span><strong>{money.format(total)}</strong></div>
-          <TextField id="knet_ref" label="رقم العملية / التفويض" value={knetRef} onChange={setKnetRef} optional ltr autoComplete="off" />
+          <div className="bigline"><span>{tt("المبلغ على جهاز كي نت")}</span><strong>{money.format(total)}</strong></div>
+          <TextField id="knet_ref" label={tt("رقم العملية / التفويض")} value={knetRef} onChange={setKnetRef} optional ltr autoComplete="off" />
         </>
       )}
 
       {mode === 'partial' && (
         <>
-          {!customer && <Alert tone="warning">الدفع الجزئي يتطلب اختيار عميل لتسجيل المتبقي على حسابه.</Alert>}
-          {customer && !canCredit && <Alert tone="warning">ليس لديك صلاحية البيع الآجل.</Alert>}
+          {!customer && <Alert tone="warning">{tt("الدفع الجزئي يتطلب اختيار عميل لتسجيل المتبقي على حسابه.")}</Alert>}
+          {customer && !canCredit && <Alert tone="warning">{tt("ليس لديك صلاحية البيع الآجل.")}</Alert>}
           <div className="row2">
-            <TextField id="p_cash" label="كاش" value={pCash} onChange={(v) => { setPCash(v); setError(undefined); }} ltr inputMode="decimal" autoComplete="off" />
-            <TextField id="p_knet" label="كي نت" value={pKnet} onChange={(v) => { setPKnet(v); setError(undefined); }} ltr inputMode="decimal" autoComplete="off" />
+            <TextField id="p_cash" label={tt("كاش")} value={pCash} onChange={(v) => { setPCash(v); setError(undefined); }} ltr inputMode="decimal" autoComplete="off" />
+            <TextField id="p_knet" label={tt("كي نت")} value={pKnet} onChange={(v) => { setPKnet(v); setError(undefined); }} ltr inputMode="decimal" autoComplete="off" />
           </div>
           {error && <span className="field__error" role="alert">{error}</span>}
           <dl className="totals">
-            <dt>المدفوع الآن</dt><dd>{money.format(partialPaid || 0)}</dd>
-            <dt className="totals__grand">المتبقي على {customer?.name ?? 'العميل'}</dt>
+            <dt>{tt("المدفوع الآن")}</dt><dd>{money.format(partialPaid || 0)}</dd>
+            <dt className="totals__grand">{tt("المتبقي على")} {customer?.name ?? tt("العميل")}</dt>
             <dd className="totals__grand totals__disc">{money.format(Math.max(remainder, 0))}</dd>
           </dl>
         </>

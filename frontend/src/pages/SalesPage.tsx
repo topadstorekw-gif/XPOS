@@ -16,13 +16,14 @@ import { Alert } from '../components/ui/Alert';
 import type { InvoiceFormat } from '../types/pos';
 import type { Page, SaleCounts, SaleFilters, SaleRow, SaleTab } from '../types/sales';
 import { isoDate } from '../utils/print';
+import { tt } from '../i18n';
 
 const EMPTY: SaleFilters = { search: '', user_id: '', source: '', from: '', to: '' };
 const TABS: { key: SaleTab; label: string; count: keyof SaleCounts }[] = [
-  { key: 'all', label: 'الكل', count: 'all' },
-  { key: 'paid', label: 'مدفوعة', count: 'paid' },
-  { key: 'unpaid', label: 'غير مدفوعة', count: 'unpaid' },
-  { key: 'partial', label: 'مستحقة / جزئية', count: 'partial' },
+  { key: 'all', label: tt("الكل"), count: 'all' },
+  { key: 'paid', label: tt("مدفوعة"), count: 'paid' },
+  { key: 'unpaid', label: tt("غير مدفوعة"), count: 'unpaid' },
+  { key: 'partial', label: tt("مستحقة / جزئية"), count: 'partial' },
 ];
 type Quick = 'today' | 'week' | 'month' | '';
 
@@ -96,11 +97,11 @@ export function SalesPage() {
     const live = s.status !== 'voided';
     return (
       <div className="sact" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'view', sale: s, format: 'a4' })}>عرض / A4</button>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'view', sale: s, format: 'a4' })}>{tt("عرض / A4")}</button>
         <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'view', sale: s, format: '80mm' })}>80mm</button>
-        {canWa && <button type="button" className="btn btn--secondary btn--sm sact__wa" onClick={() => setModal({ kind: 'wa', sale: s })}>واتساب</button>}
-        {canEdit && live && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'edit', sale: s })}>تعديل</button>}
-        {canVoid && live && <button type="button" className="btn btn--sm btn--danger" onClick={() => setModal({ kind: 'void', sale: s })}>حذف</button>}
+        {canWa && <button type="button" className="btn btn--secondary btn--sm sact__wa" onClick={() => setModal({ kind: 'wa', sale: s })}>{tt("واتساب")}</button>}
+        {canEdit && live && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'edit', sale: s })}>{tt("تعديل")}</button>}
+        {canVoid && live && <button type="button" className="btn btn--sm btn--danger" onClick={() => setModal({ kind: 'void', sale: s })}>{tt("حذف")}</button>}
       </div>
     );
   }
@@ -110,9 +111,9 @@ export function SalesPage() {
 
   return (
     <div className="app">
-      <AppHeader title="المبيعات" back={<Link to="/apps" className="appbar__back" aria-label="رجوع للتطبيقات">→</Link>} />
+      <AppHeader title={tt("المبيعات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
       <main className="sales">
-        <div className="stabs" role="tablist" aria-label="حالة الدفع">
+        <div className="stabs" role="tablist" aria-label={tt("حالة الدفع")}>
           {TABS.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`stab stab--${t.key}`} onClick={() => setTab(t.key)}>
               <span className="stab__label">{t.label}</span>
@@ -121,53 +122,53 @@ export function SalesPage() {
           ))}
         </div>
 
-        <section className="sfilters" aria-label="بحث وفلاتر">
+        <section className="sfilters" aria-label={tt("بحث وفلاتر")}>
           <label className="sfilters__search">
-            <span className="visually-hidden">بحث</span>
+            <span className="visually-hidden">{tt("بحث")}</span>
             <input className="input" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="رقم الفاتورة، العميل أو هاتفه، باركود المنتج، أو آخر أرقام IMEI / السيريال" autoComplete="off" />
+              placeholder={tt("رقم الفاتورة، العميل أو هاتفه، باركود المنتج، أو آخر أرقام IMEI / السيريال")} autoComplete="off" />
           </label>
           {!isCashier && (
             <label className="field">
-              <span className="field__label">الكاشير / البائع</span>
+              <span className="field__label">{tt("الكاشير / البائع")}</span>
               <select className="input" value={filters.user_id} onChange={(e) => set({ user_id: e.target.value })}>
-                <option value="">الكل</option>
+                <option value="">{tt("الكل")}</option>
                 {sellers.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
             </label>
           )}
           <label className="field">
-            <span className="field__label">مصدر البيع</span>
+            <span className="field__label">{tt("مصدر البيع")}</span>
             <select className="input" value={filters.source} onChange={(e) => set({ source: e.target.value as SaleFilters['source'] })}>
-              <option value="">الكل</option>
-              <option value="pos">نقطة البيع / الكاشير</option>
-              <option value="app">التطبيق</option>
+              <option value="">{tt("الكل")}</option>
+              <option value="pos">{tt("نقطة البيع / الكاشير")}</option>
+              <option value="app">{tt("التطبيق")}</option>
             </select>
           </label>
           <div className="field">
-            <span className="field__label">الفترة</span>
-            <div className="seg" role="radiogroup" aria-label="فترة سريعة">
-              {([['today', 'اليوم'], ['week', 'الأسبوع'], ['month', 'الشهر'], ['', 'الكل']] as [Quick, string][]).map(([k, l]) => (
+            <span className="field__label">{tt("الفترة")}</span>
+            <div className="seg" role="radiogroup" aria-label={tt("فترة سريعة")}>
+              {([['today', tt("اليوم")], ['week', tt("الأسبوع")], ['month', tt("الشهر")], ['', tt("الكل")]] as [Quick, string][]).map(([k, l]) => (
                 <button key={k || 'all'} type="button" role="radio" aria-checked={quick === k && (k !== '' || (!filters.from && !filters.to))} className="seg__btn" onClick={() => pickQuick(k)}>{l}</button>
               ))}
             </div>
           </div>
           <label className="field">
-            <span className="field__label">من</span>
+            <span className="field__label">{tt("من")}</span>
             <input className="input input--ltr" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => { setQuick(''); set({ from: e.target.value }); }} />
           </label>
           <label className="field">
-            <span className="field__label">إلى</span>
+            <span className="field__label">{tt("إلى")}</span>
             <input className="input input--ltr" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => { setQuick(''); set({ to: e.target.value }); }} />
           </label>
-          {dirty && <button type="button" className="link-btn sfilters__clear" onClick={clear}>مسح الفلاتر</button>}
+          {dirty && <button type="button" className="link-btn sfilters__clear" onClick={clear}>{tt("مسح الفلاتر")}</button>}
         </section>
 
         {counts && (
           <div className="ssum" aria-live="polite">
-            <span>الإجمالي <b>{money.format(counts.totals.total)}</b></span>
-            <span>المدفوع <b>{money.format(counts.totals.paid)}</b></span>
-            <span>المستحق <b className="ssum__due">{money.format(counts.totals.due)}</b></span>
+            <span>{tt("الإجمالي")} <b>{money.format(counts.totals.total)}</b></span>
+            <span>{tt("المدفوع")} <b>{money.format(counts.totals.paid)}</b></span>
+            <span>{tt("المستحق")} <b className="ssum__due">{money.format(counts.totals.due)}</b></span>
           </div>
         )}
 
@@ -175,22 +176,22 @@ export function SalesPage() {
         {error && <Alert tone="error">{error}</Alert>}
 
         <div className={`slist${loading ? ' slist--loading' : ''}`} aria-busy={loading}>
-          {!loading && !rows.length && !error && <p className="slist__empty">لا توجد فواتير مطابقة.</p>}
+          {!loading && !rows.length && !error && <p className="slist__empty">{tt("لا توجد فواتير مطابقة.")}</p>}
           {rows.length > 0 && (
             <>
               <table className="stable">
                 <thead>
                   <tr>
-                    <th>رقم الفاتورة</th><th>التاريخ</th><th>العميل</th><th>الكاشير</th><th>المصدر</th>
-                    <th className="num">الإجمالي</th><th className="num">المدفوع</th><th className="num">المتبقي</th><th>الحالة</th><th>إجراءات</th><th><span className="visually-hidden">التفاصيل</span></th>
+                    <th>{tt("رقم الفاتورة")}</th><th>{tt("التاريخ")}</th><th>{tt("العميل")}</th><th>{tt("الكاشير")}</th><th>{tt("المصدر")}</th>
+                    <th className="num">{tt("الإجمالي")}</th><th className="num">{tt("المدفوع")}</th><th className="num">{tt("المتبقي")}</th><th>{tt("الحالة")}</th><th>{tt("إجراءات")}</th><th><span className="visually-hidden">{tt("التفاصيل")}</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((s) => (
                     <tr key={s.id} className={`srow${s.status === 'voided' ? ' is-voided' : ''}`} onClick={() => open(s)}>
-                      <td className="mono" dir="ltr"><button type="button" className="srow__open" onClick={(e) => { e.stopPropagation(); open(s); }} aria-label={`تفاصيل الفاتورة ${s.number}`}>{s.number}</button></td>
+                      <td className="mono" dir="ltr"><button type="button" className="srow__open" onClick={(e) => { e.stopPropagation(); open(s); }} aria-label={tt("تفاصيل الفاتورة {0}", s.number)}>{s.number}</button></td>
                       <td className="mono" dir="ltr">{fmtDate(s.created_at)}</td>
-                      <td>{s.customer ? <>{s.customer.name}{s.customer.phone && <small dir="ltr">{s.customer.phone}</small>}</> : <span className="muted">عميل نقدي</span>}</td>
+                      <td>{s.customer ? <>{s.customer.name}{s.customer.phone && <small dir="ltr">{s.customer.phone}</small>}</> : <span className="muted">{tt("عميل نقدي")}</span>}</td>
                       <td>{s.user?.name ?? '—'}</td>
                       <td>{SOURCE_LABELS[s.source] ?? s.source}</td>
                       <td className="num">{money.format(s.total)}</td>
@@ -207,22 +208,22 @@ export function SalesPage() {
               <ul className="scards">
                 {rows.map((s) => (
                   <li key={s.id} className="scard-wrap">
-                    <button type="button" className={`scard${s.status === 'voided' ? ' is-voided' : ''}`} onClick={() => open(s)} aria-label={`تفاصيل الفاتورة ${s.number}`}>
+                    <button type="button" className={`scard${s.status === 'voided' ? ' is-voided' : ''}`} onClick={() => open(s)} aria-label={tt("تفاصيل الفاتورة {0}", s.number)}>
                       <span className="scard__top">
                         <span className="mono" dir="ltr">{s.number}</span>
                         <StatusBadge sale={s} />
                       </span>
                       <span className="scard__meta">
                         <span dir="ltr">{fmtDate(s.created_at)}</span>
-                        <span>{s.customer?.name ?? 'عميل نقدي'}{s.customer?.phone && <> · <bdi dir="ltr">{s.customer.phone}</bdi></>}</span>
+                        <span>{s.customer?.name ?? tt("عميل نقدي")}{s.customer?.phone && <> · <bdi dir="ltr">{s.customer.phone}</bdi></>}</span>
                         <span>{s.user?.name ?? '—'} · {SOURCE_LABELS[s.source] ?? s.source}</span>
                       </span>
                       <span className="scard__money">
-                        <span><small>الإجمالي</small><b>{money.format(s.total)}</b></span>
-                        <span><small>المدفوع</small><b>{money.format(s.paid_amount)}</b></span>
-                        <span><small>المتبقي</small><b className={s.due_amount > 0 ? 'due' : ''}>{money.format(s.due_amount)}</b></span>
+                        <span><small>{tt("الإجمالي")}</small><b>{money.format(s.total)}</b></span>
+                        <span><small>{tt("المدفوع")}</small><b>{money.format(s.paid_amount)}</b></span>
+                        <span><small>{tt("المتبقي")}</small><b className={s.due_amount > 0 ? 'due' : ''}>{money.format(s.due_amount)}</b></span>
                       </span>
-                      <span className="scard__more">عرض التفاصيل {Chevron}</span>
+                      <span className="scard__more">{tt("عرض التفاصيل")} {Chevron}</span>
                     </button>
                     {actions(s)}
                   </li>
@@ -233,10 +234,10 @@ export function SalesPage() {
         </div>
 
         {meta && meta.last_page > 1 && (
-          <nav className="spager" aria-label="الصفحات">
-            <button type="button" className="btn btn--secondary btn--sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>السابق</button>
-            <span>صفحة {meta.current_page} من {meta.last_page} · {meta.total} فاتورة</span>
-            <button type="button" className="btn btn--secondary btn--sm" disabled={page >= meta.last_page || loading} onClick={() => setPage((p) => p + 1)}>التالي</button>
+          <nav className="spager" aria-label={tt("الصفحات")}>
+            <button type="button" className="btn btn--secondary btn--sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>{tt("السابق")}</button>
+            <span>{tt("صفحة")} {meta.current_page} {tt("من")} {meta.last_page} · {meta.total} {tt("فاتورة")}</span>
+            <button type="button" className="btn btn--secondary btn--sm" disabled={page >= meta.last_page || loading} onClick={() => setPage((p) => p + 1)}>{tt("التالي")}</button>
           </nav>
         )}
       </main>
@@ -251,8 +252,8 @@ export function SalesPage() {
           onWhatsapp={() => setModal({ kind: 'wa', sale: modal.sale })} onClose={() => setModal(null)} />
       )}
       {modal?.kind === 'wa' && <WhatsappDialog sale={modal.sale} onClose={() => setModal(null)} />}
-      {modal?.kind === 'edit' && <EditSaleDialog sale={modal.sale} money={money} onClose={() => setModal(null)} onDone={() => done(`تم تعديل الفاتورة ${modal.sale.number}.`)} />}
-      {modal?.kind === 'void' && <VoidDialog sale={modal.sale} money={money} onClose={() => setModal(null)} onDone={() => done(`تم إلغاء الفاتورة ${modal.sale.number} وعكس أثرها — السجل محفوظ.`)} />}
+      {modal?.kind === 'edit' && <EditSaleDialog sale={modal.sale} money={money} onClose={() => setModal(null)} onDone={() => done(tt("تم تعديل الفاتورة {0}.", modal.sale.number))} />}
+      {modal?.kind === 'void' && <VoidDialog sale={modal.sale} money={money} onClose={() => setModal(null)} onDone={() => done(tt("تم إلغاء الفاتورة {0} وعكس أثرها — السجل محفوظ.", modal.sale.number))} />}
     </div>
   );
 }

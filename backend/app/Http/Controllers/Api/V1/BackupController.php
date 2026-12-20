@@ -26,10 +26,10 @@ class BackupController extends Controller
         $this->owner($request);
         $backup = $this->service->create($request->user(), 'manual');
         if ($backup->status !== 'success') {
-            throw new BusinessException('فشل إنشاء النسخة: '.$backup->message, 'backup_failed', 500);
+            throw new BusinessException(__('فشل إنشاء النسخة: ').$backup->message, 'backup_failed', 500);
         }
 
-        return $this->created($backup->load('user:id,name'), 'تم إنشاء النسخة الاحتياطية');
+        return $this->created($backup->load('user:id,name'), __('تم إنشاء النسخة الاحتياطية'));
     }
 
     public function download(Request $request, Backup $backup)
@@ -50,14 +50,14 @@ class BackupController extends Controller
         ]);
         $path = isset($data['backup_id']) ? $this->service->path(Backup::findOrFail($data['backup_id'])) : $request->file('file')->getRealPath();
 
-        return $this->ok($this->service->restore($path, $request->user()), 'تم استرجاع النسخة — نسخة أمان أُخذت قبل الاسترجاع');
+        return $this->ok($this->service->restore($path, $request->user()), __('تم استرجاع النسخة — نسخة أمان أُخذت قبل الاسترجاع'));
     }
 
     protected function owner(Request $request): void
     {
         app(LicenseGuard::class)->require('settings');
         if ($request->user()->role?->slug !== \App\Models\Role::OWNER) {
-            throw new BusinessException('النسخ الاحتياطي والاسترجاع للمالك فقط', 'forbidden', 403);
+            throw new BusinessException(__('النسخ الاحتياطي والاسترجاع للمالك فقط'), 'forbidden', 403);
         }
     }
 }

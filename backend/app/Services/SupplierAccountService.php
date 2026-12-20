@@ -67,8 +67,8 @@ class SupplierAccountService
             return;
         }
         $amount > 0
-            ? $this->credit($supplier, $amount, 'opening', null, $user, $supplier->branch_id, 'رصيد افتتاحي')
-            : $this->debit($supplier, -$amount, 'opening', null, $user, $supplier->branch_id, 'رصيد افتتاحي');
+            ? $this->credit($supplier, $amount, 'opening', null, $user, $supplier->branch_id, __('رصيد افتتاحي'))
+            : $this->debit($supplier, -$amount, 'opening', null, $user, $supplier->branch_id, __('رصيد افتتاحي'));
     }
 
     /**
@@ -83,10 +83,10 @@ class SupplierAccountService
         return DB::transaction(function () use ($supplier, $direction, $amount, $method, $branchId, $user, $reference, $notes) {
             $supplier = Supplier::query()->lockForUpdate()->findOrFail($supplier->id);
             if ($amount <= 0) {
-                throw new BusinessException('المبلغ يجب أن يكون أكبر من صفر', 'invalid_amount');
+                throw new BusinessException(__('المبلغ يجب أن يكون أكبر من صفر'), 'invalid_amount');
             }
             if ($direction === SupplierPayment::RECEIVE && $amount > -(float) $supplier->balance + 0.0005) {
-                throw new BusinessException('المبلغ أكبر من المستحق لنا على المورد ('.Money::round(max(-(float) $supplier->balance, 0)).')', 'amount_exceeds_balance');
+                throw new BusinessException(__('المبلغ أكبر من المستحق لنا على المورد (:amount)', ['amount' => Money::round(max(-(float) $supplier->balance, 0))]), 'amount_exceeds_balance');
             }
 
             // Cash goes through the open drawer when there is one (not required: payments may come from the safe)

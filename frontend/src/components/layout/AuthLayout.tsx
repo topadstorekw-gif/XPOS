@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { tt } from '../../i18n';
+import { LangSwitch } from './LangSwitch';
 
 interface Switch {
   prompt: string;
@@ -23,6 +25,7 @@ export function AuthLayout({ title, subtitle, wide, children, switchTo }: Props)
       <header className="auth__brand">
         <span className="auth__logo" aria-hidden="true">X</span>
         <span className="auth__brand-name">XPOS</span>
+        <LangSwitch tone="light" className="auth__lang" />
       </header>
 
       <main className="auth__main">
@@ -42,7 +45,7 @@ export function AuthLayout({ title, subtitle, wide, children, switchTo }: Props)
         )}
       </main>
 
-      <footer className="auth__legal">© {new Date().getFullYear()} XPOS — نظام نقاط البيع</footer>
+      <footer className="auth__legal">© {new Date().getFullYear()} {tt("XPOS — نظام نقاط البيع")}</footer>
     </div>
   );
 }

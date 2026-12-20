@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../screens/scanner_screen.dart';
+import '../core/i18n.dart';
 
 /// Search field + camera button (barcode / IMEI). Returns the scanned code to [onCode].
 class ScanBar extends StatelessWidget {
@@ -18,7 +19,7 @@ class ScanBar extends StatelessWidget {
             textInputAction: TextInputAction.search,
             onSubmitted: onCode,
             decoration: InputDecoration(
-              hintText: hint,
+              hintText: tr(hint),
               prefixIcon: const Icon(Icons.search),
               isDense: true,
             ),

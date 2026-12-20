@@ -80,10 +80,10 @@ class PriceHistoryService
         $pct = round(($netCost - $previous) / $previous * 100, 1);
 
         $this->alerts->raise('cost_change',
-            ($up ? 'ارتفاع' : 'انخفاض')." تكلفة {$product->name} ".($up ? '+' : '')."{$pct}%",
-            'التكلفة السابقة '.number_format($previous, 3).' ← الجديدة '.number_format($netCost, 3).' (فاتورة '.$number.')'
-                .' · سعر البيع الحالي '.number_format($salePrice, 3)
-                .($suggested !== null ? ' · السعر المقترح '.number_format($suggested, 3).' للحفاظ على هامش '.$margin.'%' : ''),
+            __($up ? 'ارتفاع تكلفة :name :pct%' : 'انخفاض تكلفة :name :pct%', ['name' => $product->name, 'pct' => ($up ? '+' : '').$pct]),
+            __('التكلفة السابقة :old ← الجديدة :new (فاتورة :number)', ['old' => number_format($previous, 3), 'new' => number_format($netCost, 3), 'number' => $number])
+                .' · '.__('سعر البيع الحالي :price', ['price' => number_format($salePrice, 3)])
+                .($suggested !== null ? ' · '.__('السعر المقترح :price للحفاظ على هامش :margin%', ['price' => number_format($suggested, 3), 'margin' => $margin]) : ''),
             $branchId, $user,
             ['product_id' => $product->id, 'old_cost' => $previous, 'new_cost' => $netCost, 'sale_price' => $salePrice, 'margin' => $margin, 'suggested_price' => $suggested, 'purchase' => $number],
             '/products?price_history='.$product->id, $up ? 'warning' : 'info', $product);

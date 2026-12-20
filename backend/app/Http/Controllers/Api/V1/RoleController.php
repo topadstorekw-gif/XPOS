@@ -30,24 +30,24 @@ class RoleController extends Controller
     {
         app(LicenseGuard::class)->require('settings');
         if (! $request->user()->isOwner()) {
-            throw new BusinessException('تعديل صلاحيات الأدوار متاح للمالك فقط', 'forbidden', 403);
+            throw new BusinessException(__('تعديل صلاحيات الأدوار متاح للمالك فقط'), 'forbidden', 403);
         }
         if ($role->slug === Role::OWNER) {
-            throw new BusinessException('دور المالك يملك كل الصلاحيات دائماً', 'owner_role_locked');
+            throw new BusinessException(__('دور المالك يملك كل الصلاحيات دائماً'), 'owner_role_locked');
         }
 
         $data = $request->validate(['permissions' => 'present|array', 'permissions.*' => 'string|exists:permissions,key']);
         $perms = Permission::query()->whereIn('key', $data['permissions'])->get();
 
         if ($perms->contains('key', 'licenses.manage')) {
-            throw new BusinessException('لوحة التراخيص للمالك فقط', 'owner_only');
+            throw new BusinessException(__('لوحة التراخيص للمالك فقط'), 'owner_only');
         }
         if ($role->slug === Role::CASHIER && ($bad = $perms->firstWhere('is_sensitive', true))) {
-            throw new BusinessException("الصلاحية {$bad->key} حساسة ولا يمكن منحها للكاشير", 'sensitive_permission');
+            throw new BusinessException(__('الصلاحية :key حساسة ولا يمكن منحها للكاشير', ['key' => $bad->key]), 'sensitive_permission');
         }
 
         $role->permissions()->sync($perms->pluck('id'));
 
-        return $this->ok(['role' => $role->slug, 'permissions' => $perms->pluck('key')], 'تم تحديث صلاحيات الدور');
+        return $this->ok(['role' => $role->slug, 'permissions' => $perms->pluck('key')], __('تم تحديث صلاحيات الدور'));
     }
 }

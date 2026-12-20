@@ -7,13 +7,14 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
-const METHODS: [PayMethod, string][] = [['cash', 'كاش'], ['knet', 'كي نت'], ['transfer', 'تحويل بنكي']];
+const METHODS: [PayMethod, string][] = [['cash', tt("كاش")], ['knet', tt("كي نت")], ['transfer', tt("تحويل بنكي")]];
 
 /** Supplier balance in words: > 0 we owe · < 0 they owe us. */
 export function balanceText(b: number, money: Money): string {
-  if (Math.abs(b) < 0.0005) return 'متوازن';
-  return b > 0 ? `مطلوب منا ${money.format(b)}` : `مطلوب منه ${money.format(-b)}`;
+  if (Math.abs(b) < 0.0005) return tt("متوازن");
+  return b > 0 ? tt("مطلوب منا {0}", money.format(b)) : tt("مطلوب منه {0}", money.format(-b));
 }
 
 /** pay = سند صرف (we pay the supplier) · receive = سند قبض (supplier refunds us). */
@@ -33,13 +34,13 @@ export function VoucherDialog({ supplier, direction, money, onDone, onClose }: {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!(n > 0)) return setError('أدخل مبلغاً أكبر من صفر');
-    if (direction === 'receive' && n > max + 0.0005) return setError(`المبلغ أكبر من المستحق لنا (${money.format(max)})`);
+    if (!(n > 0)) return setError(tt("أدخل مبلغاً أكبر من صفر"));
+    if (direction === 'receive' && n > max + 0.0005) return setError(tt("المبلغ أكبر من المستحق لنا ({0})", money.format(max)));
     setBusy(true);
     setApiError(null);
     try {
       const r = await suppliersApi.voucher(supplier.id, { direction, amount: n, method, reference: reference.trim() || undefined, notes: notes.trim() || undefined });
-      onDone(`تم تسجيل ${direction === 'pay' ? 'سند الصرف' : 'سند القبض'} ${r.voucher.number} بمبلغ ${money.format(n)}.`);
+      onDone(tt("تم تسجيل {0} {1} بمبلغ {2}.", direction === 'pay' ? tt("سند الصرف") : tt("سند القبض"), r.voucher.number, money.format(n)));
     } catch (err) {
       setApiError((err as ApiError).message);
     } finally {
@@ -48,25 +49,25 @@ export function VoucherDialog({ supplier, direction, money, onDone, onClose }: {
   }
 
   return (
-    <Dialog title={`${direction === 'pay' ? 'سند صرف — دفع للمورد' : 'سند قبض — استرداد من المورد'}: ${supplier.name}`} onClose={onClose}>
+    <Dialog title={`${direction === 'pay' ? tt("سند صرف — دفع للمورد") : tt("سند قبض — استرداد من المورد")}: ${supplier.name}`} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         {apiError && <Alert tone="error">{apiError}</Alert>}
-        <div className="collect__due"><span>{direction === 'pay' ? 'المطلوب منا' : 'المطلوب منه'}</span><b>{money.format(max)}</b></div>
-        <TextField id="v_amount" label="المبلغ" value={amount} onChange={(v) => { setAmount(v); setError(undefined); }} error={error} required ltr inputMode="decimal" data-autofocus />
+        <div className="collect__due"><span>{direction === 'pay' ? tt("المطلوب منا") : tt("المطلوب منه")}</span><b>{money.format(max)}</b></div>
+        <TextField id="v_amount" label={tt("المبلغ")} value={amount} onChange={(v) => { setAmount(v); setError(undefined); }} error={error} required ltr inputMode="decimal" data-autofocus />
         <div className="field">
-          <span className="field__label">طريقة الدفع</span>
-          <div className="seg" role="radiogroup" aria-label="طريقة الدفع">
+          <span className="field__label">{tt("طريقة الدفع")}</span>
+          <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
             {METHODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={method === k} className="seg__btn" onClick={() => setMethod(k)}>{l}</button>)}
           </div>
-          {method === 'cash' && <span className="field__hint">يُسجَّل على الصندوق المفتوح إن وُجد.</span>}
+          {method === 'cash' && <span className="field__hint">{tt("يُسجَّل على الصندوق المفتوح إن وُجد.")}</span>}
         </div>
-        {method !== 'cash' && <TextField id="v_ref" label="رقم العملية / المرجع" value={reference} onChange={setReference} optional ltr autoComplete="off" />}
-        <TextField id="v_notes" label="ملاحظات" value={notes} onChange={setNotes} optional autoComplete="off" />
+        {method !== 'cash' && <TextField id="v_ref" label={tt("رقم العملية / المرجع")} value={reference} onChange={setReference} optional ltr autoComplete="off" />}
+        <TextField id="v_notes" label={tt("ملاحظات")} value={notes} onChange={setNotes} optional autoComplete="off" />
         <dl className="totals">
-          <dt className="totals__grand">الرصيد بعد السند</dt>
+          <dt className="totals__grand">{tt("الرصيد بعد السند")}</dt>
           <dd className="totals__grand">{balanceText(after, money)}</dd>
         </dl>
-        <Button type="submit" block loading={busy} loadingText="جارٍ التسجيل…">{direction === 'pay' ? 'تسجيل سند الصرف' : 'تسجيل سند القبض'}</Button>
+        <Button type="submit" block loading={busy} loadingText={tt("جارٍ التسجيل…")}>{direction === 'pay' ? tt("تسجيل سند الصرف") : tt("تسجيل سند القبض")}</Button>
       </form>
     </Dialog>
   );

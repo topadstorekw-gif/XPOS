@@ -10,10 +10,11 @@ import { TextField } from '../components/ui/TextField';
 import type { LicenseAudit, LicenseOverview, LicenseRow, LicenseStatus } from '../types/admin';
 import type { Page } from '../types/sales';
 import { isoDate } from '../utils/print';
+import { tt, arrow } from '../i18n';
 
-const STATUS: Record<LicenseStatus, [string, string]> = { active: ['نشط', 'badge--paid'], expired: ['منتهي', 'badge--partial'], suspended: ['موقوف', 'badge--unpaid'] };
-const PLAN: Record<string, string> = { subscription: 'اشتراك', lifetime: 'دفعة واحدة' };
-const ACTION: Record<string, string> = { created: 'إنشاء ترخيص', updated: 'تعديل', suspended: 'إيقاف (Kill-Switch)', restored: 'استعادة التشغيل', renewed: 'تجديد', key_regenerated: 'إعادة توليد المفتاح' };
+const STATUS: Record<LicenseStatus, [string, string]> = { active: [tt("نشط"), 'badge--paid'], expired: [tt("منتهي"), 'badge--partial'], suspended: [tt("موقوف"), 'badge--unpaid'] };
+const PLAN: Record<string, string> = { subscription: tt("اشتراك"), lifetime: tt("دفعة واحدة") };
+const ACTION: Record<string, string> = { created: tt("إنشاء ترخيص"), updated: tt("تعديل"), suspended: tt("إيقاف (Kill-Switch)"), restored: tt("استعادة التشغيل"), renewed: tt("تجديد"), key_regenerated: tt("إعادة توليد المفتاح") };
 const fmtDT = (s: string | null) => (s ? new Date(s).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '—');
 
 export function LicenseAdminPage() {
@@ -40,12 +41,12 @@ export function LicenseAdminPage() {
   useEffect(load, [load, tick]);
   const done = (m: string) => { setNotice(m); setError(null); setTick((t) => t + 1); };
   const run = async (p: Promise<unknown>, m: string) => { try { await p; done(m); } catch (e) { setError((e as ApiError).message); } };
-  const copy = (k: string) => navigator.clipboard?.writeText(k).then(() => setNotice('تم نسخ مفتاح التفعيل')).catch(() => setNotice(k));
+  const copy = (k: string) => navigator.clipboard?.writeText(k).then(() => setNotice(tt("تم نسخ مفتاح التفعيل"))).catch(() => setNotice(k));
 
   const inst = ov?.installation;
   return (
     <div className="app">
-      <AppHeader title="لوحة التراخيص والتحكم المركزي" back={<Link to="/apps" className="appbar__back" aria-label="رجوع للتطبيقات">→</Link>} />
+      <AppHeader title={tt("لوحة التراخيص والتحكم المركزي")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
       <main className="sales">
         {notice && <Alert tone="success">{notice}</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
@@ -53,34 +54,34 @@ export function LicenseAdminPage() {
         {inst && (
           <section className={`linst${inst.valid ? '' : ' is-bad'}`}>
             <div>
-              <span className="linst__k">ترخيص هذا النظام</span>
-              <b>{inst.valid ? 'فعال' : 'متوقف'}</b> — {inst.message}
-              <small className="mono" dir="ltr">{inst.key_masked ?? 'بدون مفتاح'} · {inst.code}</small>
+              <span className="linst__k">{tt("ترخيص هذا النظام")}</span>
+              <b>{inst.valid ? tt("فعال") : tt("متوقف")}</b> — {inst.message}
+              <small className="mono" dir="ltr">{inst.key_masked ?? tt("بدون مفتاح")} · {inst.code}</small>
             </div>
-            {!ov.server_mode && <small className="linst__hint">وضع الخادم المركزي غير مفعّل على هذا التثبيت: يمكنك إدارة السجل، ولن تتحقق الأنظمة عبر هذا الخادم حتى تفعيل XPOS_LICENSE_SERVER_MODE مع المفتاح الخاص.</small>}
+            {!ov.server_mode && <small className="linst__hint">{tt("وضع الخادم المركزي غير مفعّل على هذا التثبيت: يمكنك إدارة السجل، ولن تتحقق الأنظمة عبر هذا الخادم حتى تفعيل XPOS_LICENSE_SERVER_MODE مع المفتاح الخاص.")}</small>}
           </section>
         )}
 
         <section className="kpis kpis--4">
-          <button type="button" className={`kpi${status === '' ? ' is-on' : ''}`} onClick={() => setStatus('')}><span>كل التراخيص</span><b>{ov?.counts.total ?? '—'}</b></button>
-          <button type="button" className={`kpi kpi--ok${status === 'active' ? ' is-on' : ''}`} onClick={() => setStatus('active')}><span>نشط</span><b>{ov?.counts.active ?? '—'}</b></button>
-          <button type="button" className={`kpi kpi--warn${status === 'expired' ? ' is-on' : ''}`} onClick={() => setStatus('expired')}><span>منتهي</span><b>{ov?.counts.expired ?? '—'}</b></button>
-          <button type="button" className={`kpi kpi--bad${status === 'suspended' ? ' is-on' : ''}`} onClick={() => setStatus('suspended')}><span>موقوف</span><b>{ov?.counts.suspended ?? '—'}</b></button>
+          <button type="button" className={`kpi${status === '' ? ' is-on' : ''}`} onClick={() => setStatus('')}><span>{tt("كل التراخيص")}</span><b>{ov?.counts.total ?? '—'}</b></button>
+          <button type="button" className={`kpi kpi--ok${status === 'active' ? ' is-on' : ''}`} onClick={() => setStatus('active')}><span>{tt("نشط")}</span><b>{ov?.counts.active ?? '—'}</b></button>
+          <button type="button" className={`kpi kpi--warn${status === 'expired' ? ' is-on' : ''}`} onClick={() => setStatus('expired')}><span>{tt("منتهي")}</span><b>{ov?.counts.expired ?? '—'}</b></button>
+          <button type="button" className={`kpi kpi--bad${status === 'suspended' ? ' is-on' : ''}`} onClick={() => setStatus('suspended')}><span>{tt("موقوف")}</span><b>{ov?.counts.suspended ?? '—'}</b></button>
         </section>
 
         <nav className="ptabs" role="tablist">
-          <button type="button" role="tab" className="ptab" aria-selected={tab === 'licenses'} onClick={() => setTab('licenses')}>مفاتيح التفعيل</button>
-          <button type="button" role="tab" className="ptab" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>سجل التدقيق</button>
+          <button type="button" role="tab" className="ptab" aria-selected={tab === 'licenses'} onClick={() => setTab('licenses')}>{tt("مفاتيح التفعيل")}</button>
+          <button type="button" role="tab" className="ptab" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>{tt("سجل التدقيق")}</button>
         </nav>
 
         {tab === 'licenses' ? (
           <>
             <div className="cust__top">
-              <label className="cust__search"><span className="visually-hidden">بحث</span>
-                <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder="ابحث باسم العميل، المفتاح أو النطاق" /></label>
-              <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}>+ ترخيص جديد</button>
+              <label className="cust__search"><span className="visually-hidden">{tt("بحث")}</span>
+                <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث باسم العميل، المفتاح أو النطاق")} /></label>
+              <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}>{tt("+ ترخيص جديد")}</button>
             </div>
-            {!data ? <p className="preview__loading">جارٍ التحميل…</p> : !data.data.length ? <p className="slist__empty">لا توجد تراخيص.</p> : (
+            {!data ? <p className="preview__loading">{tt("جارٍ التحميل…")}</p> : !data.data.length ? <p className="slist__empty">{tt("لا توجد تراخيص.")}</p> : (
               <ul className="lgrid">
                 {data.data.map((l) => (
                   <li key={l.id} className={`lcard lcard--${l.effective_status}`}>
@@ -90,23 +91,23 @@ export function LicenseAdminPage() {
                     </div>
                     <div className="lkey">
                       <code dir="ltr">{l.key}</code>
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => copy(l.key)}>نسخ</button>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => copy(l.key)}>{tt("نسخ")}</button>
                     </div>
                     <dl className="bcard__stats">
-                      <div><dt>الخطة</dt><dd>{PLAN[l.plan]}</dd></div>
-                      <div><dt>الفروع / المستخدمون</dt><dd>{l.max_branches ?? '∞'} / {l.max_users ?? '∞'}</dd></div>
-                      <div><dt>البدء</dt><dd dir="ltr">{l.starts_at}</dd></div>
-                      <div><dt>الانتهاء</dt><dd dir="ltr" className={l.effective_status === 'expired' ? 'due' : ''}>{l.expires_at ?? 'دائم'}</dd></div>
+                      <div><dt>{tt("الخطة")}</dt><dd>{PLAN[l.plan]}</dd></div>
+                      <div><dt>{tt("الفروع / المستخدمون")}</dt><dd>{l.max_branches ?? '∞'} / {l.max_users ?? '∞'}</dd></div>
+                      <div><dt>{tt("البدء")}</dt><dd dir="ltr">{l.starts_at}</dd></div>
+                      <div><dt>{tt("الانتهاء")}</dt><dd dir="ltr" className={l.effective_status === 'expired' ? 'due' : ''}>{l.expires_at ?? tt("دائم")}</dd></div>
                     </dl>
-                    <p className="muted lcard__meta">النطاق: <span dir="ltr">{l.domain || 'أي نطاق'}</span> · آخر فحص: <span dir="ltr">{fmtDT(l.last_check_at)}</span>{l.last_domain && <> من <span dir="ltr">{l.last_domain}</span></>}</p>
-                    {l.suspend_reason && l.status === 'suspended' && <p className="lcard__reason">سبب الإيقاف: {l.suspend_reason}</p>}
+                    <p className="muted lcard__meta">{tt("النطاق:")} <span dir="ltr">{l.domain || tt("أي نطاق")}</span> {tt("· آخر فحص:")} <span dir="ltr">{fmtDT(l.last_check_at)}</span>{l.last_domain && <> {tt("من")} <span dir="ltr">{l.last_domain}</span></>}</p>
+                    {l.suspend_reason && l.status === 'suspended' && <p className="lcard__reason">{tt("سبب الإيقاف:")} {l.suspend_reason}</p>}
                     <div className="sact">
                       {l.status === 'active'
-                        ? <button type="button" className="btn btn--danger btn--sm" onClick={() => setKill(l)}>⏻ إيقاف فوري</button>
-                        : <button type="button" className="btn btn--primary btn--sm" onClick={() => run(licenseAdminApi.setStatus(l.id, true), `تمت استعادة تشغيل ترخيص ${l.customer_name}`)}>▶ استعادة التشغيل</button>}
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => setRenew(l)}>تجديد</button>
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => setEdit(l)}>تعديل</button>
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => { if (confirm('توليد مفتاح جديد؟ المفتاح الحالي سيتوقف عن العمل عند الفحص التالي.')) run(licenseAdminApi.regenerate(l.id), 'تم توليد مفتاح جديد'); }}>إعادة توليد المفتاح</button>
+                        ? <button type="button" className="btn btn--danger btn--sm" onClick={() => setKill(l)}>{tt("⏻ إيقاف فوري")}</button>
+                        : <button type="button" className="btn btn--primary btn--sm" onClick={() => run(licenseAdminApi.setStatus(l.id, true), tt("تمت استعادة تشغيل ترخيص {0}", l.customer_name))}>{tt("▶ استعادة التشغيل")}</button>}
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => setRenew(l)}>{tt("تجديد")}</button>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => setEdit(l)}>{tt("تعديل")}</button>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => { if (confirm(tt("توليد مفتاح جديد؟ المفتاح الحالي سيتوقف عن العمل عند الفحص التالي."))) run(licenseAdminApi.regenerate(l.id), tt("تم توليد مفتاح جديد")); }}>{tt("إعادة توليد المفتاح")}</button>
                     </div>
                   </li>
                 ))}
@@ -115,9 +116,9 @@ export function LicenseAdminPage() {
           </>
         ) : (
           <section className="pbox">
-            {!audit?.data.length ? <p className="muted pbox__empty">لا توجد عمليات بعد.</p> : (
+            {!audit?.data.length ? <p className="muted pbox__empty">{tt("لا توجد عمليات بعد.")}</p> : (
               <div className="tscroll"><table className="ptable">
-                <thead><tr><th>الوقت</th><th>العملية</th><th>الترخيص</th><th>المنفّذ</th><th>التفاصيل</th></tr></thead>
+                <thead><tr><th>{tt("الوقت")}</th><th>{tt("العملية")}</th><th>{tt("الترخيص")}</th><th>{tt("المنفّذ")}</th><th>{tt("التفاصيل")}</th></tr></thead>
                 <tbody>{audit.data.map((a) => (
                   <tr key={a.id}>
                     <td className="mono" dir="ltr">{fmtDT(a.created_at)}</td>
@@ -143,7 +144,7 @@ export function LicenseAdminPage() {
 function diff(a: LicenseAudit) {
   if (!a.after) return null;
   const keys = Object.keys(a.after).filter((k) => JSON.stringify(a.before?.[k]) !== JSON.stringify(a.after?.[k]));
-  return <span dir="auto">{keys.map((k) => `${k}: ${a.before ? (a.before[k] ?? '—') + ' ← ' : ''}${a.after![k] ?? '—'}`).join(' · ')}</span>;
+  return <span dir="auto">{keys.map((k) => `${k}: ${a.before ? (a.before[k] ?? '—') + ` ${arrow} ` : ''}${a.after![k] ?? '—'}`).join(' · ')}</span>;
 }
 
 function KillDialog({ license, onClose, onDone }: { license: LicenseRow; onClose: () => void; onDone: (m: string) => void }) {
@@ -151,18 +152,18 @@ function KillDialog({ license, onClose, onDone }: { license: LicenseRow; onClose
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function go() {
-    if (!reason.trim()) return setError('اكتب سبب الإيقاف (يظهر في سجل التدقيق)');
+    if (!reason.trim()) return setError(tt("اكتب سبب الإيقاف (يظهر في سجل التدقيق)"));
     setBusy(true);
-    try { await licenseAdminApi.setStatus(license.id, false, reason.trim()); onDone(`تم إيقاف ترخيص ${license.customer_name} — تتوقف أنظمته عند الفحص التالي برسالة إيقاف، دون حذف أي بيانات`); }
+    try { await licenseAdminApi.setStatus(license.id, false, reason.trim()); onDone(tt("تم إيقاف ترخيص {0} — تتوقف أنظمته عند الفحص التالي برسالة إيقاف، دون حذف أي بيانات", license.customer_name)); }
     catch (e) { setError((e as ApiError).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog title={`إيقاف فوري — ${license.customer_name}`} onClose={onClose}>
+    <Dialog title={tt("إيقاف فوري — {0}", license.customer_name)} onClose={onClose}>
       <div className="form">
-        <Alert tone="warning">سيتم إيقاف النظام لدى العميل (HTTP 423) ويرى المستخدمون رسالة الإيقاف. <b>لا يتم حذف أو تعديل أي بيانات</b>، ويمكن الاستعادة في أي وقت.</Alert>
+        <Alert tone="warning">{tt("سيتم إيقاف النظام لدى العميل (HTTP 423) ويرى المستخدمون رسالة الإيقاف.")} <b>{tt("لا يتم حذف أو تعديل أي بيانات")}</b>{tt("، ويمكن الاستعادة في أي وقت.")}</Alert>
         {error && <Alert tone="error">{error}</Alert>}
-        <TextField id="k_reason" label="سبب الإيقاف" value={reason} onChange={(v) => { setReason(v); setError(null); }} required data-autofocus placeholder="مثال: انتهاء الاشتراك / تلاعب" />
-        <button type="button" className="btn btn--danger btn--block" disabled={busy} onClick={go}>تأكيد الإيقاف الفوري</button>
+        <TextField id="k_reason" label={tt("سبب الإيقاف")} value={reason} onChange={(v) => { setReason(v); setError(null); }} required data-autofocus placeholder={tt("مثال: انتهاء الاشتراك / تلاعب")} />
+        <button type="button" className="btn btn--danger btn--block" disabled={busy} onClick={go}>{tt("تأكيد الإيقاف الفوري")}</button>
       </div>
     </Dialog>
   );
@@ -176,20 +177,20 @@ function RenewDialog({ license, onClose, onDone }: { license: LicenseRow; onClos
   const [busy, setBusy] = useState(false);
   async function go(d: string | null) {
     setBusy(true);
-    try { await licenseAdminApi.renew(license.id, d); onDone(`تم تجديد ترخيص ${license.customer_name} ${d ? `حتى ${d}` : 'بشكل دائم'}`); }
+    try { await licenseAdminApi.renew(license.id, d); onDone(tt("تم تجديد ترخيص {0} {1}", license.customer_name, d ? tt("حتى {0}", d) : tt("بشكل دائم"))); }
     catch (e) { setError((e as ApiError).message); } finally { setBusy(false); }
   }
   return (
-    <Dialog title={`تجديد ترخيص ${license.customer_name}`} onClose={onClose}>
+    <Dialog title={tt("تجديد ترخيص {0}", license.customer_name)} onClose={onClose}>
       <div className="form">
         {error && <Alert tone="error">{error}</Alert>}
-        <p className="form__note">الانتهاء الحالي: <b dir="ltr">{license.expires_at ?? 'دائم'}</b></p>
+        <p className="form__note">{tt("الانتهاء الحالي:")} <b dir="ltr">{license.expires_at ?? tt("دائم")}</b></p>
         <div className="chips">
-          {[1, 3, 6, 12].map((m) => <button key={m} type="button" className="chip" onClick={() => setDate(plus(m))}>+{m} {m === 1 ? 'شهر' : m === 12 ? 'سنة' : 'أشهر'}</button>)}
+          {[1, 3, 6, 12].map((m) => <button key={m} type="button" className="chip" onClick={() => setDate(plus(m))}>+{m} {m === 1 ? tt("شهر") : m === 12 ? tt("سنة") : tt("أشهر")}</button>)}
         </div>
-        <TextField id="r_date" label="تاريخ الانتهاء الجديد" type="date" value={date} onChange={setDate} required />
-        <Button block loading={busy} onClick={() => go(date)}>تجديد</Button>
-        {license.plan === 'lifetime' && <button type="button" className="btn btn--secondary btn--block" onClick={() => go(null)}>بدون تاريخ انتهاء (دائم)</button>}
+        <TextField id="r_date" label={tt("تاريخ الانتهاء الجديد")} type="date" value={date} onChange={setDate} required />
+        <Button block loading={busy} onClick={() => go(date)}>{tt("تجديد")}</Button>
+        {license.plan === 'lifetime' && <button type="button" className="btn btn--secondary btn--block" onClick={() => go(null)}>{tt("بدون تاريخ انتهاء (دائم)")}</button>}
       </div>
     </Dialog>
   );
@@ -209,9 +210,9 @@ function LicenseDialog({ license, onClose, onSaved }: { license?: LicenseRow; on
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!f.customer_name.trim()) errs.customer_name = 'أدخل اسم العميل / الشركة';
-    if (f.plan === 'subscription' && !f.expires_at) errs.expires_at = 'الاشتراك يتطلب تاريخ انتهاء';
-    if (f.expires_at && f.expires_at < f.starts_at) errs.expires_at = 'تاريخ الانتهاء قبل البدء';
+    if (!f.customer_name.trim()) errs.customer_name = tt("أدخل اسم العميل / الشركة");
+    if (f.plan === 'subscription' && !f.expires_at) errs.expires_at = tt("الاشتراك يتطلب تاريخ انتهاء");
+    if (f.expires_at && f.expires_at < f.starts_at) errs.expires_at = tt("تاريخ الانتهاء قبل البدء");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const body = {
@@ -222,7 +223,7 @@ function LicenseDialog({ license, onClose, onSaved }: { license?: LicenseRow; on
     setBusy(true);
     try {
       if (license) await licenseAdminApi.update(license.id, body); else await licenseAdminApi.create(body);
-      onSaved(license ? 'تم تحديث الترخيص' : 'تم إنشاء الترخيص ومفتاح التفعيل');
+      onSaved(license ? tt("تم تحديث الترخيص") : tt("تم إنشاء الترخيص ومفتاح التفعيل"));
     } catch (err) {
       const a = err as ApiError;
       if (Object.keys(a.fieldErrors).length) setErrors(a.fieldErrors); else setApiError(a.message);
@@ -232,29 +233,29 @@ function LicenseDialog({ license, onClose, onSaved }: { license?: LicenseRow; on
   }
 
   return (
-    <Dialog title={license ? `تعديل ترخيص ${license.customer_name}` : 'ترخيص جديد'} onClose={onClose} wide>
+    <Dialog title={license ? tt("تعديل ترخيص {0}", license.customer_name) : tt("ترخيص جديد")} onClose={onClose} wide>
       <form className="form" onSubmit={submit} noValidate>
         {apiError && <Alert tone="error">{apiError}</Alert>}
         <div className="row2">
-          <TextField id="l_name" label="اسم العميل / الشركة" value={f.customer_name} onChange={set('customer_name')} error={errors.customer_name} required data-autofocus />
-          <TextField id="l_contact" label="التواصل" value={f.contact} onChange={set('contact')} optional />
+          <TextField id="l_name" label={tt("اسم العميل / الشركة")} value={f.customer_name} onChange={set('customer_name')} error={errors.customer_name} required data-autofocus />
+          <TextField id="l_contact" label={tt("التواصل")} value={f.contact} onChange={set('contact')} optional />
         </div>
-        <div className="field"><span className="field__label">نوع الخطة</span>
+        <div className="field"><span className="field__label">{tt("نوع الخطة")}</span>
           <div className="seg" role="radiogroup">
-            <button type="button" role="radio" aria-checked={f.plan === 'subscription'} className="seg__btn" onClick={() => set('plan')('subscription')}>اشتراك</button>
-            <button type="button" role="radio" aria-checked={f.plan === 'lifetime'} className="seg__btn" onClick={() => set('plan')('lifetime')}>دفعة واحدة</button>
+            <button type="button" role="radio" aria-checked={f.plan === 'subscription'} className="seg__btn" onClick={() => set('plan')('subscription')}>{tt("اشتراك")}</button>
+            <button type="button" role="radio" aria-checked={f.plan === 'lifetime'} className="seg__btn" onClick={() => set('plan')('lifetime')}>{tt("دفعة واحدة")}</button>
           </div></div>
         <div className="row2">
-          <TextField id="l_mb" label="الحد الأقصى للفروع" value={f.max_branches} onChange={set('max_branches')} error={errors.max_branches} optional ltr inputMode="numeric" placeholder="بدون حد" />
-          <TextField id="l_mu" label="الحد الأقصى للمستخدمين" value={f.max_users} onChange={set('max_users')} error={errors.max_users} optional ltr inputMode="numeric" placeholder="بدون حد" />
+          <TextField id="l_mb" label={tt("الحد الأقصى للفروع")} value={f.max_branches} onChange={set('max_branches')} error={errors.max_branches} optional ltr inputMode="numeric" placeholder={tt("بدون حد")} />
+          <TextField id="l_mu" label={tt("الحد الأقصى للمستخدمين")} value={f.max_users} onChange={set('max_users')} error={errors.max_users} optional ltr inputMode="numeric" placeholder={tt("بدون حد")} />
         </div>
         <div className="row2">
-          <TextField id="l_start" label="تاريخ البدء" type="date" value={f.starts_at} onChange={set('starts_at')} error={errors.starts_at} required />
-          <TextField id="l_end" label="تاريخ الانتهاء" type="date" value={f.expires_at} onChange={set('expires_at')} error={errors.expires_at} required={f.plan === 'subscription'} optional={f.plan !== 'subscription'} />
+          <TextField id="l_start" label={tt("تاريخ البدء")} type="date" value={f.starts_at} onChange={set('starts_at')} error={errors.starts_at} required />
+          <TextField id="l_end" label={tt("تاريخ الانتهاء")} type="date" value={f.expires_at} onChange={set('expires_at')} error={errors.expires_at} required={f.plan === 'subscription'} optional={f.plan !== 'subscription'} />
         </div>
-        <TextField id="l_domain" label="النطاق المسموح" value={f.domain} onChange={set('domain')} optional ltr placeholder="pos.example.com (فارغ = أي نطاق)" />
-        <TextField id="l_notes" label="ملاحظات" value={f.notes} onChange={set('notes')} optional />
-        <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ…">{license ? 'حفظ' : 'إنشاء وتوليد المفتاح'}</Button>
+        <TextField id="l_domain" label={tt("النطاق المسموح")} value={f.domain} onChange={set('domain')} optional ltr placeholder={tt("pos.example.com (فارغ = أي نطاق)")} />
+        <TextField id="l_notes" label={tt("ملاحظات")} value={f.notes} onChange={set('notes')} optional />
+        <Button type="submit" block loading={busy} loadingText={tt("جارٍ الحفظ…")}>{license ? tt("حفظ") : tt("إنشاء وتوليد المفتاح")}</Button>
       </form>
     </Dialog>
   );

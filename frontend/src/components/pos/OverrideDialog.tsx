@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { PasswordField } from '../ui/PasswordField';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 interface Props {
   money: Money;
@@ -28,9 +29,9 @@ export function OverrideDialog({ money, lines, onApproved, onClose }: Props) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!username.trim()) errs.mo_user = 'اسم مستخدم المدير مطلوب';
-    if (!password) errs.mo_pass = 'كلمة المرور مطلوبة';
-    if (reason.trim().length < 3) errs.mo_reason = 'اكتب سبب الموافقة';
+    if (!username.trim()) errs.mo_user = tt("اسم مستخدم المدير مطلوب");
+    if (!password) errs.mo_pass = tt("كلمة المرور مطلوبة");
+    if (reason.trim().length < 3) errs.mo_reason = tt("اكتب سبب الموافقة");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -46,7 +47,7 @@ export function OverrideDialog({ money, lines, onApproved, onClose }: Props) {
   }
 
   return (
-    <Dialog title="موافقة المدير مطلوبة" onClose={onClose}>
+    <Dialog title={tt("موافقة المدير مطلوبة")} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         <ul className="ovr__lines">
           {lines.map((l, i) => (
@@ -54,17 +55,17 @@ export function OverrideDialog({ money, lines, onApproved, onClose }: Props) {
               <b dir="auto">{l.product}</b>
               {l.imei && <small className="mono" dir="ltr">{l.imei}</small>}
               <span>
-                {l.manual && <>سعر يدوي <bdi>{money.format(l.price)}</bdi> بدل <bdi>{money.format(l.list_price)}</bdi></>}
-                {l.below_cost && <span className="ovr__below"> · أقل من التكلفة{l.cost != null && <> (<bdi>{money.format(l.cost)}</bdi>)</>}</span>}
+                {l.manual && <>{tt("سعر يدوي")} <bdi>{money.format(l.price)}</bdi> {tt("بدل")} <bdi>{money.format(l.list_price)}</bdi></>}
+                {l.below_cost && <span className="ovr__below"> {tt("· أقل من التكلفة")}{l.cost != null && <> (<bdi>{money.format(l.cost)}</bdi>)</>}</span>}
               </span>
             </li>
           ))}
         </ul>
         {apiError && <Alert tone="error">{apiError}</Alert>}
-        <TextField id="mo_user" label="اسم مستخدم المدير" value={username} onChange={setUsername} error={errors.mo_user} ltr autoComplete="off" required />
-        <PasswordField id="mo_pass" label="كلمة مرور المدير" value={password} onChange={setPassword} error={errors.mo_pass} autoComplete="current-password" required />
-        <TextField id="mo_reason" label="السبب" value={reason} onChange={setReason} error={errors.mo_reason} required hint="يُسجَّل في سجل الرقابة ويصل تنبيه للمدير" />
-        <Button type="submit" block loading={busy} loadingText="جارٍ التحقق…">موافقة وإكمال البيع</Button>
+        <TextField id="mo_user" label={tt("اسم مستخدم المدير")} value={username} onChange={setUsername} error={errors.mo_user} ltr autoComplete="off" required />
+        <PasswordField id="mo_pass" label={tt("كلمة مرور المدير")} value={password} onChange={setPassword} error={errors.mo_pass} autoComplete="current-password" required />
+        <TextField id="mo_reason" label={tt("السبب")} value={reason} onChange={setReason} error={errors.mo_reason} required hint={tt("يُسجَّل في سجل الرقابة ويصل تنبيه للمدير")} />
+        <Button type="submit" block loading={busy} loadingText={tt("جارٍ التحقق…")}>{tt("موافقة وإكمال البيع")}</Button>
       </form>
     </Dialog>
   );

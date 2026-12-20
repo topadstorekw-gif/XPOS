@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { tt } from '../../i18n';
 
 interface Props {
   id: string;
@@ -18,7 +19,7 @@ export function Field({ id, label, required, optional, hint, error, className = 
       <label className="field__label" htmlFor={id}>
         {label}
         {required && <span className="field__req" aria-hidden="true">*</span>}
-        {optional && <span className="field__opt">(اختياري)</span>}
+        {optional && <span className="field__opt">{tt("(اختياري)")}</span>}
       </label>
       {children}
       {hint && !error && <span id={`${id}-hint`} className="field__hint">{hint}</span>}

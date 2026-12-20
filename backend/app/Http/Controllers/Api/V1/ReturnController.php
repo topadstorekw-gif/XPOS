@@ -44,13 +44,13 @@ class ReturnController extends Controller
     {
         app(LicenseGuard::class)->require('sales');
         $this->authorizeBranch($request, $sale->branch_id);
-        $sale->load('items.product:id,name,barcode', 'items.imei:id,imei,status', 'customer:id,name,phone,balance', 'branch:id,code,name', 'user:id,name');
+        $sale->load('items.product:id,name,name_en,barcode', 'items.imei:id,imei,status', 'customer:id,name,phone,balance', 'branch:id,code,name', 'user:id,name');
         $sale->items->each(fn ($i) => $i->setAttribute('returnable', round((float) $i->quantity - (float) $i->returned_quantity, 3)));
         $sale->items->each->makeHidden($request->user()->hasPermission('products.view_cost') ? [] : ['unit_cost']);
 
         return $this->ok([
             'invoice' => $sale,
-            'returns' => SaleReturn::query()->where('sale_invoice_id', $sale->id)->with('items.product:id,name', 'items.imei:id,imei', 'user:id,name')->latest('id')->get(),
+            'returns' => SaleReturn::query()->where('sale_invoice_id', $sale->id)->with('items.product:id,name,name_en', 'items.imei:id,imei', 'user:id,name')->latest('id')->get(),
         ]);
     }
 
@@ -71,7 +71,7 @@ class ReturnController extends Controller
                 ->orWhereHas('items.imei', fn ($i) => $i->where('imei', $s))));
 
         $totals = (clone $query)->selectRaw('COUNT(*) c, COALESCE(SUM(total),0) t, COALESCE(SUM(refund_amount),0) r')->first();
-        $page = $query->with('invoice:id,number', 'customer:id,name,phone', 'user:id,name', 'branch:id,code,name', 'items.product:id,name', 'items.imei:id,imei,status')
+        $page = $query->with('invoice:id,number', 'customer:id,name,phone', 'user:id,name', 'branch:id,code,name', 'items.product:id,name,name_en', 'items.imei:id,imei,status')
             ->latest('id')->paginate($this->perPage($request));
 
         return response()->json([
@@ -96,7 +96,7 @@ class ReturnController extends Controller
             'items.*.condition' => 'required|in:resellable,inspection,defective',
         ]);
 
-        return $this->created($this->service->saleReturn($data, $request->user()), 'تم تسجيل المرتجع');
+        return $this->created($this->service->saleReturn($data, $request->user()), __('تم تسجيل المرتجع'));
     }
 
     /** GET /returns/purchases?supplier_id= */
@@ -108,7 +108,7 @@ class ReturnController extends Controller
         return $this->ok(PurchaseReturn::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($request->filled('supplier_id'), fn ($q) => $q->where('supplier_id', $request->supplier_id))
-            ->with('supplier:id,name', 'invoice:id,number', 'user:id,name', 'branch:id,code,name', 'items.product:id,name', 'items.imei:id,imei')
+            ->with('supplier:id,name', 'invoice:id,number', 'user:id,name', 'branch:id,code,name', 'items.product:id,name,name_en', 'items.imei:id,imei')
             ->latest('id')->paginate($this->perPage($request)));
     }
 
@@ -130,7 +130,7 @@ class ReturnController extends Controller
         ]);
         $data['branch_id'] = $this->branchId($request);
 
-        return $this->created($this->service->purchaseReturn($data, $request->user()), 'تم إرجاع البضاعة للمورد');
+        return $this->created($this->service->purchaseReturn($data, $request->user()), __('تم إرجاع البضاعة للمورد'));
     }
 
     /** GET /warranty?q= — by customer phone or IMEI1 / IMEI2 / serial (full or last 4+) */

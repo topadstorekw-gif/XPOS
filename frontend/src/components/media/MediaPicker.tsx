@@ -7,6 +7,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 /**
  * «المجلدات» — one picker for every image / attachment field (products, used devices, purchases, expenses…).
@@ -30,7 +31,7 @@ const MAX_MB = 10;
 
 interface Upload { key: string; name: string; pct: number; error?: string }
 
-export function MediaPicker({ accept, multiple = false, max = 1, title = 'اختيار من المجلدات', onPick, onClose }: Props) {
+export function MediaPicker({ accept, multiple = false, max = 1, title = tt("اختيار من المجلدات"), onPick, onClose }: Props) {
   const saved = (() => { try { return JSON.parse(sessionStorage.getItem(LAST) ?? '') as { scope: MediaScope; folder: number | null }; } catch { return null; } })();
   const [scope, setScope] = useState<MediaScope>(saved?.scope ?? 'branch');
   const [folderId, setFolderId] = useState<number | null>(saved?.folder ?? null);
@@ -86,8 +87,8 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = 'اخت
     for (let i = 0; i < list.length; i++) {
       const f = list[i]; const key = jobs[i].key;
       const fail = (msg: string) => setUploads((u) => u.map((x) => x.key === key ? { ...x, error: msg } : x));
-      if (!TYPES.any.includes(f.type)) { fail('النوع غير مسموح (JPG / PNG / WEBP / PDF)'); continue; }
-      if (f.size > MAX_MB * 1024 * 1024) { fail(`أكبر من ${MAX_MB}MB`); continue; }
+      if (!TYPES.any.includes(f.type)) { fail(tt("النوع غير مسموح (JPG / PNG / WEBP / PDF)")); continue; }
+      if (f.size > MAX_MB * 1024 * 1024) { fail(tt("أكبر من {0}MB", MAX_MB)); continue; }
       try {
         const m = await mediaApi.upload(scope, folderId, f, (pct) => setUploads((u) => u.map((x) => x.key === key ? { ...x, pct } : x)));
         if (TYPES[accept].includes(m.mime)) done.push(m.id);
@@ -117,10 +118,10 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = 'اخت
     try {
       if (folderSel) {
         const f = data?.folders.find((x) => x.id === folderSel);
-        if (!f || !window.confirm(`حذف المجلد «${f.name}»؟`)) return;
+        if (!f || !window.confirm(tt("حذف المجلد «{0}»؟", f.name))) return;
         await mediaApi.deleteFolder(f.id);
       } else {
-        if (!picked.length || !window.confirm(picked.length === 1 ? `حذف «${picked[0].name}» من المكتبة؟ الحقول التي استخدمته تحتفظ بنسختها.` : `حذف ${picked.length} ملفات من المكتبة؟`)) return;
+        if (!picked.length || !window.confirm(picked.length === 1 ? tt("حذف «{0}» من المكتبة؟ الحقول التي استخدمته تحتفظ بنسختها.", picked[0].name) : tt("حذف {0} ملفات من المكتبة؟", picked.length))) return;
         for (const f of picked) await mediaApi.deleteFile(f.id);
       }
       await load();
@@ -135,34 +136,34 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = 'اخت
     <Dialog title={title} onClose={onClose} xl
       footer={
         <div className="mp__foot">
-          <span className="muted" dir="auto">{selCount ? `محدد: ${folderSel ? data?.folders.find((f) => f.id === folderSel)?.name : picked.length === 1 ? picked[0].name : `${picked.length} ملفات`}` : multiple ? `اختر حتى ${max} ملفات` : 'اختر ملفاً'}</span>
+          <span className="muted" dir="auto">{selCount ? tt("محدد: {0}", folderSel ? data?.folders.find((f) => f.id === folderSel)?.name : picked.length === 1 ? picked[0].name : tt("{0} ملفات", picked.length)) : multiple ? tt("اختر حتى {0} ملفات", max) : tt("اختر ملفاً")}</span>
           {canManage && selCount === 1 && (
-            <Button type="button" variant="secondary" onClick={() => setNaming(folderSel ? { kind: 'folder', id: folderSel, value: data?.folders.find((f) => f.id === folderSel)?.name ?? '' } : { kind: 'file', id: picked[0].id, value: picked[0].name.replace(/\.[a-z]+$/i, '') })}>إعادة تسمية</Button>
+            <Button type="button" variant="secondary" onClick={() => setNaming(folderSel ? { kind: 'folder', id: folderSel, value: data?.folders.find((f) => f.id === folderSel)?.name ?? '' } : { kind: 'file', id: picked[0].id, value: picked[0].name.replace(/\.[a-z]+$/i, '') })}>{tt("إعادة تسمية")}</Button>
           )}
-          {canManage && selCount > 0 && <Button type="button" variant="secondary" className="mp__danger" onClick={remove}>حذف</Button>}
-          <Button type="button" onClick={() => choose()} disabled={!picked.length}>اختيار{picked.length > 1 ? ` (${picked.length})` : ''}</Button>
+          {canManage && selCount > 0 && <Button type="button" variant="secondary" className="mp__danger" onClick={remove}>{tt("حذف")}</Button>}
+          <Button type="button" onClick={() => choose()} disabled={!picked.length}>{tt("اختيار")}{picked.length > 1 ? ` (${picked.length})` : ''}</Button>
         </div>
       }>
       <div className="mp">
         <div className="mp__bar">
-          <div className="seg mp__scope" role="radiogroup" aria-label="المكتبة">
-            <button type="button" role="radio" aria-checked={scope === 'branch'} className="seg__btn" onClick={() => { setScope('branch'); open(null); }}>ملفات الفرع</button>
-            <button type="button" role="radio" aria-checked={scope === 'shared'} className="seg__btn" onClick={() => { setScope('shared'); open(null); }}>المكتبة المشتركة</button>
+          <div className="seg mp__scope" role="radiogroup" aria-label={tt("المكتبة")}>
+            <button type="button" role="radio" aria-checked={scope === 'branch'} className="seg__btn" onClick={() => { setScope('branch'); open(null); }}>{tt("ملفات الفرع")}</button>
+            <button type="button" role="radio" aria-checked={scope === 'shared'} className="seg__btn" onClick={() => { setScope('shared'); open(null); }}>{tt("المكتبة المشتركة")}</button>
           </div>
-          <input className="input mp__search" type="search" placeholder="بحث في الأسماء…" aria-label="بحث في المجلدات والملفات" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="input mp__search" type="search" placeholder={tt("بحث في الأسماء…")} aria-label={tt("بحث في المجلدات والملفات")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
 
         <div className="mp__nav">
-          <button type="button" className="btn btn--secondary btn--sm" onClick={back} disabled={!folderId || !!search} aria-label="رجوع">→ رجوع</button>
-          <nav className="mp__crumbs" aria-label="المسار">
-            <button type="button" className="linkbtn" onClick={() => open(null)}>{scope === 'shared' ? 'المكتبة المشتركة' : 'ملفات الفرع'}</button>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={back} disabled={!folderId || !!search} aria-label={tt("رجوع")}>{tt("→ رجوع")}</button>
+          <nav className="mp__crumbs" aria-label={tt("المسار")}>
+            <button type="button" className="linkbtn" onClick={() => open(null)}>{scope === 'shared' ? tt("المكتبة المشتركة") : tt("ملفات الفرع")}</button>
             {(data?.breadcrumb ?? []).map((b, i, all) => (
               <span key={b.id}> / {i === all.length - 1 ? <b dir="auto">{b.name}</b> : <button type="button" className="linkbtn" dir="auto" onClick={() => open(b.id)}>{b.name}</button>}</span>
             ))}
           </nav>
           <span className="mp__tools">
-            {canUpload && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setNaming({ kind: 'new', value: '' })}>＋ مجلد جديد</button>}
-            {canUpload && <button type="button" className="btn btn--primary btn--sm" onClick={() => fileRef.current?.click()}>⬆ رفع ملفات</button>}
+            {canUpload && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setNaming({ kind: 'new', value: '' })}>{tt("＋ مجلد جديد")}</button>}
+            {canUpload && <button type="button" className="btn btn--primary btn--sm" onClick={() => fileRef.current?.click()}>{tt("⬆ رفع ملفات")}</button>}
             <input ref={fileRef} type="file" hidden multiple accept={TYPES.any.join(',')} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; void uploadFiles(l); }} />
           </span>
         </div>
@@ -173,21 +174,21 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = 'اخت
             {uploads.map((u) => (
               <li key={u.key}>
                 <span className="mp__uname">{u.name}</span>
-                {u.error ? <span className="field__error">{u.error}</span> : <progress max={100} value={u.pct} aria-label={`رفع ${u.name}`} />}
-                {u.error && <button type="button" className="linkbtn" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>إخفاء</button>}
+                {u.error ? <span className="field__error">{u.error}</span> : <progress max={100} value={u.pct} aria-label={tt("رفع {0}", u.name)} />}
+                {u.error && <button type="button" className="linkbtn" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>{tt("إخفاء")}</button>}
               </li>
             ))}
           </ul>
         )}
 
-        {loading && !data ? <p className="muted">جارٍ التحميل…</p> : (
+        {loading && !data ? <p className="muted">{tt("جارٍ التحميل…")}</p> : (
           (data?.folders.length ?? 0) + files.length === 0 ? (
             <div className="mp__empty">
-              <p>{search ? 'لا توجد نتائج.' : 'هذا المجلد فارغ.'}</p>
-              {canUpload && !search && <button type="button" className="btn btn--primary" onClick={() => fileRef.current?.click()}>⬆ رفع ملفات هنا</button>}
+              <p>{search ? tt("لا توجد نتائج.") : tt("هذا المجلد فارغ.")}</p>
+              {canUpload && !search && <button type="button" className="btn btn--primary" onClick={() => fileRef.current?.click()}>{tt("⬆ رفع ملفات هنا")}</button>}
             </div>
           ) : (
-            <ul className={`mp__grid${loading ? ' is-loading' : ''}`} role="listbox" aria-multiselectable={multiple} aria-label="المجلدات والملفات">
+            <ul className={`mp__grid${loading ? ' is-loading' : ''}`} role="listbox" aria-multiselectable={multiple} aria-label={tt("المجلدات والملفات")}>
               {data?.folders.map((f) => <FolderTile key={`d${f.id}`} f={f} selected={folderSel === f.id} canManage={canManage}
                 onOpen={() => open(f.id)} onSelect={() => { setSelected([]); setFolderSel((s) => s === f.id ? null : f.id); }} />)}
               {files.map((f) => {
@@ -196,7 +197,7 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = 'اخت
                 return (
                   <li key={`f${f.id}`} role="option" aria-selected={on} aria-disabled={!ok}>
                     <button type="button" className={`mp__tile${on ? ' is-on' : ''}${ok ? '' : ' is-off'}`} disabled={!ok}
-                      title={ok ? f.name : 'هذا الحقل لا يقبل هذا النوع'} onClick={() => toggle(f)} onDoubleClick={() => ok && choose([f])}>
+                      title={ok ? f.name : tt("هذا الحقل لا يقبل هذا النوع")} onClick={() => toggle(f)} onDoubleClick={() => ok && choose([f])}>
                       <span className="mp__thumb">{f.kind === 'image' && f.url ? <img src={f.url} alt="" loading="lazy" /> : <PdfIcon />}</span>
                       <span className="mp__name" dir="auto">{f.name}</span>
                       <span className="mp__meta" dir="ltr">{size(f.size)}</span>
@@ -208,15 +209,15 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = 'اخت
             </ul>
           )
         )}
-        {!can('media.upload') && <p className="muted mp__hint">الرفع وإنشاء المجلدات يحتاج صلاحية «رفع الصور والملفات».</p>}
+        {!can('media.upload') && <p className="muted mp__hint">{tt("الرفع وإنشاء المجلدات يحتاج صلاحية «رفع الصور والملفات».")}</p>}
       </div>
 
       {naming && (
-        <Dialog title={naming.kind === 'new' ? 'مجلد جديد' : 'إعادة تسمية'} onClose={() => setNaming(null)}
-          footer={<Button type="button" block onClick={() => void saveName()} disabled={!naming.value.trim()}>حفظ</Button>}>
+        <Dialog title={naming.kind === 'new' ? tt("مجلد جديد") : tt("إعادة تسمية")} onClose={() => setNaming(null)}
+          footer={<Button type="button" block onClick={() => void saveName()} disabled={!naming.value.trim()}>{tt("حفظ")}</Button>}>
           <form onSubmit={saveName} noValidate>
-            <TextField id="mp_name" label="الاسم" value={naming.value} onChange={(v) => setNaming({ ...naming, value: v })} required data-autofocus maxLength={60}
-              hint={'بدون الرموز \\ / : * ? " < > |'} />
+            <TextField id="mp_name" label={tt("الاسم")} value={naming.value} onChange={(v) => setNaming({ ...naming, value: v })} required data-autofocus maxLength={60}
+              hint={tt("بدون الرموز \\ / : * ? \" < > |")} />
           </form>
         </Dialog>
       )}
@@ -228,7 +229,7 @@ function FolderTile({ f, selected, canManage, onOpen, onSelect }: { f: MediaFold
   return (
     <li role="option" aria-selected={selected}>
       <div className={`mp__tile mp__tile--dir${selected ? ' is-on' : ''}`}>
-        <button type="button" className="mp__open" onClick={onOpen} title={`فتح ${f.name}`}>
+        <button type="button" className="mp__open" onClick={onOpen} title={tt("فتح {0}", f.name)}>
           <span className="mp__thumb mp__folder">
             <FolderIcon />
             {f.thumbs.length > 0 && <span className="mp__peek">{f.thumbs.slice(0, 3).map((u) => <img key={u} src={u} alt="" loading="lazy" />)}</span>}
@@ -236,14 +237,14 @@ function FolderTile({ f, selected, canManage, onOpen, onSelect }: { f: MediaFold
           <span className="mp__name" dir="auto">{f.name}</span>
           <span className="mp__meta">{items(f.count)}{f.path ? ` · ${f.path}` : ''}</span>
         </button>
-        {canManage && <button type="button" className="mp__more" aria-label={`تحديد ${f.name}`} aria-pressed={selected} onClick={onSelect}>⋯</button>}
+        {canManage && <button type="button" className="mp__more" aria-label={tt("تحديد {0}", f.name)} aria-pressed={selected} onClick={onSelect}>⋯</button>}
       </div>
     </li>
   );
 }
 
 /** Arabic count: فارغ / عنصر واحد / عنصران / 3–10 عناصر / 11+ عنصراً */
-const items = (n: number) => (n === 0 ? 'فارغ' : n === 1 ? 'عنصر واحد' : n === 2 ? 'عنصران' : n <= 10 ? `${n} عناصر` : `${n} عنصراً`);
+const items = (n: number) => (n === 0 ? tt("فارغ") : n === 1 ? tt("عنصر واحد") : n === 2 ? tt("عنصران") : n <= 10 ? tt("{0} عناصر", n) : tt("{0} عنصراً", n));
 
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 

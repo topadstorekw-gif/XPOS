@@ -27,10 +27,10 @@ class MediaController extends Controller
     {
         app(LicenseGuard::class)->require('settings');
         if ($request->user()->role?->slug !== Role::OWNER) {
-            throw new BusinessException('هذه العملية للمالك فقط', 'forbidden', 403);
+            throw new BusinessException(__('هذه العملية للمالك فقط'), 'forbidden', 403);
         }
 
-        return $this->ok($this->media->publish('manual'), 'تم تحديث صور الواجهة ومسح الكاش')
+        return $this->ok($this->media->publish('manual'), __('تم تحديث صور الواجهة ومسح الكاش'))
             ->withHeaders(MediaVersionService::purgeHeaders() + MediaVersionService::noStoreHeaders());
     }
 }

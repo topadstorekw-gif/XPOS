@@ -32,13 +32,13 @@ class AuthController extends Controller
             ->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
-            throw ValidationException::withMessages(['username' => ['بيانات الدخول غير صحيحة']]);
+            throw ValidationException::withMessages(['username' => [__('بيانات الدخول غير صحيحة')]]);
         }
         if (! $user->is_active) {
-            throw ValidationException::withMessages(['username' => ['الحساب موقوف']]);
+            throw ValidationException::withMessages(['username' => [__('الحساب موقوف')]]);
         }
 
-        return $this->ok(self::issueToken($user, ($data['app'] ?? 'app').':'.($data['device_name'] ?? 'device')), 'تم تسجيل الدخول');
+        return $this->ok(self::issueToken($user, ($data['app'] ?? 'app').':'.($data['device_name'] ?? 'device')), __('تم تسجيل الدخول'));
     }
 
     /** GET /api/v1/auth/me */
@@ -54,7 +54,7 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()?->delete();
 
-        return $this->ok(null, 'تم تسجيل الخروج');
+        return $this->ok(null, __('تم تسجيل الخروج'));
     }
 
     /** PUT /api/v1/auth/password */
@@ -63,7 +63,7 @@ class AuthController extends Controller
         $data = $request->validate(['current_password' => 'required|current_password', 'password' => 'required|min:8|confirmed']);
         $request->user()->update(['password' => $data['password']]);
 
-        return $this->ok(null, 'تم تغيير كلمة المرور');
+        return $this->ok(null, __('تم تغيير كلمة المرور'));
     }
 
     /** Token + profile, shared by login and first-time setup. */

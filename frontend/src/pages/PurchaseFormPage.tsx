@@ -15,6 +15,7 @@ import { duplicates, parseCodes } from '../utils/barcode';
 import { isoDate } from '../utils/print';
 import { MediaButton } from '../components/media/MediaButton';
 import type { MediaPick } from '../types/media';
+import { tt, listSep } from '../i18n';
 
 interface Line { key: number; product: CatalogProduct; qty: string; cost: string; imeis: string; dual: boolean; imeis2: string }
 
@@ -109,20 +110,20 @@ export function PurchaseFormPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!supplierId) errs.supplier = 'اختر المورد';
-    if (!branchId) errs.branch = 'اختر الفرع';
-    if (!lines.length) errs.lines = 'أضف منتجاً واحداً على الأقل';
+    if (!supplierId) errs.supplier = tt("اختر المورد");
+    if (!branchId) errs.branch = tt("اختر الفرع");
+    if (!lines.length) errs.lines = tt("أضف منتجاً واحداً على الأقل");
     lines.forEach((l) => {
       const codes = parseCodes(l.imeis);
-      if (!(Number(l.qty) > 0)) errs[`q${l.key}`] = l.product.tracks_imei ? 'أدخل أرقام IMEI (الكمية = عدد الأرقام)' : 'الكمية غير صحيحة';
-      if (!(Number(l.cost) >= 0) || l.cost === '') errs[`c${l.key}`] = 'أدخل سعر الشراء';
+      if (!(Number(l.qty) > 0)) errs[`q${l.key}`] = l.product.tracks_imei ? tt("أدخل أرقام IMEI (الكمية = عدد الأرقام)") : tt("الكمية غير صحيحة");
+      if (!(Number(l.cost) >= 0) || l.cost === '') errs[`c${l.key}`] = tt("أدخل سعر الشراء");
       const codes2 = l.dual ? parseCodes(l.imeis2) : [];
-      if (l.product.tracks_imei && duplicates([...codes, ...codes2]).length) errs[`q${l.key}`] = `أرقام مكررة: ${duplicates([...codes, ...codes2]).join('، ')}`;
-      else if (l.dual && codes2.length !== codes.length) errs[`q${l.key}`] = `عدد IMEI2 (${codes2.length}) يجب أن يساوي عدد IMEI1 (${codes.length}) وبنفس الترتيب`;
+      if (l.product.tracks_imei && duplicates([...codes, ...codes2]).length) errs[`q${l.key}`] = tt("أرقام مكررة: {0}", duplicates([...codes, ...codes2]).join(listSep));
+      else if (l.dual && codes2.length !== codes.length) errs[`q${l.key}`] = tt("عدد IMEI2 ({0}) يجب أن يساوي عدد IMEI1 ({1}) وبنفس الترتيب", codes2.length, codes.length);
     });
-    if (disc < 0 || disc > subtotal) errs.discount = 'الخصم غير صحيح';
-    if (pay === 'partial' && !(paidAmount > 0 && paidAmount < total)) errs.paid = 'أدخل المبلغ المدفوع (أقل من الإجمالي)';
-    if (pay !== 'paid' && !dueDate) errs.due = 'حدد تاريخ الاستحقاق';
+    if (disc < 0 || disc > subtotal) errs.discount = tt("الخصم غير صحيح");
+    if (pay === 'partial' && !(paidAmount > 0 && paidAmount < total)) errs.paid = tt("أدخل المبلغ المدفوع (أقل من الإجمالي)");
+    if (pay !== 'paid' && !dueDate) errs.due = tt("حدد تاريخ الاستحقاق");
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -151,7 +152,7 @@ export function PurchaseFormPage() {
       navigate(`/purchases?created=${encodeURIComponent(r.number)}`);
     } catch (err) {
       const a = err as ApiError;
-      setApiError(a.message + (Object.keys(a.fieldErrors).length ? ' — ' + Object.values(a.fieldErrors).join('، ') : ''));
+      setApiError(a.message + (Object.keys(a.fieldErrors).length ? ' — ' + Object.values(a.fieldErrors).join(listSep) : ''));
     } finally {
       setBusy(false);
     }
@@ -159,50 +160,50 @@ export function PurchaseFormPage() {
 
   return (
     <div className="app">
-      <AppHeader title="فاتورة مشتريات جديدة" back={<Link to="/purchases" className="appbar__back" aria-label="رجوع للمشتريات">→</Link>} />
+      <AppHeader title={tt("فاتورة مشتريات جديدة")} back={<Link to="/purchases" className="appbar__back" aria-label={tt("رجوع للمشتريات")}>→</Link>} />
       <main className="sales">
         <form className="pform" onSubmit={submit} noValidate>
           {apiError && <Alert tone="error">{apiError}</Alert>}
 
           <section className="pbox">
-            <h2 className="pbox__title">بيانات الفاتورة</h2>
+            <h2 className="pbox__title">{tt("بيانات الفاتورة")}</h2>
             <div className="pgrid">
               <div className="field">
-                <label className="field__label" htmlFor="pf_sup">المورد<span className="field__req">*</span></label>
+                <label className="field__label" htmlFor="pf_sup">{tt("المورد")}<span className="field__req">*</span></label>
                 <div className="inline">
                   <select id="pf_sup" className="input" value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setErrors({}); }} aria-invalid={!!errors.supplier}>
-                    <option value="">— اختر المورد —</option>
+                    <option value="">{tt("— اختر المورد —")}</option>
                     {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}{s.phone ? ` · ${s.phone}` : ''}</option>)}
                   </select>
-                  {can('suppliers.manage') && <button type="button" className="btn btn--secondary" onClick={() => setAddingSupplier(true)}>+ جديد</button>}
+                  {can('suppliers.manage') && <button type="button" className="btn btn--secondary" onClick={() => setAddingSupplier(true)}>{tt("+ جديد")}</button>}
                 </div>
                 {errors.supplier && <span className="field__error">{errors.supplier}</span>}
               </div>
               {branches.length > 1 && (
                 <div className="field">
-                  <label className="field__label" htmlFor="pf_br">الفرع المستلم<span className="field__req">*</span></label>
+                  <label className="field__label" htmlFor="pf_br">{tt("الفرع المستلم")}<span className="field__req">*</span></label>
                   <select id="pf_br" className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
                     {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                   </select>
                 </div>
               )}
-              <div className="field"><label className="field__label" htmlFor="pf_date">تاريخ الفاتورة</label><input id="pf_date" type="date" className="input" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></div>
-              <div className="field"><label className="field__label" htmlFor="pf_ref">رقم فاتورة المورد <span className="field__opt">(اختياري)</span></label><input id="pf_ref" className="input input--ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
+              <div className="field"><label className="field__label" htmlFor="pf_date">{tt("تاريخ الفاتورة")}</label><input id="pf_date" type="date" className="input" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} /></div>
+              <div className="field"><label className="field__label" htmlFor="pf_ref">{tt("رقم فاتورة المورد")} <span className="field__opt">{tt("(اختياري)")}</span></label><input id="pf_ref" className="input input--ltr" value={ref} onChange={(e) => setRef(e.target.value)} /></div>
             </div>
           </section>
 
           <section className="pbox">
-            <h2 className="pbox__title">المنتجات <span>{lines.length}</span></h2>
+            <h2 className="pbox__title">{tt("المنتجات")} <span>{lines.length}</span></h2>
             <div className="psearch">
-              <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالاسم أو امسح الباركود ثم Enter"
-                aria-label="بحث عن منتج" autoComplete="off"
+              <input ref={searchRef} className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tt("ابحث بالاسم أو امسح الباركود ثم Enter")}
+                aria-label={tt("بحث عن منتج")} autoComplete="off"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const exact = hits.find((h) => h.barcode === q.trim()) ?? (hits.length === 1 ? hits[0] : undefined); if (exact) add(exact); } }} />
               {hits.length > 0 && (
                 <ul className="psearch__hits" role="listbox">
                   {hits.map((h) => (
                     <li key={h.id}><button type="button" onClick={() => add(h)}>
                       <b>{h.name}</b><small dir="ltr" className="mono">{h.barcode ?? ''}</small>
-                      <small>متوفر: {h.quantity}{h.tracks_imei ? ' · IMEI' : ''}{!h.is_active ? ' · موقوف' : ''}</small>
+                      <small>{tt("متوفر:")} {h.quantity}{h.tracks_imei ? ' · IMEI' : ''}{!h.is_active ? tt(" · موقوف") : ''}</small>
                     </button></li>
                   ))}
                 </ul>
@@ -222,24 +223,24 @@ export function PurchaseFormPage() {
                     <li key={l.key} className="pline">
                       <div className="pline__head">
                         <div><b>{l.product.name}</b>{l.product.barcode && <small className="mono" dir="ltr">{l.product.barcode}</small>}</div>
-                        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={`حذف ${l.product.name}`}>✕ حذف</button>
+                        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={tt("حذف {0}", l.product.name)}>{tt("✕ حذف")}</button>
                       </div>
                       <div className="pline__grid">
                         <div className="field">
-                          <label className="field__label" htmlFor={`q${l.key}`}>الكمية</label>
+                          <label className="field__label" htmlFor={`q${l.key}`}>{tt("الكمية")}</label>
                           <input id={`q${l.key}`} className="input input--ltr" inputMode="decimal" value={l.qty} readOnly={l.product.tracks_imei}
                             onChange={(e) => upd(l.key, { qty: e.target.value })} aria-invalid={!!errors[`q${l.key}`]} />
                         </div>
                         <div className="field">
-                          <label className="field__label" htmlFor={`c${l.key}`}>سعر الشراء للوحدة</label>
+                          <label className="field__label" htmlFor={`c${l.key}`}>{tt("سعر الشراء للوحدة")}</label>
                           <input id={`c${l.key}`} className="input input--ltr" inputMode="decimal" value={l.cost} onChange={(e) => upd(l.key, { cost: e.target.value })} aria-invalid={!!errors[`c${l.key}`]} />
                           {errors[`c${l.key}`] && <span className="field__error">{errors[`c${l.key}`]}</span>}
                         </div>
-                        <div className="pline__tot"><span>الإجمالي</span><b>{money.format(round(qty * cost, money.decimals))}</b></div>
+                        <div className="pline__tot"><span>{tt("الإجمالي")}</span><b>{money.format(round(qty * cost, money.decimals))}</b></div>
                       </div>
                       {seeCost && qty > 0 && (
                         <p className="wac">
-                          متوسط التكلفة الجديد: <b>{money.format(round(avg, money.decimals))}</b>
+                          {tt("متوسط التكلفة الجديد:")} <b>{money.format(round(avg, money.decimals))}</b>
                           <small> = ({l.product.quantity} × {oldCost} + {qty} × {cost}) ÷ {Math.max(l.product.quantity, 0) + qty}</small>
                         </p>
                       )}
@@ -247,16 +248,16 @@ export function PurchaseFormPage() {
                         <>
                           <label className="check pline__dual">
                             <input type="checkbox" checked={l.dual} onChange={(e) => upd(l.key, { dual: e.target.checked })} />
-                            <span>جهاز شريحتين (IMEI1 + IMEI2)</span>
+                            <span>{tt("جهاز شريحتين (IMEI1 + IMEI2)")}</span>
                           </label>
                           <div className={l.dual ? 'pline__imeis pline__imeis--two' : 'pline__imeis'}>
                             <div className="field">
-                              <label className="field__label" htmlFor={`i${l.key}`}>{l.dual ? 'IMEI1' : 'أرقام IMEI / Serial'} (رقم في كل سطر) — العدد: <b>{codes.length}</b></label>
+                              <label className="field__label" htmlFor={`i${l.key}`}>{l.dual ? 'IMEI1' : tt("أرقام IMEI / Serial")} {tt("(رقم في كل سطر) — العدد:")} <b>{codes.length}</b></label>
                               <textarea id={`i${l.key}`} className="input textarea mono" dir="ltr" rows={3} value={l.imeis} onChange={(e) => upd(l.key, { imeis: e.target.value })} />
                             </div>
                             {l.dual && (
                               <div className="field">
-                                <label className="field__label" htmlFor={`i2${l.key}`}>IMEI2 بنفس الترتيب — العدد: <b>{parseCodes(l.imeis2).length}</b></label>
+                                <label className="field__label" htmlFor={`i2${l.key}`}>{tt("IMEI2 بنفس الترتيب — العدد:")} <b>{parseCodes(l.imeis2).length}</b></label>
                                 <textarea id={`i2${l.key}`} className="input textarea mono" dir="ltr" rows={3} value={l.imeis2} onChange={(e) => upd(l.key, { imeis2: e.target.value })} />
                               </div>
                             )}
@@ -278,59 +279,59 @@ export function PurchaseFormPage() {
 
           <div className="pform__cols">
             <section className="pbox">
-              <h2 className="pbox__title">الدفع والاستحقاق</h2>
-              <div className="seg" role="radiogroup" aria-label="حالة الدفع">
-                {([['paid', 'مدفوعة'], ['partial', 'جزئي'], ['credit', 'آجل']] as [PurchasePayStatus, string][]).map(([k, l]) => (
+              <h2 className="pbox__title">{tt("الدفع والاستحقاق")}</h2>
+              <div className="seg" role="radiogroup" aria-label={tt("حالة الدفع")}>
+                {([['paid', tt("مدفوعة")], ['partial', tt("جزئي")], ['credit', tt("آجل")]] as [PurchasePayStatus, string][]).map(([k, l]) => (
                   <button key={k} type="button" role="radio" aria-checked={pay === k} className="seg__btn" onClick={() => { setPay(k); setErrors({}); }}>{l}</button>
                 ))}
               </div>
               {pay === 'partial' && (
-                <div className="field"><label className="field__label" htmlFor="pf_paid">المبلغ المدفوع</label>
+                <div className="field"><label className="field__label" htmlFor="pf_paid">{tt("المبلغ المدفوع")}</label>
                   <input id="pf_paid" className="input input--ltr" inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} aria-invalid={!!errors.paid} />
                   {errors.paid && <span className="field__error">{errors.paid}</span>}</div>
               )}
               {paidAmount > 0 && (
-                <div className="seg" role="radiogroup" aria-label="طريقة الدفع">
-                  {([['cash', 'كاش'], ['knet', 'كي نت'], ['transfer', 'تحويل']] as [PayMethod, string][]).map(([k, l]) => (
+                <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
+                  {([['cash', tt("كاش")], ['knet', tt("كي نت")], ['transfer', tt("تحويل")]] as [PayMethod, string][]).map(([k, l]) => (
                     <button key={k} type="button" role="radio" aria-checked={method === k} className="seg__btn" onClick={() => setMethod(k)}>{l}</button>
                   ))}
                 </div>
               )}
-              <div className="field"><label className="field__label" htmlFor="pf_due">تاريخ الاستحقاق{pay !== 'paid' && <span className="field__req">*</span>}</label>
+              <div className="field"><label className="field__label" htmlFor="pf_due">{tt("تاريخ الاستحقاق")}{pay !== 'paid' && <span className="field__req">*</span>}</label>
                 <input id="pf_due" type="date" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-invalid={!!errors.due} />
                 {errors.due && <span className="field__error">{errors.due}</span>}</div>
-              <div className="field"><label className="field__label" htmlFor="pf_disc">خصم على الفاتورة <span className="field__opt">(اختياري)</span></label>
+              <div className="field"><label className="field__label" htmlFor="pf_disc">{tt("خصم على الفاتورة")} <span className="field__opt">{tt("(اختياري)")}</span></label>
                 <input id="pf_disc" className="input input--ltr" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} />
                 {errors.discount && <span className="field__error">{errors.discount}</span>}</div>
-              <div className="field"><label className="field__label" htmlFor="pf_notes">ملاحظات <span className="field__opt">(اختياري)</span></label>
+              <div className="field"><label className="field__label" htmlFor="pf_notes">{tt("ملاحظات")} <span className="field__opt">{tt("(اختياري)")}</span></label>
                 <textarea id="pf_notes" className="input textarea" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
             </section>
 
             <section className="pbox">
-              <h2 className="pbox__title">صورة / ملف الفاتورة</h2>
+              <h2 className="pbox__title">{tt("صورة / ملف الفاتورة")}</h2>
               <div className="mfield">
                 <label className="attach">
                   <input type="file" accept="image/*,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setLibFile(null); }} />
-                  <span className="btn btn--secondary">{file || libFile ? 'تغيير — من الجهاز' : '⬆ من الجهاز'}</span>
+                  <span className="btn btn--secondary">{file || libFile ? tt("تغيير — من الجهاز") : tt("⬆ من الجهاز")}</span>
                 </label>
                 <MediaButton accept="any" className="btn btn--secondary" onPick={(l) => { setLibFile(l[0] ?? null); setFile(null); }} />
               </div>
-              <span className="muted">{file ? file.name : libFile ? libFile.name : 'JPG / PNG / PDF حتى 8MB'}</span>
-              {preview && <img className="attach__img" src={preview} alt="معاينة فاتورة المورد" />}
-              {libFile?.kind === 'image' && libFile.url && <img className="attach__img" src={libFile.url} alt="معاينة فاتورة المورد" />}
+              <span className="muted">{file ? file.name : libFile ? libFile.name : tt("JPG / PNG / PDF حتى 8MB")}</span>
+              {preview && <img className="attach__img" src={preview} alt={tt("معاينة فاتورة المورد")} />}
+              {libFile?.kind === 'image' && libFile.url && <img className="attach__img" src={libFile.url} alt={tt("معاينة فاتورة المورد")} />}
               {file && !preview && <p className="attach__pdfname">📄 {file.name}</p>}
               {libFile?.kind === 'pdf' && <p className="attach__pdfname">📄 {libFile.name}</p>}
-              {(file || libFile) && <button type="button" className="link-btn" onClick={() => { setFile(null); setLibFile(null); }}>إزالة الملف</button>}
+              {(file || libFile) && <button type="button" className="link-btn" onClick={() => { setFile(null); setLibFile(null); }}>{tt("إزالة الملف")}</button>}
 
               <dl className="totals">
-                <dt>المجموع</dt><dd>{money.format(subtotal)}</dd>
-                {disc > 0 && <><dt>الخصم</dt><dd>− {money.format(disc)}</dd></>}
-                <dt className="totals__grand">الإجمالي</dt><dd className="totals__grand">{money.format(total)}</dd>
-                <dt>المدفوع</dt><dd>{money.format(paidAmount)}</dd>
-                <dt>المتبقي (يضاف لرصيد المورد)</dt><dd className={due > 0 ? 'due' : ''}>{money.format(due)}</dd>
+                <dt>{tt("المجموع")}</dt><dd>{money.format(subtotal)}</dd>
+                {disc > 0 && <><dt>{tt("الخصم")}</dt><dd>− {money.format(disc)}</dd></>}
+                <dt className="totals__grand">{tt("الإجمالي")}</dt><dd className="totals__grand">{money.format(total)}</dd>
+                <dt>{tt("المدفوع")}</dt><dd>{money.format(paidAmount)}</dd>
+                <dt>{tt("المتبقي (يضاف لرصيد المورد)")}</dt><dd className={due > 0 ? 'due' : ''}>{money.format(due)}</dd>
               </dl>
-              <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ والاعتماد…">حفظ واعتماد</Button>
-              <small className="muted">عند الاعتماد: يُضاف المخزون، تُثبّت أرقام IMEI، يُحدَّث متوسط التكلفة ورصيد المورد.</small>
+              <Button type="submit" block loading={busy} loadingText={tt("جارٍ الحفظ والاعتماد…")}>{tt("حفظ واعتماد")}</Button>
+              <small className="muted">{tt("عند الاعتماد: يُضاف المخزون، تُثبّت أرقام IMEI، يُحدَّث متوسط التكلفة ورصيد المورد.")}</small>
             </section>
           </div>
         </form>

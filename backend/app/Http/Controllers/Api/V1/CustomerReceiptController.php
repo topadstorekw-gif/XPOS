@@ -47,6 +47,6 @@ class CustomerReceiptController extends Controller
 
         $receipt = $accounts->receive($customer, (float) $data['amount'], $data['method'], $this->branchId($request), $request->user(), $data['reference'] ?? null, $data['notes'] ?? null);
 
-        return $this->created(['receipt' => $receipt, 'customer_balance' => (float) $customer->fresh()->balance], 'تم تسجيل سند القبض');
+        return $this->created(['receipt' => $receipt, 'customer_balance' => (float) $customer->fresh()->balance], __('تم تسجيل سند القبض'));
     }
 }

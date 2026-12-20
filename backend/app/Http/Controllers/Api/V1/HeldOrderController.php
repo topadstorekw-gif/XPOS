@@ -53,7 +53,7 @@ class HeldOrderController extends Controller
         $order = $this->service->hold($data, $request->user(), $branchId);
         $order->load('customer:id,name,phone,balance,credit_limit', 'user:id,name');
 
-        return $this->created($this->present(collect([$order]), $branchId)[0], 'تم تعليق الطلب');
+        return $this->created($this->present(collect([$order]), $branchId)[0], __('تم تعليق الطلب'));
     }
 
     /** POST /held-orders/{heldOrder}/resume — returns the order with current prices / stock */
@@ -63,7 +63,7 @@ class HeldOrderController extends Controller
         $order = $this->service->resume($heldOrder, $request->user());
         $order->load('customer:id,name,phone,balance,credit_limit', 'user:id,name');
 
-        return $this->ok($this->present(collect([$order]), $order->branch_id)[0], 'تم استرجاع الطلب');
+        return $this->ok($this->present(collect([$order]), $order->branch_id)[0], __('تم استرجاع الطلب'));
     }
 
     /** POST /held-orders/{heldOrder}/cancel — no deletion, status only */
@@ -71,7 +71,7 @@ class HeldOrderController extends Controller
     {
         $this->authorizeBranch($request, $heldOrder->branch_id);
 
-        return $this->ok($this->service->cancel($heldOrder, $request->user())->only(['id', 'uuid', 'status']), 'تم إلغاء الطلب المعلق');
+        return $this->ok($this->service->cancel($heldOrder, $request->user())->only(['id', 'uuid', 'status']), __('تم إلغاء الطلب المعلق'));
     }
 
     /** Adds the product card data (branch price + stock) the POS needs to rebuild the cart. */

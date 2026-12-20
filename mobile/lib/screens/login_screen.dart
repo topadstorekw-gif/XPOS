@@ -4,6 +4,7 @@ import '../core/api.dart';
 import '../core/config.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 /// Username (or email / phone) + password → POST /auth/login.
 class LoginScreen extends StatefulWidget {
@@ -23,7 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
-      setState(() => _error = 'أدخل اسم المستخدم وكلمة المرور');
+      setState(() => _error = tr('أدخل اسم المستخدم وكلمة المرور'));
       return;
     }
     setState(() {
@@ -62,6 +63,14 @@ class _LoginScreenState extends State<LoginScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => I18n.set(I18n.isEn ? 'ar' : 'en'),
+                      icon: const Icon(Icons.translate, size: 18),
+                      label: Text(I18n.isEn ? 'العربية' : 'English'),
+                    ),
+                  ),
                   Center(
                     child: Container(
                       width: 72,
@@ -77,8 +86,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text('تسجيل الدخول',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                  Text(tr('تسجيل الدخول'),
+                      textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                   Text(Uri.parse(serverUrl).host,
                       textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF565959))),
                   const SizedBox(height: 24),
@@ -93,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       child: Text(_error!, style: const TextStyle(color: XTheme.danger, fontWeight: FontWeight.w700)),
                     ),
-                  const Text('اسم المستخدم أو البريد أو الجوال', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(tr('اسم المستخدم أو البريد أو الجوال'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: _user,
@@ -102,7 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textDirection: TextDirection.ltr,
                   ),
                   const SizedBox(height: 14),
-                  const Text('كلمة المرور', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text(tr('كلمة المرور'), style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
                   TextField(
                     controller: _pass,
@@ -121,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: _busy ? null : _submit,
                     child: _busy
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 3))
-                        : const Text('دخول'),
+                        : Text(tr('دخول')),
                   ),
                 ]),
               ),

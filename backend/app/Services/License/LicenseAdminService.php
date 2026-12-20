@@ -44,7 +44,7 @@ class LicenseAdminService
         $this->guard->require('settings');
         $to = $active ? 'active' : 'suspended';
         if ($license->status === $to) {
-            throw new BusinessException($active ? 'الترخيص فعال بالفعل' : 'الترخيص موقوف بالفعل', 'no_change');
+            throw new BusinessException($active ? __('الترخيص فعال بالفعل') : __('الترخيص موقوف بالفعل'), 'no_change');
         }
         $before = ['status' => $license->status, 'suspend_reason' => $license->suspend_reason];
         $license->update(['status' => $to, 'suspend_reason' => $active ? null : $reason]);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 /// Scanned IMEI → GET /warranty/{imei}: device, customer, warranty days left, returns.
 class WarrantySheet extends StatelessWidget {
@@ -24,6 +25,7 @@ class WarrantySheet extends StatelessWidget {
     'returned_inspect': 'مرتجع تحت الفحص',
     'defective': 'تالف',
     'returned_supplier': 'مرتجع للمورد',
+    'reserved_repair': 'محجوز لتذكرة صيانة',
   };
 
   @override
@@ -50,11 +52,11 @@ class WarrantySheet extends StatelessWidget {
               final active = w['active'] == true;
               final rows = <(String, String)>[
                 ('IMEI', '${(d['imei'] as Map?)?['imei'] ?? imei}'),
-                ('المنتج', '${(d['product'] as Map?)?['name'] ?? '—'}'),
-                ('الحالة', _status['${(d['imei'] as Map?)?['status']}'] ?? '—'),
-                ('العميل', '${(d['customer'] as Map?)?['name'] ?? '—'} ${(d['customer'] as Map?)?['phone'] ?? ''}'),
-                ('تاريخ البيع', '${d['sold_at'] ?? '—'}'.split('T').first),
-                ('الكفالة حتى', '${w['until'] ?? '—'}'),
+                (tr('المنتج'), '${(d['product'] as Map?)?['name'] ?? '—'}'),
+                (tr('الحالة'), tr(_status['${(d['imei'] as Map?)?['status']}'] ?? '—')),
+                (tr('العميل'), '${(d['customer'] as Map?)?['name'] ?? '—'} ${(d['customer'] as Map?)?['phone'] ?? ''}'),
+                (tr('تاريخ البيع'), '${d['sold_at'] ?? '—'}'.split('T').first),
+                (tr('الكفالة حتى'), '${w['until'] ?? '—'}'),
               ];
               return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Container(
@@ -66,10 +68,10 @@ class WarrantySheet extends StatelessWidget {
                   ),
                   child: Text(
                     w['has'] != true
-                        ? 'المنتج بدون كفالة'
+                        ? tr('المنتج بدون كفالة')
                         : active
-                            ? 'الكفالة سارية · باقي ${w['days_left']} يوم'
-                            : 'الكفالة منتهية أو غير مفعّلة',
+                            ? tr('الكفالة سارية · باقي {0} يوم', [w['days_left']])
+                            : tr('الكفالة منتهية أو غير مفعّلة'),
                     textAlign: TextAlign.center,
                     style:
                         TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: active ? XTheme.ok : XTheme.danger),
@@ -87,7 +89,7 @@ class WarrantySheet extends StatelessWidget {
                   ),
                 if ((d['returns'] as List?)?.isNotEmpty ?? false) ...[
                   const SizedBox(height: 10),
-                  Text('مرتجعات سابقة: ${(d['returns'] as List).length}',
+                  Text(tr('مرتجعات سابقة: {0}', [(d['returns'] as List).length]),
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                 ],
               ]);

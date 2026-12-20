@@ -71,7 +71,7 @@ class UserController extends Controller
             return $user;
         });
 
-        return $this->created($user->load('role', 'branch', 'branches:id,name'), 'تم إضافة المستخدم');
+        return $this->created($user->load('role', 'branch', 'branches:id,name'), __('تم إضافة المستخدم'));
     }
 
     public function update(Request $request, User $user)
@@ -93,7 +93,7 @@ class UserController extends Controller
         ]);
 
         if ($user->id === $request->user()->id && (isset($data['role_id']) && (int) $data['role_id'] !== $user->role_id || (isset($data['is_active']) && ! $data['is_active']))) {
-            throw new BusinessException('لا يمكنك تغيير دورك أو تعطيل حسابك', 'self_change');
+            throw new BusinessException(__('لا يمكنك تغيير دورك أو تعطيل حسابك'), 'self_change');
         }
         if (isset($data['role_id']) || array_key_exists('branch_id', $data)) {
             $this->guardRole($request->user(), Role::findOrFail($data['role_id'] ?? $user->role_id), $data['branch_id'] ?? $user->branch_id);
@@ -113,7 +113,7 @@ class UserController extends Controller
         }
         $user->flushPermissionCache();
 
-        return $this->ok($user->load('role', 'branch', 'branches:id,name'), 'تم التحديث');
+        return $this->ok($user->load('role', 'branch', 'branches:id,name'), __('تم التحديث'));
     }
 
     /** PATCH /users/{id}/status {is_active} — disabling signs the user out everywhere. */
@@ -123,7 +123,7 @@ class UserController extends Controller
         $this->guardTarget($request->user(), $user);
         $data = $request->validate(['is_active' => 'required|boolean']);
         if ($user->id === $request->user()->id) {
-            throw new BusinessException('لا يمكنك تعطيل حسابك', 'self_change');
+            throw new BusinessException(__('لا يمكنك تعطيل حسابك'), 'self_change');
         }
         if ($data['is_active']) {
             $this->guardUserLimit($user->id);
@@ -133,7 +133,7 @@ class UserController extends Controller
             $user->tokens()->delete();
         }
 
-        return $this->ok($user->only(['id', 'is_active']), $data['is_active'] ? 'تم تفعيل المستخدم' : 'تم تعطيل المستخدم وإنهاء جلساته');
+        return $this->ok($user->only(['id', 'is_active']), $data['is_active'] ? __('تم تفعيل المستخدم') : __('تم تعطيل المستخدم وإنهاء جلساته'));
     }
 
     /** POST /users/{id}/reset-password {password} — also ends all sessions. */
@@ -145,7 +145,7 @@ class UserController extends Controller
         $user->update(['password' => $data['password']]);
         $user->tokens()->delete();
 
-        return $this->ok(null, 'تم تعيين كلمة المرور الجديدة وإنهاء الجلسات النشطة');
+        return $this->ok(null, __('تم تعيين كلمة المرور الجديدة وإنهاء الجلسات النشطة'));
     }
 
     /** POST /users/{id}/revoke-sessions — sign out of every device. */
@@ -157,7 +157,7 @@ class UserController extends Controller
         $current = $request->user()->currentAccessToken();
         $user->tokens()->when($user->id === $request->user()->id && $current, fn ($q) => $q->whereKeyNot($current->id))->delete();
 
-        return $this->ok(['revoked' => $count], 'تم إنهاء الجلسات النشطة');
+        return $this->ok(['revoked' => $count], __('تم إنهاء الجلسات النشطة'));
     }
 
     /**
@@ -174,10 +174,10 @@ class UserController extends Controller
         $user->loadMissing('role');
 
         foreach ($data['overrides'] as $key => $allowed) {
-            $perm = $perms[$key] ?? throw new BusinessException("صلاحية غير معروفة: {$key}", 'unknown_permission');
+            $perm = $perms[$key] ?? throw new BusinessException(__('صلاحية غير معروفة: :key', ['key' => $key]), 'unknown_permission');
 
             if ($allowed && $perm->is_sensitive && $user->isCashier()) {
-                throw new BusinessException("الصلاحية {$key} حساسة ولا يمكن منحها للكاشير", 'sensitive_permission');
+                throw new BusinessException(__('الصلاحية :key حساسة ولا يمكن منحها للكاشير', ['key' => $key]), 'sensitive_permission');
             }
 
             if ($allowed === null) {
@@ -189,7 +189,7 @@ class UserController extends Controller
 
         $user->flushPermissionCache();
 
-        return $this->ok(['permissions' => $user->permissionMap()], 'تم تحديث الصلاحيات');
+        return $this->ok(['permissions' => $user->permissionMap()], __('تم تحديث الصلاحيات'));
     }
 
     public function destroy(Request $request, User $user)
@@ -197,12 +197,12 @@ class UserController extends Controller
         app(LicenseGuard::class)->require('settings');
         $this->guardTarget($request->user(), $user);
         if ($user->id === $request->user()->id) {
-            throw new BusinessException('لا يمكنك حذف حسابك', 'self_delete');
+            throw new BusinessException(__('لا يمكنك حذف حسابك'), 'self_delete');
         }
         $user->tokens()->delete();
         $user->delete();
 
-        return $this->ok(null, 'تم حذف المستخدم');
+        return $this->ok(null, __('تم حذف المستخدم'));
     }
 
     /** A manager can only manage users of a lower level (and in their branch). */
@@ -213,10 +213,10 @@ class UserController extends Controller
             return;
         }
         if (! $auth->isOwner() && $target->role->level >= $auth->role->level) {
-            throw new BusinessException('لا يمكنك إدارة مستخدم بنفس مستواك أو أعلى', 'forbidden', 403);
+            throw new BusinessException(__('لا يمكنك إدارة مستخدم بنفس مستواك أو أعلى'), 'forbidden', 403);
         }
         if (! $auth->hasAllBranches() && $target->branch_id !== $auth->branch_id) {
-            throw new BusinessException('المستخدم ليس في فرعك', 'branch_forbidden', 403);
+            throw new BusinessException(__('المستخدم ليس في فرعك'), 'branch_forbidden', 403);
         }
     }
 
@@ -224,7 +224,7 @@ class UserController extends Controller
     {
         foreach ($ids as $id) {
             if (! $auth->canAccessBranch((int) $id)) {
-                throw new BusinessException('لا يمكنك ربط المستخدم بفرع خارج صلاحيتك', 'branch_forbidden', 403);
+                throw new BusinessException(__('لا يمكنك ربط المستخدم بفرع خارج صلاحيتك'), 'branch_forbidden', 403);
             }
         }
     }
@@ -234,20 +234,20 @@ class UserController extends Controller
     {
         $max = app(\App\Services\License\LicenseService::class)->state()['payload']['max_users'] ?? null;
         if ($max !== null && User::query()->where('is_active', true)->when($except, fn ($q) => $q->whereKeyNot($except))->count() >= (int) $max) {
-            throw new BusinessException("الترخيص يسمح بـ {$max} مستخدم نشط فقط", 'license_user_limit', 403);
+            throw new BusinessException(__('الترخيص يسمح بـ :max مستخدم نشط فقط', ['max' => $max]), 'license_user_limit', 403);
         }
     }
 
     protected function guardRole(User $auth, Role $role, ?int $branchId): void
     {
         if (! $auth->isOwner() && $role->level >= $auth->role->level) {
-            throw new BusinessException('لا يمكنك منح دور بنفس مستواك أو أعلى', 'forbidden', 403);
+            throw new BusinessException(__('لا يمكنك منح دور بنفس مستواك أو أعلى'), 'forbidden', 403);
         }
         if (! $role->all_branches && ! $branchId) {
-            throw new BusinessException('هذا الدور يتطلب تحديد الفرع', 'branch_required');
+            throw new BusinessException(__('هذا الدور يتطلب تحديد الفرع'), 'branch_required');
         }
         if (! $auth->hasAllBranches() && (int) $branchId !== (int) $auth->branch_id) {
-            throw new BusinessException('يمكنك إضافة مستخدمين لفرعك فقط', 'branch_forbidden', 403);
+            throw new BusinessException(__('يمكنك إضافة مستخدمين لفرعك فقط'), 'branch_forbidden', 403);
         }
     }
 }

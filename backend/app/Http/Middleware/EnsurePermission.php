@@ -25,7 +25,7 @@ class EnsurePermission
         return response()->json([
             'success' => false,
             'error_code' => 'forbidden',
-            'message' => 'ليس لديك صلاحية لتنفيذ هذه العملية',
+            'message' => __('ليس لديك صلاحية لتنفيذ هذه العملية'),
             'required_permission' => $permissions,
         ], 403);
     }

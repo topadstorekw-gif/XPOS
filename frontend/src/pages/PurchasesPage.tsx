@@ -10,8 +10,9 @@ import { PurchaseDetailDialog } from '../components/suppliers/PurchaseDetailDial
 import { Alert } from '../components/ui/Alert';
 import type { Page } from '../types/sales';
 import type { PurchaseRow } from '../types/suppliers';
+import { tt } from '../i18n';
 
-const TABS: [string, string][] = [['', 'الكل'], ['paid', 'مدفوعة'], ['partial', 'جزئي'], ['credit', 'آجلة'], ['cancelled', 'ملغاة']];
+const TABS: [string, string][] = [['', tt("الكل")], ['paid', tt("مدفوعة")], ['partial', tt("جزئي")], ['credit', tt("آجلة")], ['cancelled', tt("ملغاة")]];
 
 export function PurchasesPage() {
   const money = useMoney();
@@ -41,31 +42,31 @@ export function PurchasesPage() {
   const rows = data?.data ?? [];
   return (
     <div className="app">
-      <AppHeader title="المشتريات" back={<Link to="/apps" className="appbar__back" aria-label="رجوع للتطبيقات">→</Link>} />
+      <AppHeader title={tt("المشتريات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
       <main className="sales">
         <div className="cust__top">
           <label className="cust__search">
-            <span className="visually-hidden">بحث في المشتريات</span>
-            <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder="ابحث برقم الفاتورة، رقم فاتورة المورد أو IMEI" autoComplete="off" />
+            <span className="visually-hidden">{tt("بحث في المشتريات")}</span>
+            <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث برقم الفاتورة، رقم فاتورة المورد أو IMEI")} autoComplete="off" />
           </label>
-          {can('suppliers.view') && <Link className="btn btn--secondary cust__add" to="/suppliers">الموردين</Link>}
-          {can('purchases.create') && <Link className="btn btn--primary cust__add" to="/purchases/new">+ فاتورة مشتريات</Link>}
+          {can('suppliers.view') && <Link className="btn btn--secondary cust__add" to="/suppliers">{tt("الموردين")}</Link>}
+          {can('purchases.create') && <Link className="btn btn--primary cust__add" to="/purchases/new">{tt("+ فاتورة مشتريات")}</Link>}
         </div>
-        {created && <Alert tone="success">تم حفظ واعتماد الفاتورة {created}: أُضيف المخزون وحُدّث متوسط التكلفة ورصيد المورد.</Alert>}
+        {created && <Alert tone="success">{tt("تم حفظ واعتماد الفاتورة")} {created}{tt(": أُضيف المخزون وحُدّث متوسط التكلفة ورصيد المورد.")}</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
 
-        <div className="stabs" role="tablist" aria-label="فلترة المشتريات">
+        <div className="stabs" role="tablist" aria-label={tt("فلترة المشتريات")}>
           {TABS.map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} className="stab" onClick={() => setTab(k)}><span className="stab__label">{l}</span></button>
           ))}
         </div>
 
         <div className={`slist${loading ? ' slist--loading' : ''}`} aria-busy={loading}>
-          {!loading && !rows.length && <p className="slist__empty">لا توجد فواتير مشتريات مطابقة.</p>}
+          {!loading && !rows.length && <p className="slist__empty">{tt("لا توجد فواتير مشتريات مطابقة.")}</p>}
           {rows.length > 0 && (
             <>
               <table className="stable">
-                <thead><tr><th>رقم الفاتورة</th><th>المورد</th><th>التاريخ</th><th>الاستحقاق</th><th>الفرع</th><th className="num">الإجمالي</th><th className="num">المتبقي</th><th>الحالة</th></tr></thead>
+                <thead><tr><th>{tt("رقم الفاتورة")}</th><th>{tt("المورد")}</th><th>{tt("التاريخ")}</th><th>{tt("الاستحقاق")}</th><th>{tt("الفرع")}</th><th className="num">{tt("الإجمالي")}</th><th className="num">{tt("المتبقي")}</th><th>{tt("الحالة")}</th></tr></thead>
                 <tbody>
                   {rows.map((p) => (
                     <tr key={p.id} className={`is-click${p.status === 'cancelled' ? ' is-voided' : ''}`} onClick={() => setOpen(p.id)}>
@@ -88,9 +89,9 @@ export function PurchasesPage() {
                       <div className="scard__top"><span className="mono" dir="ltr">{p.number}</span><PurchaseBadge p={p} /></div>
                       <div className="scard__meta"><span>{p.supplier?.name}</span><span dir="ltr">{p.invoice_date}</span></div>
                       <dl className="scard__money">
-                        <div><dt>الإجمالي</dt><dd>{money.format(p.total)}</dd></div>
-                        <div><dt>المدفوع</dt><dd>{money.format(p.paid_amount)}</dd></div>
-                        <div><dt>المتبقي</dt><dd className={p.due_amount > 0 ? 'due' : ''}>{money.format(p.due_amount)}</dd></div>
+                        <div><dt>{tt("الإجمالي")}</dt><dd>{money.format(p.total)}</dd></div>
+                        <div><dt>{tt("المدفوع")}</dt><dd>{money.format(p.paid_amount)}</dd></div>
+                        <div><dt>{tt("المتبقي")}</dt><dd className={p.due_amount > 0 ? 'due' : ''}>{money.format(p.due_amount)}</dd></div>
                       </dl>
                     </button>
                   </li>
@@ -100,10 +101,10 @@ export function PurchasesPage() {
           )}
         </div>
         {data && data.meta.last_page > 1 && (
-          <nav className="spager" aria-label="الصفحات">
-            <button type="button" className="btn btn--secondary btn--sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>السابق</button>
-            <span>صفحة {data.meta.current_page} من {data.meta.last_page} · {data.meta.total} فاتورة</span>
-            <button type="button" className="btn btn--secondary btn--sm" disabled={page >= data.meta.last_page || loading} onClick={() => setPage((p) => p + 1)}>التالي</button>
+          <nav className="spager" aria-label={tt("الصفحات")}>
+            <button type="button" className="btn btn--secondary btn--sm" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>{tt("السابق")}</button>
+            <span>{tt("صفحة")} {data.meta.current_page} {tt("من")} {data.meta.last_page} · {data.meta.total} {tt("فاتورة")}</span>
+            <button type="button" className="btn btn--secondary btn--sm" disabled={page >= data.meta.last_page || loading} onClick={() => setPage((p) => p + 1)}>{tt("التالي")}</button>
           </nav>
         )}
       </main>

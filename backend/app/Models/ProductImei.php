@@ -48,7 +48,7 @@ class ProductImei extends Model
                 $to = (string) $imei->status;
                 if (! isset(self::STATUSES[$to]) || ! self::canMove($from, $to)) {
                     throw new \App\Exceptions\BusinessException(
-                        "لا يمكن نقل IMEI {$imei->imei} من الحالة «".(self::STATUSES[$from] ?? $from).'» إلى «'.(self::STATUSES[$to] ?? $to).'»',
+                        __('لا يمكن نقل IMEI :imei من الحالة «:from» إلى «:to»', ['imei' => $imei->imei, 'from' => __(self::STATUSES[$from] ?? $from), 'to' => __(self::STATUSES[$to] ?? $to)]),
                         'imei_state_conflict', 409, ['imei' => $imei->imei, 'from' => $from, 'to' => $to]
                     );
                 }

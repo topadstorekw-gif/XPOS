@@ -39,8 +39,8 @@ class ProductService
 
         return DB::transaction(function () use ($fields, $stock, $user, $branchId) {
             $product = Product::create($fields);
-            $this->prices->record($product, 'sale_price', null, (float) $product->sale_price, $user, null, null, 'إضافة المنتج');
-            $purchase = $stock['quantity'] > 0 ? $this->receive($product, $stock, $user, $branchId, 'رصيد افتتاحي عند إضافة المنتج') : null;
+            $this->prices->record($product, 'sale_price', null, (float) $product->sale_price, $user, null, null, __('إضافة المنتج'));
+            $purchase = $stock['quantity'] > 0 ? $this->receive($product, $stock, $user, $branchId, __('رصيد افتتاحي عند إضافة المنتج')) : null;
             $this->logger->log('product.created', $product, ['quantity' => $stock['quantity']]);
 
             return ['product' => $product->fresh(), 'purchase' => $purchase];
@@ -58,15 +58,18 @@ class ProductService
 
         if (array_key_exists('tracks_imei', $fields) && (bool) $fields['tracks_imei'] !== $product->tracks_imei
             && BranchStock::query()->where('product_id', $product->id)->where('quantity', '!=', 0)->exists()) {
-            throw new BusinessException('لا يمكن تغيير تتبع IMEI لمنتج له مخزون', 'imei_flag_locked');
+            throw new BusinessException(__('لا يمكن تغيير تتبع IMEI لمنتج له مخزون'), 'imei_flag_locked');
         }
 
         return DB::transaction(function () use ($product, $fields, $stock, $user, $branchId) {
-            $original = $product->only(array_keys($fields));
+            // name / description as stored (Arabic), not the English display value
+            $stored = fn (array $values, bool $before) => array_merge($values, array_intersect_key(
+                array_map(fn ($f) => $before ? $product->getRawOriginal($f) : $product->getAttributes()[$f] ?? null, ['name' => 'name', 'description' => 'description']), $values));
+            $original = $stored($product->only(array_keys($fields)), true);
             $product->update($fields);
             $changed = array_keys(array_diff_key($product->getChanges(), ['updated_at' => 1]));
             if ($changed) {
-                $this->logger->change('product.updated', $product, array_intersect_key($original, array_flip($changed)), $product->only($changed));
+                $this->logger->change('product.updated', $product, array_intersect_key($original, array_flip($changed)), $stored($product->only($changed), false));
             }
             if (in_array('cost_price', $changed, true)) {
                 $this->logger->change('product.cost_changed', $product, ['cost_price' => $original['cost_price'] ?? null], ['cost_price' => $product->cost_price]);
@@ -74,10 +77,10 @@ class ProductService
             foreach (['cost_price' => 'cost', 'sale_price' => 'sale_price', 'min_sale_price' => 'min_sale_price'] as $col => $field) {
                 if (in_array($col, $changed, true)) {
                     $old = $original[$col] ?? null;
-                    $this->prices->record($product, $field, $old !== null ? (float) $old : null, $product->{$col} !== null ? (float) $product->{$col} : null, $user, null, null, 'تعديل المنتج');
+                    $this->prices->record($product, $field, $old !== null ? (float) $old : null, $product->{$col} !== null ? (float) $product->{$col} : null, $user, null, null, __('تعديل المنتج'));
                 }
             }
-            $purchase = $stock['quantity'] > 0 ? $this->receive($product->fresh(), $stock, $user, $branchId, 'إضافة كمية من شاشة المنتج') : null;
+            $purchase = $stock['quantity'] > 0 ? $this->receive($product->fresh(), $stock, $user, $branchId, __('إضافة كمية من شاشة المنتج')) : null;
 
             return ['product' => $product->fresh(), 'purchase' => $purchase];
         });
@@ -112,7 +115,7 @@ class ProductService
     {
         $this->guard->require('inventory');
         if ($product->tracks_imei && count($stock['imeis']) !== (int) $stock['quantity']) {
-            throw new BusinessException('عدد أرقام IMEI / السيريال ('.count($stock['imeis']).') لا يطابق الكمية ('.(int) $stock['quantity'].')', 'imei_count_mismatch', 422,
+            throw new BusinessException(__('عدد أرقام IMEI / السيريال (:count) لا يطابق الكمية (:quantity)', ['count' => count($stock['imeis']), 'quantity' => (int) $stock['quantity']]), 'imei_count_mismatch', 422,
                 ['count' => count($stock['imeis']), 'quantity' => (int) $stock['quantity']]);
         }
         $supplierId = $stock['supplier_id'] ?: Supplier::query()->firstOrCreate(['name' => self::OPENING_SUPPLIER], ['notes' => 'system'])->id;

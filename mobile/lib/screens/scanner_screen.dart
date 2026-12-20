@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/imei.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 /// What the scan is for. IMEI modes accept only a valid 15-digit IMEI.
 enum ScanMode {
@@ -40,7 +41,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     final code = raw.trim();
     if (_done || code.isEmpty) return;
     if (widget.mode.imeiOnly && !isValidImei(code)) {
-      setState(() => _error = 'رقم IMEI غير صحيح: $code');
+      setState(() => _error = tr('رقم IMEI غير صحيح: {0}', [code]));
       return;
     }
     _done = true;
@@ -58,10 +59,10 @@ class _ScannerScreenState extends State<ScannerScreen> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
-          title: Text(widget.mode.title, style: const TextStyle(fontSize: 16)),
+          title: Text(tr(widget.mode.title), style: const TextStyle(fontSize: 16)),
           actions: [
-            IconButton(icon: const Icon(Icons.flash_on), onPressed: _controller.toggleTorch, tooltip: 'الفلاش'),
-            IconButton(icon: const Icon(Icons.cameraswitch), onPressed: _controller.switchCamera, tooltip: 'الكاميرا'),
+            IconButton(icon: const Icon(Icons.flash_on), onPressed: _controller.toggleTorch, tooltip: tr('الفلاش')),
+            IconButton(icon: const Icon(Icons.cameraswitch), onPressed: _controller.switchCamera, tooltip: tr('الكاميرا')),
           ],
         ),
         body: Column(children: [
@@ -102,12 +103,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
                     child: TextField(
                       controller: _manual,
                       keyboardType: widget.mode.imeiOnly ? TextInputType.number : TextInputType.text,
-                      decoration: const InputDecoration(hintText: 'أو اكتب الرقم يدوياً', isDense: true),
+                      decoration: InputDecoration(hintText: tr('أو اكتب الرقم يدوياً'), isDense: true),
                       onSubmitted: _accept,
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(onPressed: () => _accept(_manual.text), child: const Text('تأكيد')),
+                  FilledButton(onPressed: () => _accept(_manual.text), child: Text(tr('تأكيد'))),
                 ]),
               ]),
             ),

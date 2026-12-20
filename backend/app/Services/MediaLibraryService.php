@@ -93,7 +93,7 @@ class MediaLibraryService
     {
         $name = $this->cleanName($name);
         if ($parent && $parent->branch_id !== $branchId) {
-            throw new BusinessException('المجلد الأب في مكتبة أخرى', 'media_scope_mismatch', 422);
+            throw new BusinessException(__('المجلد الأب في مكتبة أخرى'), 'media_scope_mismatch', 422);
         }
 
         return DB::transaction(function () use ($name, $parent, $branchId, $user) {
@@ -122,7 +122,7 @@ class MediaLibraryService
     public function deleteFolder(MediaFolder $folder): void
     {
         if ($folder->files()->exists() || $folder->children()->exists()) {
-            throw new BusinessException('المجلد غير فارغ. انقل أو احذف ما بداخله أولاً', 'folder_not_empty', 409);
+            throw new BusinessException(__('المجلد غير فارغ. انقل أو احذف ما بداخله أولاً'), 'folder_not_empty', 409);
         }
         $this->log->log('media.folder_deleted', $folder, ['name' => $folder->name]);
         $folder->delete();
@@ -133,11 +133,11 @@ class MediaLibraryService
     public function upload(UploadedFile $file, ?MediaFolder $folder, ?int $branchId, User $user): MediaFile
     {
         if ($folder && $folder->branch_id !== $branchId) {
-            throw new BusinessException('المجلد في مكتبة أخرى', 'media_scope_mismatch', 422);
+            throw new BusinessException(__('المجلد في مكتبة أخرى'), 'media_scope_mismatch', 422);
         }
         $mime = (string) $file->getMimeType();
         if (! in_array($mime, self::MIMES, true)) {
-            throw new BusinessException('نوع الملف غير مسموح (JPG / PNG / WEBP / PDF فقط)', 'media_type', 422);
+            throw new BusinessException(__('نوع الملف غير مسموح (JPG / PNG / WEBP / PDF فقط)'), 'media_type', 422);
         }
         $disk = $mime === 'application/pdf' ? 'local' : 'public';
         $dir = 'media/'.($branchId ?? 'shared').'/'.now()->format('Y-m');
@@ -179,7 +179,7 @@ class MediaLibraryService
     {
         $file = MediaFile::query()->find($id);
         if (! $file || ! $user->hasPermission('media.view') || ($file->branch_id !== null && ! $user->canAccessBranch($file->branch_id))) {
-            throw new BusinessException('الملف غير موجود في المكتبة', 'media_missing', 404);
+            throw new BusinessException(__('الملف غير موجود في المكتبة'), 'media_missing', 404);
         }
 
         return $file;
@@ -193,10 +193,10 @@ class MediaLibraryService
     public function attach(MediaFile $file, string $dir, string $disk, array $allowed = self::MIMES): array
     {
         if (! in_array($file->mime, $allowed, true)) {
-            throw new BusinessException('هذا الحقل لا يقبل هذا النوع من الملفات', 'media_type', 422);
+            throw new BusinessException(__('هذا الحقل لا يقبل هذا النوع من الملفات'), 'media_type', 422);
         }
         if (! Storage::disk($file->disk)->exists($file->path)) {
-            throw new BusinessException('الملف غير موجود في المكتبة', 'media_missing', 404);
+            throw new BusinessException(__('الملف غير موجود في المكتبة'), 'media_missing', 404);
         }
         $path = trim($dir, '/').'/'.Str::random(40).'.'.$this->ext($file->mime);
         Storage::disk($disk)->writeStream($path, Storage::disk($file->disk)->readStream($file->path));
@@ -210,7 +210,7 @@ class MediaLibraryService
     {
         $name = trim(preg_replace('/\s+/u', ' ', $name));
         if ($name === '' || $name === '.' || $name === '..' || mb_strlen($name) > 60 || preg_match(self::BAD_NAME, $name)) {
-            throw new BusinessException('اسم غير صالح: من 1 إلى 60 حرفاً وبدون الرموز \\ / : * ? " < > |', 'invalid_name', 422);
+            throw new BusinessException(__('اسم غير صالح: من 1 إلى 60 حرفاً وبدون الرموز \\ / : * ? " < > |'), 'invalid_name', 422);
         }
 
         return $name;
@@ -231,7 +231,7 @@ class MediaLibraryService
             ->when($except, fn ($q) => $q->where('id', '!=', $except))
             ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->lockForUpdate()->exists();
         if ($exists) {
-            throw new BusinessException("يوجد مجلد بنفس الاسم «{$name}» هنا", 'duplicate_name', 422);
+            throw new BusinessException(__('يوجد مجلد بنفس الاسم «:name» هنا', ['name' => $name]), 'duplicate_name', 422);
         }
     }
 

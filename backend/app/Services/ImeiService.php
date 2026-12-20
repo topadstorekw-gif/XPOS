@@ -31,17 +31,17 @@ class ImeiService
         $all = array_merge($clean, $second);
 
         if (in_array('', $clean, true)) {
-            throw new BusinessException('رقم IMEI فارغ', 'imei_required', 422);
+            throw new BusinessException(__('رقم IMEI فارغ'), 'imei_required', 422);
         }
         if (count($all) !== count(array_unique($all))) {
             $dup = array_keys(array_filter(array_count_values($all), fn ($n) => $n > 1));
-            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب: '.implode(', ', $dup), 'duplicate_imei', 409, ['imeis' => $dup]);
+            throw new BusinessException(__('يوجد IMEI مكرر في نفس الطلب: ').implode(', ', $dup), 'duplicate_imei', 409, ['imeis' => $dup]);
         }
 
         $existing = $all ? ProductImei::query()->where(fn ($q) => $q->whereIn('imei', $all)->orWhereIn('imei2', $all))
             ->get(['imei', 'imei2'])->flatMap(fn ($r) => [$r->imei, $r->imei2])->filter(fn ($c) => in_array($c, $all, true))->values() : collect();
         if ($existing->isNotEmpty()) {
-            throw new BusinessException('أرقام IMEI موجودة مسبقاً: '.$existing->implode(', '), 'imei_exists', 409, ['imeis' => $existing]);
+            throw new BusinessException(__('أرقام IMEI موجودة مسبقاً: ').$existing->implode(', '), 'imei_exists', 409, ['imeis' => $existing]);
         }
 
         return $clean;
@@ -79,7 +79,7 @@ class ImeiService
         $clean = array_map(fn ($i) => self::clean($i), $imeis);
 
         if (count($clean) !== count(array_unique($clean))) {
-            throw new BusinessException('يوجد IMEI مكرر في نفس الطلب', 'duplicate_imei', 409);
+            throw new BusinessException(__('يوجد IMEI مكرر في نفس الطلب'), 'duplicate_imei', 409);
         }
 
         // IMEI1 or IMEI2 of a dual-SIM device
@@ -88,18 +88,18 @@ class ImeiService
         foreach ($clean as $imei) {
             $row = $rows->get($imei);
             if (! $row) {
-                throw new BusinessException("IMEI غير موجود: {$imei}", 'imei_not_found');
+                throw new BusinessException(__('IMEI غير موجود: :imei', ['imei' => $imei]), 'imei_not_found');
             }
             if ($row->product_id !== $productId) {
-                throw new BusinessException("IMEI {$imei} لا يتبع هذا المنتج", 'imei_product_mismatch');
+                throw new BusinessException(__('IMEI :imei لا يتبع هذا المنتج', ['imei' => $imei]), 'imei_product_mismatch');
             }
             if ($row->branch_id !== $branchId || $row->status !== ProductImei::IN_STOCK) {
-                throw new BusinessException("IMEI {$imei} غير متوفر في هذا الفرع (الحالة: {$row->status})", 'imei_unavailable', 409, ['imei' => $imei, 'status' => $row->status, 'branch_id' => $row->branch_id]);
+                throw new BusinessException(__('IMEI :imei غير متوفر في هذا الفرع (الحالة: :status)', ['imei' => $imei, 'status' => $row->status]), 'imei_unavailable', 409, ['imei' => $imei, 'status' => $row->status, 'branch_id' => $row->branch_id]);
             }
         }
 
         if ($rows->values()->unique('id')->count() !== count($clean)) {
-            throw new BusinessException('تم إدخال IMEI1 و IMEI2 لنفس الجهاز — امسح رقماً واحداً لكل جهاز', 'duplicate_imei', 409);
+            throw new BusinessException(__('تم إدخال IMEI1 و IMEI2 لنفس الجهاز — امسح رقماً واحداً لكل جهاز'), 'duplicate_imei', 409);
         }
 
         return $rows->values()->unique('id')->values();
@@ -144,7 +144,7 @@ class ImeiService
         $row = ProductImei::query()
             ->where('imei', $imei)->orWhere('imei2', $imei)
             ->with([
-                'product:id,name,barcode,warranty_period,warranty_unit,warranty_type', 'branch:id,code,name', 'customer:id,name,phone',
+                'product:id,name,name_en,barcode,warranty_period,warranty_unit,warranty_type', 'branch:id,code,name', 'customer:id,name,phone',
                 'purchaseInvoice:id,number,supplier_id,branch_id,invoice_date,created_at', 'purchaseInvoice.supplier:id,name', 'purchaseInvoice.branch:id,code,name',
                 'saleInvoice:id,number,created_at,total,branch_id,user_id', 'saleInvoice.branch:id,code,name', 'saleInvoice.user:id,name',
                 'histories.branch:id,code,name', 'histories.fromBranch:id,code,name', 'histories.toBranch:id,code,name',
@@ -152,7 +152,7 @@ class ImeiService
             ])->first();
 
         if (! $row) {
-            throw new BusinessException('IMEI غير موجود', 'imei_not_found', 404);
+            throw new BusinessException(__('IMEI غير موجود'), 'imei_not_found', 404);
         }
 
         // Last sale event (also after a return the invoice stays in the history)
@@ -196,7 +196,7 @@ class ImeiService
             ],
             'history' => $row->histories,
             'lineage' => $this->lineage($row),
-            'statuses' => ProductImei::STATUSES,
+            'statuses' => array_map(fn ($l) => __($l), ProductImei::STATUSES),
         ];
     }
 }

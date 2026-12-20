@@ -28,7 +28,7 @@ class SystemUpdateController extends Controller
         $this->owner($request);
         $request->validate(['confirm' => 'required|in:UPDATE']);
 
-        return $this->ok($this->service->apply($request->user()), 'تم تنزيل التحديث');
+        return $this->ok($this->service->apply($request->user()), __('تم تنزيل التحديث'));
     }
 
     /** POST /system/update/finish */
@@ -36,7 +36,7 @@ class SystemUpdateController extends Controller
     {
         $this->owner($request);
 
-        return $this->ok($this->service->finish(), 'تم تحديث النظام')
+        return $this->ok($this->service->finish(), __('تم تحديث النظام'))
             ->withHeaders(\App\Services\System\MediaVersionService::purgeHeaders() + \App\Services\System\MediaVersionService::noStoreHeaders());
     }
 
@@ -44,7 +44,7 @@ class SystemUpdateController extends Controller
     {
         app(LicenseGuard::class)->require('settings');
         if ($request->user()->role?->slug !== Role::OWNER) {
-            throw new BusinessException('تحديث النظام للمالك فقط', 'forbidden', 403);
+            throw new BusinessException(__('تحديث النظام للمالك فقط'), 'forbidden', 403);
         }
     }
 }

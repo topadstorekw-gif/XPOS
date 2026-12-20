@@ -57,7 +57,7 @@ class SettingsController extends Controller
         CompanySettings::apply();
         $logger->change('settings.updated', null, $before, $flat);
 
-        return $this->ok(self::current(), 'تم حفظ الإعدادات');
+        return $this->ok(self::current(), __('تم حفظ الإعدادات'));
     }
 
     public static function current(): array

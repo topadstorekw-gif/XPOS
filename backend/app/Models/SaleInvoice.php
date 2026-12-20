@@ -44,11 +44,14 @@ class SaleInvoice extends Model
     }
 
     /** Public link sent to the customer; $format = 80mm | a4 (printable layout). */
-    public function publicUrl(?string $format = null): string
+    /** Public share link, in the request language by default ('en' adds ?lang=en → English, LTR). */
+    public function publicUrl(?string $format = null, ?string $lang = null): string
     {
+        $lang ??= app()->getLocale();
         $url = rtrim(config('xpos.invoice_public_url'), '/').'/'.$this->public_token;
+        $query = array_filter(['f' => $format, 'lang' => $lang === 'en' ? 'en' : null]);
 
-        return $format ? $url.'?f='.$format : $url;
+        return $query ? $url.'?'.http_build_query($query) : $url;
     }
 
     public function branch(): BelongsTo { return $this->belongsTo(Branch::class); }

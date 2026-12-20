@@ -30,7 +30,7 @@ class StockTransferController extends Controller
     {
         $this->guard($request, $transfer);
 
-        return $this->ok($transfer->load('fromBranch:id,code,name', 'toBranch:id,code,name', 'creator:id,name', 'processor:id,name', 'items.product:id,name,barcode', 'items.imeis:id,imei,status'));
+        return $this->ok($transfer->load('fromBranch:id,code,name', 'toBranch:id,code,name', 'creator:id,name', 'processor:id,name', 'items.product:id,name,name_en,barcode', 'items.imeis:id,imei,status'));
     }
 
     /**
@@ -51,7 +51,7 @@ class StockTransferController extends Controller
         ]);
         $this->authorizeBranch($request, (int) $data['from_branch_id']);
 
-        return $this->created($this->service->create($data, $request->user()), 'تم إرسال النقل');
+        return $this->created($this->service->create($data, $request->user()), __('تم إرسال النقل'));
     }
 
     /** POST /transfers/{transfer}/receive — by the destination branch */
@@ -59,7 +59,7 @@ class StockTransferController extends Controller
     {
         $this->authorizeBranch($request, $transfer->to_branch_id);
 
-        return $this->ok($this->service->receive($transfer, $request->user()), 'تم استلام النقل');
+        return $this->ok($this->service->receive($transfer, $request->user()), __('تم استلام النقل'));
     }
 
     /** POST /transfers/{transfer}/reject { reason } — by the destination branch */
@@ -68,14 +68,14 @@ class StockTransferController extends Controller
         $this->authorizeBranch($request, $transfer->to_branch_id);
         $data = $request->validate(['reason' => 'required|string|max:255']);
 
-        return $this->ok($this->service->reject($transfer, $request->user(), $data['reason']), 'تم رفض النقل');
+        return $this->ok($this->service->reject($transfer, $request->user(), $data['reason']), __('تم رفض النقل'));
     }
 
     protected function guard(Request $request, StockTransfer $t): void
     {
         $u = $request->user();
         if (! $u->canAccessBranch($t->from_branch_id) && ! $u->canAccessBranch($t->to_branch_id)) {
-            throw new BusinessException('لا تملك صلاحية الوصول لهذا النقل', 'branch_forbidden', 403);
+            throw new BusinessException(__('لا تملك صلاحية الوصول لهذا النقل'), 'branch_forbidden', 403);
         }
     }
 }

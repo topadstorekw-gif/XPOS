@@ -19,9 +19,9 @@ class InventoryController extends Controller
         $canSeeCost = $request->user()->hasPermission('products.view_cost');
 
         $page = BranchStock::query()
-            ->with('product:id,name,barcode,sku,tracks_imei,alert_quantity,sale_price', 'branch:id,code,name')
+            ->with('product:id,name,name_en,barcode,sku,tracks_imei,alert_quantity,sale_price', 'branch:id,code,name')
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->when($request->filled('search'), fn ($q) => $q->whereHas('product', fn ($p) => $p->where('name', 'like', "%{$request->search}%")->orWhere('barcode', $request->search)))
+            ->when($request->filled('search'), fn ($q) => $q->whereHas('product', fn ($p) => $p->where('name', 'like', "%{$request->search}%")->orWhere('name_en', 'like', "%{$request->search}%")->orWhere('barcode', $request->search)))
             ->when($request->boolean('low_stock'), fn ($q) => $q->whereHas('product', fn ($p) => $p->where('alert_quantity', '>', 0)->whereColumn('branch_stocks.quantity', '<=', 'products.alert_quantity')))
             ->orderByDesc('quantity')->paginate($this->perPage($request));
 
@@ -45,17 +45,17 @@ class InventoryController extends Controller
 
         $product = Product::findOrFail($data['product_id']);
         if ($product->tracks_imei) {
-            throw new \App\Exceptions\BusinessException('منتجات IMEI تُعدل عبر تغيير حالة IMEI وليس الكمية مباشرة', 'imei_adjust_forbidden');
+            throw new \App\Exceptions\BusinessException(__('منتجات IMEI تُعدل عبر تغيير حالة IMEI وليس الكمية مباشرة'), 'imei_adjust_forbidden');
         }
 
-        return $this->created($inventory->adjust((int) $data['branch_id'], $product, (float) $data['new_quantity'], $data['reason'], $request->user()), 'تم تعديل الكمية');
+        return $this->created($inventory->adjust((int) $data['branch_id'], $product, (float) $data['new_quantity'], $data['reason'], $request->user()), __('تم تعديل الكمية'));
     }
 
     public function adjustments(Request $request)
     {
         $branchId = $this->branchId($request, true);
 
-        return $this->ok(StockAdjustment::query()->with('product:id,name', 'user:id,name')
+        return $this->ok(StockAdjustment::query()->with('product:id,name,name_en', 'user:id,name')
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->orderByDesc('id')->paginate($this->perPage($request)));
     }
@@ -65,7 +65,7 @@ class InventoryController extends Controller
     {
         $branchId = $this->branchId($request, true);
 
-        return $this->ok(StockMovement::query()->with('product:id,name', 'branch:id,code,name', 'user:id,name')
+        return $this->ok(StockMovement::query()->with('product:id,name,name_en', 'branch:id,code,name', 'user:id,name')
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($request->filled('product_id'), fn ($q) => $q->where('product_id', $request->product_id))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))

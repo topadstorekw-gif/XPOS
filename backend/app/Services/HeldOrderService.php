@@ -29,7 +29,7 @@ class HeldOrderService
         return DB::transaction(function () use ($data, $user, $branchId) {
             if ($existing = HeldOrder::query()->where('uuid', $data['uuid'])->first()) {
                 if ((int) $existing->branch_id !== $branchId) {
-                    throw new BusinessException('المعرّف مستخدم لطلب آخر', 'hold_conflict', 409);
+                    throw new BusinessException(__('المعرّف مستخدم لطلب آخر'), 'hold_conflict', 409);
                 }
 
                 return $existing;
@@ -88,7 +88,7 @@ class HeldOrderService
             $order = HeldOrder::query()->lockForUpdate()->findOrFail($order->id);
             if ($order->status !== HeldOrder::HELD) {
                 throw new BusinessException($order->status === HeldOrder::RESUMED
-                    ? 'تم استرجاع هذا الطلب من جهاز آخر' : 'تم إلغاء هذا الطلب', 'hold_unavailable', 409);
+                    ? __('تم استرجاع هذا الطلب من جهاز آخر') : __('تم إلغاء هذا الطلب'), 'hold_unavailable', 409);
             }
             $order->update(['status' => $status, "{$prefix}_by" => $user->id, "{$prefix}_at" => now()]);
 

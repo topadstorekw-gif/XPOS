@@ -57,7 +57,7 @@ class AppOrderController extends Controller
         ]);
         $data['branch_id'] = $this->branchId($request);
 
-        return $this->created($this->service->create($data, $request->user()), 'تم استلام الطلب');
+        return $this->created($this->service->create($data, $request->user()), __('تم استلام الطلب'));
     }
 
     public function accept(Request $request, AppOrder $appOrder)
@@ -70,7 +70,7 @@ class AppOrderController extends Controller
             'payments.*.amount' => 'required|numeric|min:0',
         ]);
 
-        return $this->ok($this->service->accept($appOrder, $data['payments'] ?? [], $request->user()), 'تم قبول الطلب وإصدار الفاتورة');
+        return $this->ok($this->service->accept($appOrder, $data['payments'] ?? [], $request->user()), __('تم قبول الطلب وإصدار الفاتورة'));
     }
 
     public function reject(Request $request, AppOrder $appOrder)
@@ -79,6 +79,6 @@ class AppOrderController extends Controller
         $this->authorizeBranch($request, $appOrder->branch_id);
         $data = $request->validate(['reason' => 'required|string|max:255']);
 
-        return $this->ok($this->service->reject($appOrder, $data['reason'], $request->user()), 'تم رفض الطلب وفك الحجز');
+        return $this->ok($this->service->reject($appOrder, $data['reason'], $request->user()), __('تم رفض الطلب وفك الحجز'));
     }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { describedBy, Field } from './Field';
+import { tt } from '../../i18n';
 
 interface Props {
   id: string;
@@ -37,9 +38,9 @@ export function PasswordField({ id, label, value, onChange, error, hint, require
           onClick={() => setVisible((v) => !v)}
           aria-controls={id}
           aria-pressed={visible}
-          aria-label={visible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+          aria-label={visible ? tt("إخفاء كلمة المرور") : tt("إظهار كلمة المرور")}
         >
-          {visible ? 'إخفاء' : 'إظهار'}
+          {visible ? tt("إخفاء") : tt("إظهار")}
         </button>
       </div>
     </Field>

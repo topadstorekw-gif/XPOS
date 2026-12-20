@@ -39,14 +39,14 @@ class AppOrderService
         return DB::transaction(function () use ($data, $user) {
             if ($existing = AppOrder::query()->where('uuid', $data['uuid'])->first()) {
                 if ((int) $existing->branch_id !== (int) $data['branch_id']) {
-                    throw new BusinessException('المعرّف مستخدم لطلب آخر', 'idempotency_conflict', 409);
+                    throw new BusinessException(__('المعرّف مستخدم لطلب آخر'), 'idempotency_conflict', 409);
                 }
 
                 return $existing;
             }
 
             $branch = Branch::query()->where('is_active', true)->find($data['branch_id'])
-                ?? throw new BusinessException('الفرع موقوف أو غير موجود', 'branch_inactive', 409);
+                ?? throw new BusinessException(__('الفرع موقوف أو غير موجود'), 'branch_inactive', 409);
             $order = AppOrder::create([
                 'number' => $this->numbers->next('APP', $branch), 'uuid' => $data['uuid'], 'branch_id' => $branch->id,
                 'customer_id' => $data['customer_id'] ?? null, 'customer_name' => $data['customer_name'] ?? null,
@@ -57,16 +57,16 @@ class AppOrderService
             $items = [];
             $total = 0.0;
             foreach ($data['items'] as $idx => $row) {
-                $product = Product::find($row['product_id']) ?? throw new BusinessException('منتج غير موجود', 'product_not_found', 404, ['item' => $idx]);
+                $product = Product::find($row['product_id']) ?? throw new BusinessException(__('منتج غير موجود'), 'product_not_found', 404, ['item' => $idx]);
                 if (! $product->is_active) {
-                    throw new BusinessException("المنتج {$product->name} غير مفعل", 'product_inactive', 409, ['item' => $idx]);
+                    throw new BusinessException(__('المنتج :name غير مفعل', ['name' => $product->name]), 'product_inactive', 409, ['item' => $idx]);
                 }
                 $price = (float) (BranchStock::query()->where('branch_id', $branch->id)->where('product_id', $product->id)->value('sale_price') ?? $product->sale_price);
 
                 if ($product->tracks_imei) {
                     $rows = $this->imeis->lockAvailable($product->id, $branch->id, $row['imeis'] ?? []);
                     if ($rows->isEmpty()) {
-                        throw new BusinessException("حدد IMEI للمنتج {$product->name}", 'imei_required', 422, ['item' => $idx]);
+                        throw new BusinessException(__('حدد IMEI للمنتج :name', ['name' => $product->name]), 'imei_required', 422, ['item' => $idx]);
                     }
                     foreach ($rows as $imei) {
                         $imei->update(['status' => ProductImei::RESERVED_APP, 'app_order_id' => $order->id]);
@@ -77,12 +77,12 @@ class AppOrderService
                 } else {
                     $qty = (float) ($row['quantity'] ?? 1);
                     if ($qty <= 0) {
-                        throw new BusinessException('الكمية يجب أن تكون أكبر من صفر', 'invalid_quantity', 422, ['item' => $idx]);
+                        throw new BusinessException(__('الكمية يجب أن تكون أكبر من صفر'), 'invalid_quantity', 422, ['item' => $idx]);
                     }
                     $stock = $this->inventory->lockStock($branch->id, $product->id);
                     $available = (float) $stock->quantity - (float) $stock->reserved_quantity;
                     if ($available + 0.0005 < $qty) {
-                        throw new BusinessException("الكمية غير كافية للمنتج {$product->name} (المتاح {$available})", 'insufficient_stock', 409, ['item' => $idx]);
+                        throw new BusinessException(__('الكمية غير كافية للمنتج :name (المتاح :available)', ['name' => $product->name, 'available' => $available]), 'insufficient_stock', 409, ['item' => $idx]);
                     }
                     $stock->reserved_quantity = Money::round((float) $stock->reserved_quantity + $qty);
                     $stock->save();
@@ -151,7 +151,7 @@ class AppOrderService
     {
         $order = AppOrder::query()->lockForUpdate()->findOrFail($order->id);
         if ($order->status !== AppOrder::PENDING) {
-            throw new BusinessException('تمت معالجة هذا الطلب مسبقاً', 'order_processed', 409);
+            throw new BusinessException(__('تمت معالجة هذا الطلب مسبقاً'), 'order_processed', 409);
         }
 
         return $order;

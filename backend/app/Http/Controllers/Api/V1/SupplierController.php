@@ -51,7 +51,7 @@ class SupplierController extends Controller
         // IMEI search → which supplier sold us this device
         $s = strtoupper(trim((string) $request->input('search')));
         $match = $s !== '' ? ProductImei::query()->where('imei', $s)->whereNotNull('purchase_invoice_id')
-            ->with('product:id,name', 'purchaseInvoice:id,number,supplier_id,invoice_date')->first() : null;
+            ->with('product:id,name,name_en', 'purchaseInvoice:id,number,supplier_id,invoice_date')->first() : null;
 
         $res = $this->ok($page)->getData(true);
         $res['imei_match'] = $match ? [
@@ -114,7 +114,7 @@ class SupplierController extends Controller
             return $supplier->fresh('branch:id,name');
         });
 
-        return $this->created($this->present($supplier), 'تم إضافة المورد');
+        return $this->created($this->present($supplier), __('تم إضافة المورد'));
     }
 
     public function update(Request $request, Supplier $supplier)
@@ -122,7 +122,7 @@ class SupplierController extends Controller
         app(LicenseGuard::class)->require('purchases');
         $supplier->update(collect($this->validated($request, true))->except('opening_balance')->all());
 
-        return $this->ok($this->present($supplier->fresh('branch:id,name')), 'تم التحديث');
+        return $this->ok($this->present($supplier->fresh('branch:id,name')), __('تم التحديث'));
     }
 
     /** PATCH /suppliers/{id}/status {is_active} */
@@ -132,7 +132,7 @@ class SupplierController extends Controller
         $data = $request->validate(['is_active' => 'required|boolean']);
         $supplier->update($data);
 
-        return $this->ok($this->present($supplier), $supplier->is_active ? 'تم تفعيل المورد' : 'تم إيقاف المورد');
+        return $this->ok($this->present($supplier), $supplier->is_active ? __('تم تفعيل المورد') : __('تم إيقاف المورد'));
     }
 
     /** DELETE — permission suppliers.delete; blocked while the supplier has any invoice or financial movement. */
@@ -140,14 +140,14 @@ class SupplierController extends Controller
     {
         app(LicenseGuard::class)->require('purchases');
         if ($supplier->purchaseInvoices()->withTrashed()->exists()) {
-            throw new BusinessException('لا يمكن حذف مورد له فواتير مشتريات — يمكنك إيقافه بدلاً من الحذف', 'supplier_has_invoices');
+            throw new BusinessException(__('لا يمكن حذف مورد له فواتير مشتريات — يمكنك إيقافه بدلاً من الحذف'), 'supplier_has_invoices');
         }
         if ($supplier->payments()->exists() || $supplier->ledger()->exists() || ! Money::isZero((float) $supplier->balance)) {
-            throw new BusinessException('لا يمكن حذف مورد له حركات مالية — يمكنك إيقافه بدلاً من الحذف', 'supplier_has_movements');
+            throw new BusinessException(__('لا يمكن حذف مورد له حركات مالية — يمكنك إيقافه بدلاً من الحذف'), 'supplier_has_movements');
         }
         $supplier->delete();
 
-        return $this->ok(null, 'تم حذف المورد');
+        return $this->ok(null, __('تم حذف المورد'));
     }
 
     public function statement(Request $request, Supplier $supplier, SupplierAccountService $accounts)
@@ -178,11 +178,11 @@ class SupplierController extends Controller
             ->join('products', 'products.id', '=', 'purchase_items.product_id')
             ->where('purchase_invoices.supplier_id', $supplier->id)->where('purchase_invoices.status', PurchaseInvoice::POSTED)
             ->whereNull('purchase_invoices.deleted_at')
-            ->when($s !== '', fn ($q) => $q->where(fn ($w) => $w->where('products.name', 'like', "%{$s}%")->orWhere('products.barcode', $s)))
-            ->groupBy('products.id', 'products.name', 'products.barcode', 'products.tracks_imei')
-            ->selectRaw('products.id, products.name, products.barcode, products.tracks_imei, SUM(purchase_items.quantity) as quantity, SUM(purchase_items.line_total) as total, MAX(purchase_invoices.invoice_date) as last_date, COUNT(DISTINCT purchase_invoices.id) as invoices')
+            ->when($s !== '', fn ($q) => $q->where(fn ($w) => $w->where('products.name', 'like', "%{$s}%")->orWhere('products.name_en', 'like', "%{$s}%")->orWhere('products.barcode', $s)))
+            ->groupBy('products.id', 'products.name', 'products.name_en', 'products.barcode', 'products.tracks_imei')
+            ->selectRaw('products.id, products.name, products.name_en, products.barcode, products.tracks_imei, SUM(purchase_items.quantity) as quantity, SUM(purchase_items.line_total) as total, MAX(purchase_invoices.invoice_date) as last_date, COUNT(DISTINCT purchase_invoices.id) as invoices')
             ->orderByDesc('last_date')->get()
-            ->map(fn ($r) => ['id' => $r->id, 'name' => $r->name, 'barcode' => $r->barcode, 'tracks_imei' => (bool) $r->tracks_imei,
+            ->map(fn ($r) => ['id' => $r->id, 'name' => \App\Support\Locale::pick($r->name, $r->name_en), 'barcode' => $r->barcode, 'tracks_imei' => (bool) $r->tracks_imei,
                 'quantity' => (float) $r->quantity, 'total' => Money::round((float) $r->total), 'last_date' => $r->last_date, 'invoices' => (int) $r->invoices]);
 
         return $this->ok($rows);
@@ -197,7 +197,7 @@ class SupplierController extends Controller
         return $this->ok(ProductImei::query()
             ->whereIn('purchase_invoice_id', PurchaseInvoice::withTrashed()->where('supplier_id', $supplier->id)->select('id'))
             ->when($s !== '', fn ($q) => $q->where('imei', 'like', "%{$s}%"))
-            ->with('product:id,name', 'branch:id,name', 'purchaseInvoice:id,number,invoice_date')
+            ->with('product:id,name,name_en', 'branch:id,name', 'purchaseInvoice:id,number,invoice_date')
             ->orderByDesc('id')->paginate($this->perPage($request)));
     }
 
@@ -218,7 +218,7 @@ class SupplierController extends Controller
             $request->user(), $data['reference'] ?? null, $data['notes'] ?? null);
 
         return $this->created(['voucher' => $voucher, 'supplier' => $this->present($supplier->fresh())],
-            $data['direction'] === SupplierPayment::PAY ? 'تم تسجيل سند الصرف' : 'تم تسجيل سند القبض');
+            $data['direction'] === SupplierPayment::PAY ? __('تم تسجيل سند الصرف') : __('تم تسجيل سند القبض'));
     }
 
     protected function present(Supplier $s): array

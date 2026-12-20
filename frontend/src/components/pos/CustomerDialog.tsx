@@ -6,6 +6,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 interface Props {
   canCreate: boolean;
@@ -39,8 +40,8 @@ export function CustomerDialog({ canCreate, onPick, onClose }: Props) {
   async function save(e: FormEvent) {
     e.preventDefault();
     const errs: typeof errors = {};
-    if (!form.name.trim()) errs.name = 'يرجى إدخال اسم العميل';
-    if (form.phone && !/^\+?[0-9 ]{6,20}$/.test(form.phone.trim())) errs.phone = 'رقم الهاتف غير صحيح';
+    if (!form.name.trim()) errs.name = tt("يرجى إدخال اسم العميل");
+    if (form.phone && !/^\+?[0-9 ]{6,20}$/.test(form.phone.trim())) errs.phone = tt("رقم الهاتف غير صحيح");
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -59,21 +60,21 @@ export function CustomerDialog({ canCreate, onPick, onClose }: Props) {
   }
 
   return (
-    <Dialog title={adding ? 'إضافة عميل سريع' : 'اختيار عميل'} onClose={onClose}>
+    <Dialog title={adding ? tt("إضافة عميل سريع") : tt("اختيار عميل")} onClose={onClose}>
       {error && <Alert tone="error">{error}</Alert>}
       {adding ? (
         <form className="form" onSubmit={save} noValidate>
-          <TextField id="c_name" label="اسم العميل" value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} error={errors.name} required autoComplete="off" />
-          <TextField id="c_phone" label="رقم الهاتف" value={form.phone} onChange={(v) => setForm((f) => ({ ...f, phone: v }))} error={errors.phone} optional ltr type="tel" inputMode="tel" />
+          <TextField id="c_name" label={tt("اسم العميل")} value={form.name} onChange={(v) => setForm((f) => ({ ...f, name: v }))} error={errors.name} required autoComplete="off" />
+          <TextField id="c_phone" label={tt("رقم الهاتف")} value={form.phone} onChange={(v) => setForm((f) => ({ ...f, phone: v }))} error={errors.phone} optional ltr type="tel" inputMode="tel" />
           <div className="row2">
-            <Button type="button" variant="secondary" onClick={() => setAdding(false)}>رجوع</Button>
-            <Button type="submit" loading={saving} loadingText="جارٍ الحفظ…">حفظ واختيار</Button>
+            <Button type="button" variant="secondary" onClick={() => setAdding(false)}>{tt("رجوع")}</Button>
+            <Button type="submit" loading={saving} loadingText={tt("جارٍ الحفظ…")}>{tt("حفظ واختيار")}</Button>
           </div>
         </form>
       ) : (
         <>
-          <input className="input" type="search" placeholder="ابحث بالاسم أو رقم الهاتف" value={search}
-            onChange={(e) => setSearch(e.target.value)} aria-label="بحث عن عميل" />
+          <input className="input" type="search" placeholder={tt("ابحث بالاسم أو رقم الهاتف")} value={search}
+            onChange={(e) => setSearch(e.target.value)} aria-label={tt("بحث عن عميل")} />
           <ul className="picklist" aria-busy={loading}>
             {list.map((c) => (
               <li key={c.id}>
@@ -83,11 +84,11 @@ export function CustomerDialog({ canCreate, onPick, onClose }: Props) {
                 </button>
               </li>
             ))}
-            {!loading && list.length === 0 && <li className="picklist__empty">لا يوجد عملاء مطابقون</li>}
+            {!loading && list.length === 0 && <li className="picklist__empty">{tt("لا يوجد عملاء مطابقون")}</li>}
           </ul>
           {canCreate && (
             <Button variant="secondary" block onClick={() => { setAdding(true); setForm({ name: /^[+0-9 ]+$/.test(search) ? '' : search, phone: /^[+0-9 ]+$/.test(search) ? search : '' }); }}>
-              + عميل جديد
+              {tt("+ عميل جديد")}
             </Button>
           )}
         </>

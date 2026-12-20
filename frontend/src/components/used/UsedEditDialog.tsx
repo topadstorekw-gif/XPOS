@@ -6,6 +6,7 @@ import type { UsedDevice } from '../../types/used';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { tt } from '../../i18n';
 
 /** Edit a used device: name, sale price (while not sold), RAM, source, inspection note. Cost and number never change. */
 export function UsedEditDialog({ money, device, onSaved, onClose }: { money: Money; device: UsedDevice; onSaved: (d: UsedDevice) => void; onClose: () => void }) {
@@ -16,9 +17,9 @@ export function UsedEditDialog({ money, device, onSaved, onClose }: { money: Mon
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!f.name.trim()) return setError('اسم الجهاز مطلوب');
+    if (!f.name.trim()) return setError(tt("اسم الجهاز مطلوب"));
     const price = Number(f.sale_price);
-    if (!sold && (f.sale_price === '' || Number.isNaN(price) || price < 0)) return setError('سعر البيع غير صحيح');
+    if (!sold && (f.sale_price === '' || Number.isNaN(price) || price < 0)) return setError(tt("سعر البيع غير صحيح"));
     setBusy(true);
     setError(null);
     try {
@@ -41,15 +42,15 @@ export function UsedEditDialog({ money, device, onSaved, onClose }: { money: Mon
   );
 
   return (
-    <Dialog title={`تعديل ${device.number}`} onClose={onClose}>
+    <Dialog title={tt("تعديل {0}", device.number)} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         {error && <Alert tone="error">{error}</Alert>}
-        {input('name', 'اسم الجهاز')}
-        {input('sale_price', `سعر البيع (${money.currency})`, true, sold)}
-        {input('ram', 'سعة الرام (RAM)')}
-        {input('source', 'مصدر الشراء')}
-        {input('inspection_notes', 'ملاحظة الفحص')}
-        <Button type="submit" block loading={busy}>حفظ</Button>
+        {input('name', tt("اسم الجهاز"))}
+        {input('sale_price', tt("سعر البيع ({0})", money.currency), true, sold)}
+        {input('ram', tt("سعة الرام (RAM)"))}
+        {input('source', tt("مصدر الشراء"))}
+        {input('inspection_notes', tt("ملاحظة الفحص"))}
+        <Button type="submit" block loading={busy}>{tt("حفظ")}</Button>
       </form>
     </Dialog>
   );

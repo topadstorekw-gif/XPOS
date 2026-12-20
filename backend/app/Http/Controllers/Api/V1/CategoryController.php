@@ -31,24 +31,25 @@ class CategoryController extends Controller
         app(LicenseGuard::class)->require('inventory');
         $category->update($this->validated($request, $category));
 
-        return $this->ok($category, 'تم التحديث');
+        return $this->ok($category, __('تم التحديث'));
     }
 
     public function destroy(Category $category)
     {
         app(LicenseGuard::class)->require('inventory');
         if ($category->products()->exists()) {
-            throw new BusinessException('لا يمكن حذف تصنيف يحتوي على منتجات', 'category_not_empty');
+            throw new BusinessException(__('لا يمكن حذف تصنيف يحتوي على منتجات'), 'category_not_empty');
         }
         $category->delete();
 
-        return $this->ok(null, 'تم الحذف');
+        return $this->ok(null, __('تم الحذف'));
     }
 
     protected function validated(Request $request, ?Category $category = null): array
     {
         $data = $request->validate([
             'name' => ($category ? 'sometimes' : 'required').'|string|max:255',
+            'name_en' => 'nullable|string|max:255',
             'parent_id' => 'nullable|exists:categories,id',
             'sort_order' => 'integer|min:0',
             'is_active' => 'boolean',

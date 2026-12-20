@@ -105,7 +105,7 @@ class SaleController extends Controller
         $branchId = $this->branchId($request);
         $sale = SaleInvoice::query()->where('branch_id', $branchId)->where('user_id', $request->user()->id)->latest('id')->first();
         if (! $sale) {
-            throw new BusinessException('لا توجد فواتير سابقة لك في هذا الفرع', 'not_found', 404);
+            throw new BusinessException(__('لا توجد فواتير سابقة لك في هذا الفرع'), 'not_found', 404);
         }
 
         return $this->ok($this->detail($request, $sale));
@@ -116,7 +116,7 @@ class SaleController extends Controller
         app(LicenseGuard::class)->require('sales');
         $this->authorizeBranch($request, $sale->branch_id);
         if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
-            throw new BusinessException('لا يمكنك عرض فاتورة كاشير آخر', 'forbidden', 403);
+            throw new BusinessException(__('لا يمكنك عرض فاتورة كاشير آخر'), 'forbidden', 403);
         }
         return $this->ok($this->detail($request, $sale));
     }
@@ -125,7 +125,7 @@ class SaleController extends Controller
     protected function detail(Request $request, SaleInvoice $sale): array
     {
         $sale->load('customer:id,name,phone,address,balance', 'user:id,name', 'branch:id,code,name,phone,address',
-            'items.product:id,name,barcode,condition', 'items.imei:id,imei,imei2,serial', 'payments', 'voidedBy:id,name');
+            'items.product:id,name,name_en,barcode,condition', 'items.imei:id,imei,imei2,serial', 'payments', 'voidedBy:id,name');
 
         $data = $sale->toArray();
         $data['public_url'] = $sale->publicUrl();
@@ -155,7 +155,7 @@ class SaleController extends Controller
         app(LicenseGuard::class)->require('sales');
         $this->authorizeBranch($request, $sale->branch_id);
         if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
-            throw new BusinessException('لا يمكنك تحصيل فاتورة كاشير آخر', 'forbidden', 403);
+            throw new BusinessException(__('لا يمكنك تحصيل فاتورة كاشير آخر'), 'forbidden', 403);
         }
         $data = $request->validate([
             'amount' => 'required|numeric|gt:0',
@@ -163,19 +163,19 @@ class SaleController extends Controller
             'reference' => 'nullable|string|max:100',
         ]);
         if ($sale->status !== SaleInvoice::COMPLETED) {
-            throw new BusinessException('الفاتورة ملغاة', 'sale_voided');
+            throw new BusinessException(__('الفاتورة ملغاة'), 'sale_voided');
         }
         if ((float) $sale->due_amount <= 0.0005 || ! $sale->customer) {
-            throw new BusinessException('لا يوجد مبلغ مستحق على هذه الفاتورة', 'nothing_due');
+            throw new BusinessException(__('لا يوجد مبلغ مستحق على هذه الفاتورة'), 'nothing_due');
         }
 
         $receipt = $accounts->receive($sale->customer, (float) $data['amount'], $data['method'], $sale->branch_id, $request->user(),
-            $data['reference'] ?? null, 'سداد الفاتورة '.$sale->number, $sale->id);
+            $data['reference'] ?? null, __('سداد الفاتورة ').$sale->number, $sale->id);
 
         return $this->created([
             'receipt' => $receipt->only(['id', 'number', 'amount', 'method', 'created_at']),
             'sale' => $this->detail($request, $sale->fresh()),
-        ], 'تم تسجيل الدفعة');
+        ], __('تم تسجيل الدفعة'));
     }
 
     /**
@@ -196,7 +196,7 @@ class SaleController extends Controller
         $data = $this->validatePayload($request);
         $data['branch_id'] = $this->branchId($request);
 
-        return $this->created($service->checkout($data, $request->user()), 'تم إصدار الفاتورة');
+        return $this->created($service->checkout($data, $request->user()), __('تم إصدار الفاتورة'));
     }
 
     /** PUT /sales/{sale} — SENSITIVE: edit after issue (same payload as checkout + edit_reason) */
@@ -205,7 +205,7 @@ class SaleController extends Controller
         $this->authorizeBranch($request, $sale->branch_id);
         $data = $this->validatePayload($request, true);
 
-        return $this->ok($service->update($sale, $data, $request->user()), 'تم تعديل الفاتورة');
+        return $this->ok($service->update($sale, $data, $request->user()), __('تم تعديل الفاتورة'));
     }
 
     /** DELETE /sales/{sale} — SENSITIVE: void the invoice (kept for audit, effects reversed) */
@@ -214,7 +214,7 @@ class SaleController extends Controller
         $this->authorizeBranch($request, $sale->branch_id);
         $data = $request->validate(['reason' => 'required|string|max:255']);
 
-        return $this->ok($service->void($sale, $request->user(), $data['reason']), 'تم إلغاء الفاتورة');
+        return $this->ok($service->void($sale, $request->user(), $data['reason']), __('تم إلغاء الفاتورة'));
     }
 
     /** POST /sales/{sale}/whatsapp { phone?, format?: 80mm|a4 } */
@@ -226,7 +226,7 @@ class SaleController extends Controller
             'format' => 'nullable|in:'.implode(',', InvoiceDocumentService::FORMATS),
         ]);
 
-        return $this->ok($whatsapp->queueInvoice($sale, $data['phone'] ?? null, $data['format'] ?? null), 'تمت إضافة الرسالة لقائمة الإرسال');
+        return $this->ok($whatsapp->queueInvoice($sale, $data['phone'] ?? null, $data['format'] ?? null), __('تمت إضافة الرسالة لقائمة الإرسال'));
     }
 
     /** GET /sales/{sale}/print?format=80mm|a4 — printable HTML (thermal receipt or A4) */
@@ -235,7 +235,7 @@ class SaleController extends Controller
         app(LicenseGuard::class)->require('sales');
         $this->authorizeBranch($request, $sale->branch_id);
         if ($request->user()->isCashier() && $sale->user_id !== $request->user()->id) {
-            throw new BusinessException('لا يمكنك طباعة فاتورة كاشير آخر', 'forbidden', 403);
+            throw new BusinessException(__('لا يمكنك طباعة فاتورة كاشير آخر'), 'forbidden', 403);
         }
         $format = $request->validate(['format' => 'required|in:'.implode(',', InvoiceDocumentService::FORMATS)])['format'];
 

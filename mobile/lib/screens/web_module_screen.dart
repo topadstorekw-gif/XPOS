@@ -10,6 +10,7 @@ import '../core/modules.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import 'scanner_screen.dart';
+import '../core/i18n.dart';
 
 /// A module page of the system (same pages, data and permissions as the web app),
 /// opened with the app's session. The camera button types the scanned code into the page.
@@ -56,7 +57,9 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     super.initState();
     final target = widget.path ?? widget.module.route ?? '/apps';
     // a new URL each time, so the WebView never serves an old copy of the web app after a system update
-    final fresh = '$target${target.contains('?') ? '&' : '?'}app=${DateTime.now().millisecondsSinceEpoch}';
+    // lang= : the page opens (and stays) in the app's language
+    final fresh =
+        '$target${target.contains('?') ? '&' : '?'}app=${DateTime.now().millisecondsSinceEpoch}&lang=${I18n.lang}';
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.white)
@@ -128,7 +131,7 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(type == 'share' ? 'تعذّر تجهيز ملف PDF: $e' : 'تعذّرت الطباعة: $e')));
+          .showSnackBar(SnackBar(content: Text(type == 'share' ? tr('تعذّر تجهيز ملف PDF: {0}', [e]) : tr('تعذّرت الطباعة: {0}', [e]))));
     }
   }
 
@@ -164,17 +167,17 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
         return 'ok';
       })(${jsonEncode(code)})''');
     if (mounted && '$result'.contains('none')) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('لا يوجد حقل لكتابة الرمز: $code')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('لا يوجد حقل لكتابة الرمز: {0}', [code]))));
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(widget.module.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          title: Text(tr(widget.module.label), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           actions: [
-            IconButton(tooltip: 'مسح باركود / IMEI', icon: const Icon(Icons.qr_code_scanner), onPressed: _scan),
-            IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: () => _web.reload()),
+            IconButton(tooltip: tr('مسح باركود / IMEI'), icon: const Icon(Icons.qr_code_scanner), onPressed: _scan),
+            IconButton(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh), onPressed: () => _web.reload()),
           ],
           bottom: _progress < 100
               ? PreferredSize(

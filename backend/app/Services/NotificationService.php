@@ -37,15 +37,15 @@ class NotificationService
                 ->whereRaw('(branch_stocks.quantity - branch_stocks.reserved_quantity) <= products.alert_quantity')
                 ->with('branch:id,name')
                 ->orderBy('branch_stocks.quantity')
-                ->get(['branch_stocks.*', 'products.name as product_name', 'products.alert_quantity']);
+                ->get(['branch_stocks.*', 'products.name as product_name', 'products.name_en as product_name_en', 'products.alert_quantity']);
             $counts['low_stock'] = $low->count();
             foreach ($low->take(15) as $s) {
                 $qty = (float) $s->quantity - (float) $s->reserved_quantity;
                 $items[] = [
                     'key' => "low:{$s->branch_id}:{$s->product_id}:".(int) $qty, 'type' => 'low_stock',
                     'severity' => $qty <= 0 ? 'danger' : 'warning',
-                    'title' => $qty <= 0 ? "نفد: {$s->product_name}" : "مخزون منخفض: {$s->product_name}",
-                    'body' => "المتوفر {$qty} — حد التنبيه ".(float) $s->alert_quantity.' · '.$s->branch?->name,
+                    'title' => $qty <= 0 ? __('نفد: :product_name', ['product_name' => \App\Support\Locale::pick($s->product_name, $s->product_name_en)]) : __('مخزون منخفض: :product_name', ['product_name' => \App\Support\Locale::pick($s->product_name, $s->product_name_en)]),
+                    'body' => __('المتوفر :qty — حد التنبيه :alert', ['qty' => $qty, 'alert' => (float) $s->alert_quantity]).' · '.$s->branch?->name,
                     'link' => '/products?search='.urlencode($s->product_name), 'at' => $s->updated_at,
                 ];
             }
@@ -61,8 +61,8 @@ class NotificationService
                 $late = $inv->due_date->isPast() && ! $inv->due_date->isToday();
                 $items[] = [
                     'key' => "due:{$inv->id}:".($late ? 'late' : 'soon'), 'type' => 'supplier_due', 'severity' => $late ? 'danger' : 'warning',
-                    'title' => ($late ? 'فاتورة مورد متأخرة: ' : 'فاتورة مورد مستحقة قريباً: ').$inv->number,
-                    'body' => ($inv->supplier?->name ?? '').' · المتبقي '.number_format((float) $inv->due_amount, 3).' · الاستحقاق '.$inv->due_date->toDateString(),
+                    'title' => __($late ? 'فاتورة مورد متأخرة: :number' : 'فاتورة مورد مستحقة قريباً: :number', ['number' => $inv->number]),
+                    'body' => ($inv->supplier?->name ?? '').' · '.__('المتبقي :amount', ['amount' => number_format((float) $inv->due_amount, 3)]).' · '.__('الاستحقاق :date', ['date' => $inv->due_date->toDateString()]),
                     'link' => "/suppliers/{$inv->supplier_id}", 'at' => $inv->due_date,
                 ];
             }
@@ -75,7 +75,7 @@ class NotificationService
             foreach ($transfers->take(15) as $t) {
                 $items[] = [
                     'key' => "trf:{$t->id}", 'type' => 'transfers', 'severity' => 'info',
-                    'title' => "نقل بانتظار الاستلام: {$t->number}",
+                    'title' => __('نقل بانتظار الاستلام: :number', ['number' => $t->number]),
                     'body' => ($t->fromBranch?->name ?? '').' ← '.($t->toBranch?->name ?? ''),
                     'link' => '/branches', 'at' => $t->created_at,
                 ];
@@ -88,7 +88,7 @@ class NotificationService
             foreach ($orders->take(15) as $o) {
                 $items[] = [
                     'key' => "app:{$o->id}", 'type' => 'app_orders', 'severity' => 'info',
-                    'title' => "طلب تطبيق جديد: {$o->number}",
+                    'title' => __('طلب تطبيق جديد: :number', ['number' => $o->number]),
                     'body' => trim(($o->customer_name ?? '').' '.($o->customer_phone ?? '')).' · '.number_format((float) $o->total, 3),
                     'link' => '/app-orders', 'at' => $o->created_at,
                 ];
@@ -102,8 +102,8 @@ class NotificationService
             foreach ($shifts->take(10) as $s) {
                 $items[] = [
                     'key' => "shift:{$s->id}", 'type' => 'shifts', 'severity' => (float) $s->difference < 0 ? 'danger' : 'warning',
-                    'title' => ((float) $s->difference < 0 ? 'عجز في وردية ' : 'زيادة في وردية ').($s->user?->name ?? ''),
-                    'body' => 'الفرق '.number_format((float) $s->difference, 3).' · بانتظار مراجعة المدير',
+                    'title' => __((float) $s->difference < 0 ? 'عجز في وردية :name' : 'زيادة في وردية :name', ['name' => $s->user?->name ?? '']),
+                    'body' => __('الفرق :amount · بانتظار مراجعة المدير', ['amount' => number_format((float) $s->difference, 3)]),
                     'link' => '/shifts', 'at' => $s->closed_at,
                 ];
             }

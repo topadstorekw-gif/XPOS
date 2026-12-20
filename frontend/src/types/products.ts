@@ -7,7 +7,13 @@ export interface Ref { id: number; name: string }
 /** GET /products item (catalog view) */
 export interface CatalogProduct {
   id: number;
+  /** shown name (English when the UI is English and name_en is set) */
   name: string;
+  /** the stored Arabic name / description (edit forms) */
+  name_ar?: string;
+  name_en?: string | null;
+  description_ar?: string | null;
+  description_en?: string | null;
   sku: string | null;
   barcode: string | null;
   image_url: string | null;

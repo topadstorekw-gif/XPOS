@@ -9,6 +9,7 @@ import 'core/theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
+import 'core/i18n.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,6 +47,7 @@ class _XposAppState extends State<XposApp> with WidgetsBindingObserver {
 
   /// License first (423 = lock screen), then the saved session refreshed from GET /auth/me.
   Future<void> _start() async {
+    await I18n.load();
     await Api.checkLicense();
     await MediaCache.sync(force: true); // a new release or new home images: drop the old cached ones first
     var s = await SessionStore.load();
@@ -100,16 +102,18 @@ class _XposAppState extends State<XposApp> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+      valueListenable: I18n.current,
+      builder: (context, lang, _) => MaterialApp(
         navigatorKey: _nav,
         title: 'XPOS',
         debugShowCheckedModeBanner: false,
         theme: XTheme.light(),
-        locale: const Locale('ar'),
+        locale: I18n.locale,
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: I18n.direction,
           child: LicenseGate(onRecheck: () async => Api.checkLicense(), child: child!),
         ),
         home: !_ready
@@ -121,5 +125,5 @@ class _XposAppState extends State<XposApp> with WidgetsBindingObserver {
                     session: _session!,
                     onLogout: _logout,
                     onSessionEnded: _sessionEnded),
-      );
+      ));
 }

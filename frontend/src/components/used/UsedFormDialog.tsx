@@ -8,8 +8,9 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { MediaButton } from '../media/MediaButton';
 import type { MediaPick } from '../../types/media';
+import { tt } from '../../i18n';
 
-const SOURCES = ['عميل (زبون)', 'محل آخر', 'أونلاين', 'تبديل جهاز'];
+const SOURCES = [tt("عميل (زبون)"), tt("محل آخر"), tt("أونلاين"), tt("تبديل جهاز")];
 const MAX_PHOTOS = 6;
 
 /**
@@ -40,14 +41,14 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
   async function submit(e?: { preventDefault(): void }) {
     e?.preventDefault();
     const errs: Record<string, string> = {};
-    if (!f.name.trim()) errs.name = 'اسم الجهاز مطلوب';
-    if (!(cost > 0)) errs.cost = 'أدخل سعر الشراء';
-    if (f.sale_price === '' || !(price >= 0)) errs.sale_price = 'أدخل سعر البيع';
-    if (!f.imei.trim() && !f.serial.trim()) errs.imei = 'أدخل IMEI1 أو السيريال';
-    if (f.imei2.trim() && !f.imei.trim()) errs.imei2 = 'أدخل IMEI1 أولاً';
-    if (f.imei2.trim() && f.imei2.trim().toUpperCase() === f.imei.trim().toUpperCase()) errs.imei2 = 'IMEI2 مكرر مع IMEI1';
-    if (!f.seller_name.trim()) errs.seller_name = 'اسم العميل الذي اشترينا منه مطلوب';
-    if (method === 'cash' && cashOpen === false) errs.method = 'افتح الوردية للصرف نقداً، أو اختر كي نت / تحويل';
+    if (!f.name.trim()) errs.name = tt("اسم الجهاز مطلوب");
+    if (!(cost > 0)) errs.cost = tt("أدخل سعر الشراء");
+    if (f.sale_price === '' || !(price >= 0)) errs.sale_price = tt("أدخل سعر البيع");
+    if (!f.imei.trim() && !f.serial.trim()) errs.imei = tt("أدخل IMEI1 أو السيريال");
+    if (f.imei2.trim() && !f.imei.trim()) errs.imei2 = tt("أدخل IMEI1 أولاً");
+    if (f.imei2.trim() && f.imei2.trim().toUpperCase() === f.imei.trim().toUpperCase()) errs.imei2 = tt("IMEI2 مكرر مع IMEI1");
+    if (!f.seller_name.trim()) errs.seller_name = tt("اسم العميل الذي اشترينا منه مطلوب");
+    if (method === 'cash' && cashOpen === false) errs.method = tt("افتح الوردية للصرف نقداً، أو اختر كي نت / تحويل");
     setErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
 
@@ -80,22 +81,22 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
   );
 
   return (
-    <Dialog title="إضافة شراء مستعمل" onClose={onClose} xl
-      footer={<Button block className="btn--lg" loading={busy} loadingText="جارٍ الحفظ…" onClick={submit}>حفظ الشراء{cost > 0 ? ` · صرف ${money.format(cost)}` : ''}</Button>}>
+    <Dialog title={tt("إضافة شراء مستعمل")} onClose={onClose} xl
+      footer={<Button block className="btn--lg" loading={busy} loadingText={tt("جارٍ الحفظ…")} onClick={submit}>{tt("حفظ الشراء")}{cost > 0 ? tt(" · صرف {0}", money.format(cost)) : ''}</Button>}>
       <form className="uform" onSubmit={submit} noValidate>
         {apiError && <Alert tone="error">{apiError}</Alert>}
 
         <section className="uform__sec">
-          <h3>صور الجهاز</h3>
+          <h3>{tt("صور الجهاز")}</h3>
           <div className="uform__photos">
             {library.map((m, i) => (
-              <figure key={`m${m.id}`}><img src={m.url ?? ''} alt={`صورة ${i + 1}`} /><button type="button" aria-label="حذف الصورة" onClick={() => setLibrary((l) => l.filter((x) => x.id !== m.id))}>✕</button></figure>
+              <figure key={`m${m.id}`}><img src={m.url ?? ''} alt={tt("صورة {0}", i + 1)} /><button type="button" aria-label={tt("حذف الصورة")} onClick={() => setLibrary((l) => l.filter((x) => x.id !== m.id))}>✕</button></figure>
             ))}
             {previews.map((u, i) => (
-              <figure key={u}><img src={u} alt={`صورة ${library.length + i + 1}`} /><button type="button" aria-label="حذف الصورة" onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>✕</button></figure>
+              <figure key={u}><img src={u} alt={tt("صورة {0}", library.length + i + 1)} /><button type="button" aria-label={tt("حذف الصورة")} onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>✕</button></figure>
             ))}
             {room > 0 && (
-              <label className="uform__add" aria-label="إضافة صورة من الجهاز">＋
+              <label className="uform__add" aria-label={tt("إضافة صورة من الجهاز")}>＋
                 <input type="file" accept="image/jpeg,image/png,image/webp" multiple
                   onChange={(e) => { const list = Array.from(e.target.files ?? []); setPhotos((p) => [...p, ...list].slice(0, MAX_PHOTOS - library.length)); e.target.value = ''; }} />
               </label>
@@ -104,45 +105,45 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
           {room > 0 && (
             <div className="mfield">
               <MediaButton accept="image" multiple max={room} onPick={(l) => setLibrary((x) => [...x, ...l.filter((m) => !x.some((y) => y.id === m.id))].slice(0, MAX_PHOTOS - photos.length))} />
-              <small className="muted">حتى {MAX_PHOTOS} صور — من الجهاز (＋) أو من المجلدات</small>
+              <small className="muted">{tt("حتى")} {MAX_PHOTOS} {tt("صور — من الجهاز (＋) أو من المجلدات")}</small>
             </div>
           )}
         </section>
 
         <section className="uform__sec">
-          <h3>الجهاز</h3>
+          <h3>{tt("الجهاز")}</h3>
           <div className="uform__grid">
-            {field('name', 'اسم الجهاز', { required: true, hint: 'مثال: iPhone 13 Pro 256GB أزرق' })}
-            {field('ram', 'سعة الرام (RAM)', { hint: 'مثال: 8GB' })}
+            {field('name', tt("اسم الجهاز"), { required: true, hint: tt("مثال: iPhone 13 Pro 256GB أزرق") })}
+            {field('ram', tt("سعة الرام (RAM)"), { hint: tt("مثال: 8GB") })}
             {field('imei', 'IMEI1', { ltr: true, mode: 'numeric' })}
-            {field('imei2', 'IMEI2 (شريحتين)', { ltr: true, mode: 'numeric' })}
-            {field('serial', 'السيريال', { ltr: true })}
+            {field('imei2', tt("IMEI2 (شريحتين)"), { ltr: true, mode: 'numeric' })}
+            {field('serial', tt("السيريال"), { ltr: true })}
           </div>
         </section>
 
         <section className="uform__sec">
-          <h3>السعر</h3>
+          <h3>{tt("السعر")}</h3>
           <div className="uform__grid">
-            {field('cost', `سعر الشراء — بكم شريناه (${money.currency})`, { ltr: true, required: true, mode: 'decimal' })}
-            {field('sale_price', `سعر البيع (${money.currency})`, { ltr: true, required: true, mode: 'decimal', hint: cost > 0 && price > 0 ? `الربح المتوقع ${money.format(price - cost)}` : undefined })}
+            {field('cost', tt("سعر الشراء — بكم شريناه ({0})", money.currency), { ltr: true, required: true, mode: 'decimal' })}
+            {field('sale_price', tt("سعر البيع ({0})", money.currency), { ltr: true, required: true, mode: 'decimal', hint: cost > 0 && price > 0 ? tt("الربح المتوقع {0}", money.format(price - cost)) : undefined })}
           </div>
-          <div className="seg" role="radiogroup" aria-label="طريقة الصرف">
-            <button type="button" role="radio" aria-checked={method === 'cash'} className="seg__btn" onClick={() => setMethod('cash')}>كاش من الدرج</button>
-            <button type="button" role="radio" aria-checked={method === 'knet'} className="seg__btn" onClick={() => setMethod('knet')}>كي نت / تحويل</button>
+          <div className="seg" role="radiogroup" aria-label={tt("طريقة الصرف")}>
+            <button type="button" role="radio" aria-checked={method === 'cash'} className="seg__btn" onClick={() => setMethod('cash')}>{tt("كاش من الدرج")}</button>
+            <button type="button" role="radio" aria-checked={method === 'knet'} className="seg__btn" onClick={() => setMethod('knet')}>{tt("كي نت / تحويل")}</button>
           </div>
           {errors.method && <span className="field__error">{errors.method}</span>}
         </section>
 
         <section className="uform__sec">
-          <h3>من وين شريناه</h3>
-          <div className="chips" role="group" aria-label="مصدر الشراء">
+          <h3>{tt("من وين شريناه")}</h3>
+          <div className="chips" role="group" aria-label={tt("مصدر الشراء")}>
             {SOURCES.map((s) => <button key={s} type="button" className={`chip${f.source === s ? ' is-on' : ''}`} onClick={() => set('source')(s)}>{s}</button>)}
           </div>
           <div className="uform__grid">
-            {field('source', 'مصدر الشراء')}
-            {field('seller_name', 'اسم العميل الذي اشترينا منه', { required: true })}
-            {field('seller_phone', 'هاتف العميل', { ltr: true, mode: 'tel' })}
-            {field('inspection_notes', 'ملاحظة الفحص', { hint: 'البطارية، الشاشة، الكاميرا…' })}
+            {field('source', tt("مصدر الشراء"))}
+            {field('seller_name', tt("اسم العميل الذي اشترينا منه"), { required: true })}
+            {field('seller_phone', tt("هاتف العميل"), { ltr: true, mode: 'tel' })}
+            {field('inspection_notes', tt("ملاحظة الفحص"), { hint: tt("البطارية، الشاشة، الكاميرا…") })}
           </div>
         </section>
       </form>

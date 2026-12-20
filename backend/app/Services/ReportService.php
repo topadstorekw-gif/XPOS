@@ -278,9 +278,9 @@ class ReportService
             ->join('products', 'products.id', '=', 'branch_stocks.product_id')
             ->whereNull('products.deleted_at')->where('branch_stocks.quantity', '>', 0)
             ->when($branchId, fn ($q) => $q->where('branch_stocks.branch_id', $branchId))
-            ->when($search, fn ($q) => $q->where(fn ($w) => $w->where('products.name', 'like', "%{$search}%")->orWhere('products.barcode', $search)))
-            ->groupBy('products.id', 'products.name', 'products.barcode', 'products.tracks_imei', 'products.category_id', 'products.brand_id')
-            ->selectRaw('products.id, products.name, products.barcode, products.tracks_imei, products.category_id, products.brand_id,
+            ->when($search, fn ($q) => $q->where(fn ($w) => $w->where('products.name', 'like', "%{$search}%")->orWhere('products.name_en', 'like', "%{$search}%")->orWhere('products.barcode', $search)))
+            ->groupBy('products.id', 'products.name', 'products.name_en', 'products.barcode', 'products.tracks_imei', 'products.category_id', 'products.brand_id')
+            ->selectRaw('products.id, products.name, products.name_en, products.barcode, products.tracks_imei, products.category_id, products.brand_id,
                 SUM(branch_stocks.quantity) as quantity, SUM(branch_stocks.quantity * branch_stocks.avg_cost) as avg_value')
             ->get();
 
@@ -288,7 +288,7 @@ class ReportService
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->selectRaw('product_id, SUM(cost) as cost')->groupBy('product_id')->pluck('cost', 'product_id');
 
-        $categories = DB::table('categories')->pluck('name', 'id');
+        $categories = DB::table('categories')->get(['id', 'name', 'name_en'])->mapWithKeys(fn ($c) => [$c->id => \App\Support\Locale::pick($c->name, $c->name_en)]);
         $brands = DB::table('brands')->pluck('name', 'id');
 
         $products = $stock->map(function ($r) use ($imei, $categories, $brands) {
@@ -296,7 +296,7 @@ class ReportService
             $qty = (float) $r->quantity;
 
             return [
-                'id' => $r->id, 'name' => $r->name, 'barcode' => $r->barcode, 'tracks_imei' => (bool) $r->tracks_imei,
+                'id' => $r->id, 'name' => \App\Support\Locale::pick($r->name, $r->name_en), 'barcode' => $r->barcode, 'tracks_imei' => (bool) $r->tracks_imei,
                 'category_id' => $r->category_id, 'category' => $categories[$r->category_id] ?? null,
                 'brand_id' => $r->brand_id, 'brand' => $brands[$r->brand_id] ?? null,
                 'quantity' => $qty, 'unit_cost' => $qty > 0 ? Money::round($value / $qty) : 0.0, 'total' => Money::round($value),
@@ -304,7 +304,7 @@ class ReportService
         })->sortByDesc('total')->values();
 
         $group = fn (string $key, string $label) => $products->groupBy(fn ($p) => $p[$key] ?? 0)->map(fn ($g) => [
-            'id' => $g->first()[$key], 'name' => $g->first()[$label] ?? 'بدون',
+            'id' => $g->first()[$key], 'name' => $g->first()[$label] ?? __('بدون'),
             'products' => $g->count(), 'quantity' => (float) $g->sum('quantity'), 'total' => Money::round($g->sum('total')),
         ])->sortByDesc('total')->values();
 
@@ -360,7 +360,7 @@ class ReportService
         [$start, $end] = $this->range($from, $to);
 
         return StockMovement::query()
-            ->with('product:id,name,barcode', 'branch:id,code,name', 'user:id,name')
+            ->with('product:id,name,name_en,barcode', 'branch:id,code,name', 'user:id,name')
             ->whereBetween('created_at', [$start, $end])
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($productId, fn ($q) => $q->where('product_id', $productId))
@@ -378,7 +378,7 @@ class ReportService
         return [
             'by_status' => (clone $base)->selectRaw('status, COUNT(*) as count, SUM(cost) as cost')->groupBy('status')->get(),
             'items' => (clone $base)->when($status, fn ($q) => $q->where('status', $status))
-                ->with('product:id,name', 'branch:id,code,name', 'customer:id,name,phone', 'saleInvoice:id,number')
+                ->with('product:id,name,name_en', 'branch:id,code,name', 'customer:id,name,phone', 'saleInvoice:id,number')
                 ->orderByDesc('id')->paginate(50),
         ];
     }

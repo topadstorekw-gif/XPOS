@@ -19,6 +19,12 @@ class Supplier extends Model
     /** Supplier used for stock added from the product screen (no real supplier). */
     public const OPENING = 'مخزون افتتاحي';
 
+    /** The system "opening stock" supplier is shown in the request language. */
+    protected function name(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::get(fn (?string $v) => $v === self::OPENING ? __($v) : $v);
+    }
+
     public function purchaseInvoices(): HasMany
     {
         return $this->hasMany(PurchaseInvoice::class);

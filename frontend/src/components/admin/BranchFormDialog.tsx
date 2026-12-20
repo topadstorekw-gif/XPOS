@@ -6,6 +6,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 type Form = Record<'code' | 'name' | 'phone' | 'address', string>;
 
@@ -19,9 +20,9 @@ export function BranchFormDialog({ branch, onSaved, onClose }: { branch?: Branch
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Partial<Form> = {};
-    if (!f.name.trim()) errs.name = 'أدخل اسم الفرع';
-    if (!f.code.trim()) errs.code = 'أدخل رمز الفرع';
-    if (f.phone && !/^\+?[0-9 ]{7,20}$/.test(f.phone.trim())) errs.phone = 'رقم الهاتف غير صحيح';
+    if (!f.name.trim()) errs.name = tt("أدخل اسم الفرع");
+    if (!f.code.trim()) errs.code = tt("أدخل رمز الفرع");
+    if (f.phone && !/^\+?[0-9 ]{7,20}$/.test(f.phone.trim())) errs.phone = tt("رقم الهاتف غير صحيح");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -39,14 +40,14 @@ export function BranchFormDialog({ branch, onSaved, onClose }: { branch?: Branch
   }
 
   return (
-    <Dialog title={branch ? `تعديل ${branch.name}` : 'إضافة فرع جديد'} onClose={onClose}>
+    <Dialog title={branch ? tt("تعديل {0}", branch.name) : tt("إضافة فرع جديد")} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
         {apiError && <Alert tone="error">{apiError}</Alert>}
-        <TextField id="b_name" label="اسم الفرع" value={f.name} onChange={set('name')} error={errors.name} required autoComplete="off" data-autofocus />
-        <TextField id="b_code" label="رمز الفرع" hint="يظهر في أرقام الفواتير، مثل B02" value={f.code} onChange={set('code')} error={errors.code} required ltr autoComplete="off" />
-        <TextField id="b_phone" label="رقم الهاتف" value={f.phone} onChange={set('phone')} error={errors.phone} optional ltr type="tel" inputMode="tel" />
-        <TextField id="b_address" label="العنوان" value={f.address} onChange={set('address')} optional />
-        <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ…">{branch ? 'حفظ التعديلات' : 'إضافة الفرع'}</Button>
+        <TextField id="b_name" label={tt("اسم الفرع")} value={f.name} onChange={set('name')} error={errors.name} required autoComplete="off" data-autofocus />
+        <TextField id="b_code" label={tt("رمز الفرع")} hint={tt("يظهر في أرقام الفواتير، مثل B02")} value={f.code} onChange={set('code')} error={errors.code} required ltr autoComplete="off" />
+        <TextField id="b_phone" label={tt("رقم الهاتف")} value={f.phone} onChange={set('phone')} error={errors.phone} optional ltr type="tel" inputMode="tel" />
+        <TextField id="b_address" label={tt("العنوان")} value={f.address} onChange={set('address')} optional />
+        <Button type="submit" block loading={busy} loadingText={tt("جارٍ الحفظ…")}>{branch ? tt("حفظ التعديلات") : tt("إضافة الفرع")}</Button>
       </form>
     </Dialog>
   );

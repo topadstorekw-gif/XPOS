@@ -30,7 +30,7 @@ class CashSessionService
         $session = $this->current($user, $branchId);
 
         if (! $session && $required && config('xpos.require_cash_session')) {
-            throw new BusinessException('يجب فتح الصندوق قبل تسجيل عمليات نقدية', 'cash_session_required');
+            throw new BusinessException(__('يجب فتح الصندوق قبل تسجيل عمليات نقدية'), 'cash_session_required');
         }
 
         return $session;
@@ -40,10 +40,10 @@ class CashSessionService
     {
         $this->guard->require('cash');
         if ($this->current($user, $branchId)) {
-            throw new BusinessException('يوجد صندوق مفتوح بالفعل لهذا المستخدم', 'cash_session_already_open');
+            throw new BusinessException(__('يوجد صندوق مفتوح بالفعل لهذا المستخدم'), 'cash_session_already_open');
         }
         if (! \App\Models\Branch::query()->whereKey($branchId)->where('is_active', true)->exists()) {
-            throw new BusinessException('الفرع موقوف — لا يمكن فتح وردية جديدة', 'branch_inactive');
+            throw new BusinessException(__('الفرع موقوف — لا يمكن فتح وردية جديدة'), 'branch_inactive');
         }
 
         return CashSession::create([
@@ -114,10 +114,10 @@ class CashSessionService
     {
         $this->guard->require('cash');
         if ($session->status !== CashSession::CLOSED) {
-            throw new BusinessException('لا يمكن مراجعة وردية مفتوحة', 'cash_session_open', 409);
+            throw new BusinessException(__('لا يمكن مراجعة وردية مفتوحة'), 'cash_session_open', 409);
         }
         if ($session->reviewed_at) {
-            throw new BusinessException('تمت مراجعة هذه الوردية مسبقاً', 'already_reviewed', 409);
+            throw new BusinessException(__('تمت مراجعة هذه الوردية مسبقاً'), 'already_reviewed', 409);
         }
         $session->update(['reviewed_by' => $reviewer->id, 'reviewed_at' => now(), 'review_notes' => $notes]);
         app(ActivityLogger::class)->change('cash.reviewed', $session, null, ['difference' => $session->difference], ['notes' => $notes]);
@@ -129,14 +129,14 @@ class CashSessionService
     {
         $this->guard->require('cash');
         if ($session->status !== CashSession::OPEN) {
-            throw new BusinessException('الصندوق مغلق بالفعل', 'cash_session_closed');
+            throw new BusinessException(__('الصندوق مغلق بالفعل'), 'cash_session_closed');
         }
 
         return DB::transaction(function () use ($session, $countedCash, $notes) {
             $expected = $this->summary($session)['expected_cash'];
             $session = CashSession::query()->lockForUpdate()->findOrFail($session->id);
             if ($session->status !== CashSession::OPEN) {
-                throw new BusinessException('الصندوق مغلق بالفعل', 'cash_session_closed', 409);
+                throw new BusinessException(__('الصندوق مغلق بالفعل'), 'cash_session_closed', 409);
             }
             $session->update([
                 'closed_at' => now(),

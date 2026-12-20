@@ -1,3 +1,4 @@
+import { tt } from '../i18n';
 /** The system's modules: one source for the launcher tiles and the store page. */
 export interface AppTile {
   to: string;
@@ -72,21 +73,21 @@ const LicenseIcon = svg(<><circle cx="16" cy="24" r="8" /><path d="M24 24h18v6M3
 
 /** Apps are added step by step; each tile shows only with its permission. */
 export const APPS: AppTile[] = [
-  { to: '/pos', label: 'نقطة البيع', permission: 'sales.create', color: '#e47911', icon: PosIcon, desc: 'بيع سريع بالباركود و IMEI، كاش وكي نت ودفع جزئي، تعليق الطلبات وطباعة فاتورة حرارية أو A4.' },
-  { to: '/sales', label: 'المبيعات', permission: 'sales.view', color: '#007185', icon: SalesIcon, desc: 'كل الفواتير مع البحث والفلاتر، التعديل والإلغاء بصلاحية، وإرسال الفاتورة بالواتساب.' },
-  { to: '/products', label: 'المنتجات', permission: 'products.view', color: '#067d62', icon: ProductsIcon, desc: 'منتجات بأسعار لكل فرع، مخزون لحظي، أجهزة برقم IMEI وصور وتصنيفات.' },
-  { to: '/used', label: 'قسم المستعمل', permission: 'used.view', color: '#8a3b00', icon: UsedIcon, desc: 'شراء الأجهزة المستعملة من العملاء بالصور و IMEI، عرضها في نقطة البيع، وبيعها مع ضمان 7 أيام / شهر / شهرين.' },
-  { to: '/customers', label: 'العملاء', permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon, desc: 'ملف العميل: فواتيره وأجهزته ومرتجعاته وكشف حساب وحد ائتمان وسندات قبض.' },
-  { to: '/suppliers', label: 'الموردين', permission: 'suppliers.view', color: '#8c4b00', icon: SuppliersIcon, desc: 'حسابات الموردين، الدفعات، كشف الحساب، والأجهزة المشتراة من كل مورد.' },
-  { to: '/purchases', label: 'المشتريات', permission: 'purchases.view', color: '#b12704', icon: PurchasesIcon, desc: 'فواتير شراء مع مرفقات، استلام الأجهزة برقم IMEI وتحديث التكلفة والمخزون.' },
-  { to: '/branches', label: 'الفروع', permission: 'branches.view', color: '#146eb4', icon: BranchesIcon, desc: 'فروع متعددة، تحويل مخزون بين الفروع مع استلام أو رفض.' },
-  { to: '/users', label: 'المستخدمون والصلاحيات', permission: 'users.view', color: '#37475a', icon: UsersIcon, desc: 'مستخدمون وأدوار وصلاحيات دقيقة لكل شاشة وكل إجراء.' },
-  { to: '/reports', label: 'التقارير المالية', permission: 'reports.profit|reports.capital', color: '#1b7f3b', icon: ReportsIcon, desc: 'الأرباح ورأس المال وطرق الدفع وحركة المخزون وتقرير الأجهزة.' },
-  { to: '/returns', label: 'المرتجعات والكفالة', permission: 'returns.view', color: '#c45500', icon: ReturnsIcon, desc: 'مرتجعات المبيعات والمشتريات، فحص الجهاز، وبطاقة كفالة برقم IMEI.' },
-  { to: '/warranty', label: 'استعلام الضمان', permission: 'returns.view', color: '#1b6e3a', icon: WarrantyIcon, desc: 'برقم هاتف العميل أو IMEI / السيريال: تاريخ الشراء، الفرع، الكاشير، مدة الضمان وحالته بدون الفاتورة الورقية.' },
-  { to: '/shifts', label: 'الورديات والصندوق', permission: 'cash.open_close|cash.view_all', color: '#0f6e6e', icon: ShiftsIcon, desc: 'فتح وإغلاق الوردية، الكاش المتوقع والمعدود، العجز والزيادة ومراجعة المدير.' },
-  { to: '/app-orders', label: 'طلبات التطبيق', permission: 'orders.manage', color: '#7b3f00', icon: OrdersIcon, desc: 'استقبال طلبات تطبيق المتجر وحجز الأجهزة ثم قبولها كفاتورة.' },
-  { to: '/audit', label: 'سجل الرقابة', permission: 'audit.view', color: '#4a4f57', icon: AuditIcon, desc: 'سجل رقابة لكل عملية: من غيّر ماذا ومتى.' },
-  { to: '/settings', label: 'الإعدادات', permission: 'settings.manage', color: '#565959', icon: SettingsIcon, desc: 'العملة والطباعة والواتساب، النسخ الاحتياطي والاسترجاع، وتحديث النظام من الداخل.' },
-  { to: '/license-admin', label: 'التراخيص', permission: 'licenses.manage', color: '#232f3e', icon: LicenseIcon, desc: 'إدارة تراخيص النظام وتجديدها وإيقافها.' },
+  { to: '/pos', label: tt("نقطة البيع"), permission: 'sales.create', color: '#e47911', icon: PosIcon, desc: tt("بيع سريع بالباركود و IMEI، كاش وكي نت ودفع جزئي، تعليق الطلبات وطباعة فاتورة حرارية أو A4.") },
+  { to: '/sales', label: tt("المبيعات"), permission: 'sales.view', color: '#007185', icon: SalesIcon, desc: tt("كل الفواتير مع البحث والفلاتر، التعديل والإلغاء بصلاحية، وإرسال الفاتورة بالواتساب.") },
+  { to: '/products', label: tt("المنتجات"), permission: 'products.view', color: '#067d62', icon: ProductsIcon, desc: tt("منتجات بأسعار لكل فرع، مخزون لحظي، أجهزة برقم IMEI وصور وتصنيفات.") },
+  { to: '/used', label: tt("قسم المستعمل"), permission: 'used.view', color: '#8a3b00', icon: UsedIcon, desc: tt("شراء الأجهزة المستعملة من العملاء بالصور و IMEI، عرضها في نقطة البيع، وبيعها مع ضمان 7 أيام / شهر / شهرين.") },
+  { to: '/customers', label: tt("العملاء"), permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon, desc: tt("ملف العميل: فواتيره وأجهزته ومرتجعاته وكشف حساب وحد ائتمان وسندات قبض.") },
+  { to: '/suppliers', label: tt("الموردين"), permission: 'suppliers.view', color: '#8c4b00', icon: SuppliersIcon, desc: tt("حسابات الموردين، الدفعات، كشف الحساب، والأجهزة المشتراة من كل مورد.") },
+  { to: '/purchases', label: tt("المشتريات"), permission: 'purchases.view', color: '#b12704', icon: PurchasesIcon, desc: tt("فواتير شراء مع مرفقات، استلام الأجهزة برقم IMEI وتحديث التكلفة والمخزون.") },
+  { to: '/branches', label: tt("الفروع"), permission: 'branches.view', color: '#146eb4', icon: BranchesIcon, desc: tt("فروع متعددة، تحويل مخزون بين الفروع مع استلام أو رفض.") },
+  { to: '/users', label: tt("المستخدمون والصلاحيات"), permission: 'users.view', color: '#37475a', icon: UsersIcon, desc: tt("مستخدمون وأدوار وصلاحيات دقيقة لكل شاشة وكل إجراء.") },
+  { to: '/reports', label: tt("التقارير المالية"), permission: 'reports.profit|reports.capital', color: '#1b7f3b', icon: ReportsIcon, desc: tt("الأرباح ورأس المال وطرق الدفع وحركة المخزون وتقرير الأجهزة.") },
+  { to: '/returns', label: tt("المرتجعات والكفالة"), permission: 'returns.view', color: '#c45500', icon: ReturnsIcon, desc: tt("مرتجعات المبيعات والمشتريات، فحص الجهاز، وبطاقة كفالة برقم IMEI.") },
+  { to: '/warranty', label: tt("استعلام الضمان"), permission: 'returns.view', color: '#1b6e3a', icon: WarrantyIcon, desc: tt("برقم هاتف العميل أو IMEI / السيريال: تاريخ الشراء، الفرع، الكاشير، مدة الضمان وحالته بدون الفاتورة الورقية.") },
+  { to: '/shifts', label: tt("الورديات والصندوق"), permission: 'cash.open_close|cash.view_all', color: '#0f6e6e', icon: ShiftsIcon, desc: tt("فتح وإغلاق الوردية، الكاش المتوقع والمعدود، العجز والزيادة ومراجعة المدير.") },
+  { to: '/app-orders', label: tt("طلبات التطبيق"), permission: 'orders.manage', color: '#7b3f00', icon: OrdersIcon, desc: tt("استقبال طلبات تطبيق المتجر وحجز الأجهزة ثم قبولها كفاتورة.") },
+  { to: '/audit', label: tt("سجل الرقابة"), permission: 'audit.view', color: '#4a4f57', icon: AuditIcon, desc: tt("سجل رقابة لكل عملية: من غيّر ماذا ومتى.") },
+  { to: '/settings', label: tt("الإعدادات"), permission: 'settings.manage', color: '#565959', icon: SettingsIcon, desc: tt("العملة والطباعة والواتساب، النسخ الاحتياطي والاسترجاع، وتحديث النظام من الداخل.") },
+  { to: '/license-admin', label: tt("التراخيص"), permission: 'licenses.manage', color: '#232f3e', icon: LicenseIcon, desc: tt("إدارة تراخيص النظام وتجديدها وإيقافها.") },
 ];

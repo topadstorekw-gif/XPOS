@@ -3,6 +3,7 @@ import { posApi } from '../../api/pos';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 interface Props {
   productId: number;
@@ -34,14 +35,14 @@ export function ImeiDialog({ productId, productName, taken, onAdd, onClose }: Pr
   }, [value, productId, taken]);
 
   function pick(code: string) {
-    if (taken.includes(code)) return setError('هذا الـ IMEI مضاف بالفعل');
+    if (taken.includes(code)) return setError(tt("هذا الـ IMEI مضاف بالفعل"));
     onAdd(code);
   }
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const v = value.trim().toUpperCase();
-    if (!v) return setError('يرجى إدخال IMEI');
+    if (!v) return setError(tt("يرجى إدخال IMEI"));
     // one device matches the typed digits (IMEI2 / serial / end of the number) → use its IMEI1
     const exact = hits.find((h) => [h.imei, h.imei2, h.serial].includes(v));
     if (exact) return pick(exact.imei);
@@ -52,10 +53,10 @@ export function ImeiDialog({ productId, productName, taken, onAdd, onClose }: Pr
   return (
     <Dialog title={`IMEI — ${productName}`} onClose={onClose}>
       <form className="form" onSubmit={submit} noValidate>
-        <TextField id="imei" label="رقم IMEI أو السيريال" value={value} onChange={(v) => { setValue(v); setError(undefined); }}
-          error={error} required ltr inputMode="numeric" autoComplete="off" hint="امسح الباركود، أو اكتب آخر 4 أرقام واختر الجهاز" />
+        <TextField id="imei" label={tt("رقم IMEI أو السيريال")} value={value} onChange={(v) => { setValue(v); setError(undefined); }}
+          error={error} required ltr inputMode="numeric" autoComplete="off" hint={tt("امسح الباركود، أو اكتب آخر 4 أرقام واختر الجهاز")} />
         {hits.length > 0 && (
-          <ul className="matches" aria-label="أجهزة متوفرة مطابقة">
+          <ul className="matches" aria-label={tt("أجهزة متوفرة مطابقة")}>
             {hits.map((h) => (
               <li key={h.id}>
                 <button type="button" onClick={() => pick(h.imei)}>
@@ -66,7 +67,7 @@ export function ImeiDialog({ productId, productName, taken, onAdd, onClose }: Pr
             ))}
           </ul>
         )}
-        <Button type="submit" block>إضافة</Button>
+        <Button type="submit" block>{tt("إضافة")}</Button>
       </form>
     </Dialog>
   );

@@ -18,6 +18,12 @@ class Role extends Model
 
     protected $casts = ['all_branches' => 'boolean', 'is_system' => 'boolean'];
 
+    /** System role names are stored in Arabic and shown in the request language. */
+    protected function name(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return \Illuminate\Database\Eloquent\Casts\Attribute::get(fn (?string $v) => $v === null ? null : __($v));
+    }
+
     public function permissions(): BelongsToMany
     {
         return $this->belongsToMany(Permission::class);

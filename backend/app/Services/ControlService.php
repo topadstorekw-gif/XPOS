@@ -37,11 +37,11 @@ class ControlService
         $manager = User::query()->where('username', trim($login))->orWhere('email', trim($login))->orWhere('phone', trim($login))->first();
         if (! $manager || ! Hash::check($password, $manager->password)) {
             $this->logger->log('sales.override_denied', null, ['login' => $login, 'branch_id' => $branchId, 'reason' => $reason]);
-            throw new BusinessException('بيانات المدير غير صحيحة', 'invalid_credentials', 422);
+            throw new BusinessException(__('بيانات المدير غير صحيحة'), 'invalid_credentials', 422);
         }
         if (! $manager->is_active || ! $manager->hasPermission('sales.price_override') || ! $manager->canAccessBranch($branchId)) {
             $this->logger->log('sales.override_denied', $manager, ['branch_id' => $branchId, 'reason' => $reason]);
-            throw new BusinessException('هذا المستخدم لا يملك صلاحية موافقة المدير في هذا الفرع', 'forbidden', 403);
+            throw new BusinessException(__('هذا المستخدم لا يملك صلاحية موافقة المدير في هذا الفرع'), 'forbidden', 403);
         }
 
         $token = Str::random(48);
@@ -71,8 +71,8 @@ class ControlService
     {
         $override->update(['used_at' => now(), 'reference_type' => $invoice->getMorphClass(), 'reference_id' => $invoice->id, 'details' => array_merge($override->details ?? [], ['lines' => $lines])]);
         $manager = $override->manager;
-        $this->alerts->raise('manager_override', "موافقة مدير على سعر يدوي — {$invoice->number}",
-            "وافق {$manager?->name} للكاشير {$cashier->name}: {$override->reason} · ".collect($lines)->map(fn ($l) => "{$l['product']} ".number_format($l['price'], 3).($l['below_cost'] ? ' (أقل من التكلفة '.number_format($l['cost'], 3).')' : ''))->implode('، '),
+        $this->alerts->raise('manager_override', __('موافقة مدير على سعر يدوي — :number', ['number' => $invoice->number]),
+            __('وافق :manager للكاشير :cashier: :reason · ', ['manager' => $manager?->name, 'cashier' => $cashier->name, 'reason' => $override->reason]).collect($lines)->map(fn ($l) => "{$l['product']} ".number_format($l['price'], 3).($l['below_cost'] ? ' '.__('(أقل من التكلفة :cost)', ['cost' => number_format($l['cost'], 3)]) : ''))->implode(__('، ')),
             $invoice->branch_id, $cashier, ['invoice' => $invoice->number, 'manager_id' => $manager?->id, 'lines' => $lines],
             '/sales?search='.$invoice->number, 'info', $invoice);
     }
@@ -81,15 +81,15 @@ class ControlService
     public function drawerOpen(User $user, int $branchId, string $reason): DrawerOpen
     {
         $this->guard->require('cash');
-        $session = $this->cash->current($user, $branchId) ?? throw new BusinessException('افتح الوردية أولاً', 'cash_session_required');
+        $session = $this->cash->current($user, $branchId) ?? throw new BusinessException(__('افتح الوردية أولاً'), 'cash_session_required');
         $open = DrawerOpen::create(['cash_session_id' => $session->id, 'branch_id' => $branchId, 'user_id' => $user->id, 'reason' => $reason]);
         $this->logger->log('cash.drawer_opened', $session, ['reason' => $reason, 'branch_id' => $branchId]);
 
         $count = DrawerOpen::query()->where('cash_session_id', $session->id)->count();
         $limit = (int) config('xpos.fraud.drawer_opens.count');
         if ($limit > 0 && $count >= $limit && ! $this->alertedSince('no_sale_drawer', $user->id, $session->opened_at)) {
-            $this->alerts->raise('no_sale_drawer', "فتح الدرج بدون بيع {$count} مرات — {$user->name}",
-                "آخر سبب: {$reason}", $branchId, $user, ['cash_session_id' => $session->id, 'count' => $count], '/shifts', 'warning', $session);
+            $this->alerts->raise('no_sale_drawer', __('فتح الدرج بدون بيع :count مرات — :name', ['count' => $count, 'name' => $user->name]),
+                __('آخر سبب: :reason', ['reason' => $reason]), $branchId, $user, ['cash_session_id' => $session->id, 'count' => $count], '/shifts', 'warning', $session);
         }
 
         return $open;
@@ -107,8 +107,8 @@ class ControlService
         $count = ActivityLog::query()->where('user_id', $user->id)->whereIn('action', ['pos.scanned_item_removed', 'pos.cart_cleared'])->where('created_at', '>=', $since)->count();
         $alerted = false;
         if ($limit > 0 && $count >= $limit && ! $this->alertedSince('fraud_cart_removals', $user->id, $since)) {
-            $this->alerts->raise('fraud_cart_removals', "إزالة أصناف ممسوحة من السلة {$count} مرات — {$user->name}",
-                "خلال {$minutes} دقيقة · آخرها: ".($data['product'] ?? '—').(isset($data['imei']) ? " ({$data['imei']})" : ''),
+            $this->alerts->raise('fraud_cart_removals', __('إزالة أصناف ممسوحة من السلة :count مرات — :name', ['count' => $count, 'name' => $user->name]),
+                __('خلال :minutes دقيقة · آخرها: :item', ['minutes' => $minutes, 'item' => $data['product'] ?? '—']).(isset($data['imei']) ? " ({$data['imei']})" : ''),
                 $branchId, $user, ['count' => $count, 'minutes' => $minutes] + $data, '/audit?action=pos.', 'danger');
             $alerted = true;
         }
@@ -130,8 +130,8 @@ class ControlService
         $count = max($byUser, $ofCashier);
         if ($count >= $limit && ! $this->alertedSince('fraud_voids', $by->id, $since)) {
             $cashier = $invoice->user?->name;
-            $this->alerts->raise('fraud_voids', "إلغاء فواتير متتالية ({$count}) — {$by->name}",
-                "خلال {$minutes} دقيقة · آخرها {$invoice->number} (".number_format((float) $invoice->total, 3).') · سبب: '.($invoice->void_reason ?? '—').($cashier && $cashier !== $by->name ? " · فواتير الكاشير {$cashier}" : ''),
+            $this->alerts->raise('fraud_voids', __('إلغاء فواتير متتالية (:count) — :name', ['count' => $count, 'name' => $by->name]),
+                __('خلال :minutes دقيقة · آخرها :number (:total) · سبب: :reason', ['minutes' => $minutes, 'number' => $invoice->number, 'total' => number_format((float) $invoice->total, 3), 'reason' => $invoice->void_reason ?? '—']).($cashier && $cashier !== $by->name ? __(' · فواتير الكاشير :cashier', ['cashier' => $cashier]) : ''),
                 $invoice->branch_id, $by, ['count' => $count, 'minutes' => $minutes, 'invoice' => $invoice->number, 'cashier_id' => $invoice->user_id],
                 '/sales?status=voided', 'danger', $invoice);
         }

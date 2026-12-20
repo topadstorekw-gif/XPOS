@@ -20,11 +20,11 @@ class InvoiceDocumentService
     public function render(SaleInvoice $invoice, string $format): string
     {
         if (! in_array($format, self::FORMATS, true)) {
-            throw new BusinessException('صيغة الفاتورة غير مدعومة', 'invalid_format');
+            throw new BusinessException(__('صيغة الفاتورة غير مدعومة'), 'invalid_format');
         }
 
         $invoice->loadMissing('branch:id,code,name,phone,address', 'customer:id,name,phone', 'user:id,name',
-            'items.product:id,name,barcode,sku,condition', 'items.imei:id,imei,imei2,serial', 'payments');
+            'items.product:id,name,name_en,barcode,sku,condition', 'items.imei:id,imei,imei2,serial', 'payments');
 
         $currency = config('xpos.currency');
         $decimals = (int) (config('xpos.currencies')[$currency] ?? 3);
@@ -48,10 +48,10 @@ class InvoiceDocumentService
             'decimals' => $decimals,
             'currency' => $currency,
             'money' => fn ($n) => number_format((float) $n, $decimals),
-            'orderTypes' => ['in_store' => 'داخل المحل', 'pickup' => 'استلام من الفرع', 'delivery' => 'توصيل'],
-            'sources' => ['pos' => 'نقطة البيع', 'app' => 'التطبيق'],
-            'methods' => ['cash' => 'كاش', 'knet' => 'كي نت'],
-            'statuses' => ['paid' => 'مدفوعة', 'partial' => 'مدفوعة جزئياً', 'unpaid' => 'غير مدفوعة'],
+            'orderTypes' => ['in_store' => __('داخل المحل'), 'pickup' => __('استلام من الفرع'), 'delivery' => __('توصيل')],
+            'sources' => ['pos' => __('نقطة البيع'), 'app' => __('التطبيق')],
+            'methods' => ['cash' => __('كاش'), 'knet' => __('كي نت')],
+            'statuses' => ['paid' => __('مدفوعة'), 'partial' => __('مدفوعة جزئياً'), 'unpaid' => __('غير مدفوعة')],
             'publicUrl' => $publicUrl,
             'barcode' => $this->barcode($invoice->number, $format === '80mm' ? 260 : 220, $format === '80mm' ? 46 : 40),
             'qr' => $this->qr($publicUrl),

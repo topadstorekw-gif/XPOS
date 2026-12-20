@@ -101,7 +101,7 @@ class BackupService
     {
         $this->guard->require('settings');
         if ($backup->status !== 'success' || ! $backup->file || ! Storage::disk('local')->exists($backup->file)) {
-            throw new BusinessException('ملف النسخة غير موجود', 'backup_missing', 404);
+            throw new BusinessException(__('ملف النسخة غير موجود'), 'backup_missing', 404);
         }
 
         return Storage::disk('local')->path($backup->file);
@@ -158,23 +158,23 @@ class BackupService
         $zip = new ZipArchive();
         if ($zip->open($zipPath) !== true || ($manifest = json_decode((string) $zip->getFromName('manifest.json'), true)) === null
             || ($manifest['app'] ?? null) !== 'XPOS') {
-            throw new BusinessException('الملف ليس نسخة XPOS صالحة', 'backup_invalid');
+            throw new BusinessException(__('الملف ليس نسخة XPOS صالحة'), 'backup_invalid');
         }
 
         $check = $this->verify($zipPath);
         if (! $check['ok']) {
-            throw new BusinessException('النسخة تالفة أو معدّلة — لم يتم أي تغيير', 'backup_corrupt', 422, ['errors' => array_slice($check['errors'], 0, 10)]);
+            throw new BusinessException(__('النسخة تالفة أو معدّلة — لم يتم أي تغيير'), 'backup_corrupt', 422, ['errors' => array_slice($check['errors'], 0, 10)]);
         }
 
         $current = $this->tables();
         $tables = array_values(array_intersect(array_keys($manifest['tables'] ?? []), $current));
         if (! in_array('users', $tables, true) || ! in_array('settings', $tables, true)) {
-            throw new BusinessException('النسخة ناقصة (لا تحتوي المستخدمين أو الإعدادات)', 'backup_invalid');
+            throw new BusinessException(__('النسخة ناقصة (لا تحتوي المستخدمين أو الإعدادات)'), 'backup_invalid');
         }
 
         $safety = $this->create($user, 'pre_restore');
         if ($safety->status !== 'success') {
-            throw new BusinessException('تعذر أخذ نسخة أمان قبل الاسترجاع — لم يتم أي تغيير', 'backup_failed', 500);
+            throw new BusinessException(__('تعذر أخذ نسخة أمان قبل الاسترجاع — لم يتم أي تغيير'), 'backup_failed', 500);
         }
 
         $rows = 0;
@@ -224,7 +224,7 @@ class BackupService
         \App\Support\CompanySettings::flush();
 
         $log = Backup::create(['type' => 'restore', 'status' => 'success', 'tables' => count($tables), 'rows' => $rows, 'files' => $files,
-            'user_id' => $user->id, 'message' => 'نسخة الأمان قبل الاسترجاع: #'.$safety->id]);
+            'user_id' => $user->id, 'message' => __('نسخة الأمان قبل الاسترجاع: #').$safety->id]);
         app(ActivityLogger::class)->log('backup.restored', $log, ['tables' => count($tables), 'rows' => $rows, 'safety_backup' => $safety->id]);
 
         return $log;

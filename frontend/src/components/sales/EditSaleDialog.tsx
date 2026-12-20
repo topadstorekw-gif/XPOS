@@ -7,6 +7,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 interface Line { key: string; product_id: number; name: string; imei: string | null; quantity: string; unit_price: string; discount: number }
 
@@ -48,14 +49,14 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!lines.length) errs.lines = 'الفاتورة يجب أن تحتوي على صنف واحد على الأقل';
+    if (!lines.length) errs.lines = tt("الفاتورة يجب أن تحتوي على صنف واحد على الأقل");
     lines.forEach((l) => {
-      if (!(num(l.quantity) > 0)) errs['q' + l.key] = 'كمية غير صحيحة';
-      if (Number.isNaN(num(l.unit_price)) || num(l.unit_price) < 0) errs['p' + l.key] = 'سعر غير صحيح';
+      if (!(num(l.quantity) > 0)) errs['q' + l.key] = tt("كمية غير صحيحة");
+      if (Number.isNaN(num(l.unit_price)) || num(l.unit_price) < 0) errs['p' + l.key] = tt("سعر غير صحيح");
     });
-    if (total < 0) errs.discount = 'الخصم أكبر من قيمة الفاتورة';
-    if (due > 0 && !detail?.customer) errs.payments = 'المتبقي يتطلب عميلاً على الفاتورة';
-    if (!reason.trim()) errs.reason = 'يرجى إدخال سبب التعديل';
+    if (total < 0) errs.discount = tt("الخصم أكبر من قيمة الفاتورة");
+    if (due > 0 && !detail?.customer) errs.payments = tt("المتبقي يتطلب عميلاً على الفاتورة");
+    if (!reason.trim()) errs.reason = tt("يرجى إدخال سبب التعديل");
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -80,27 +81,27 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
   }
 
   return (
-    <Dialog title={`تعديل الفاتورة ${sale.number}`} onClose={onClose} wide>
-      {!detail && !apiError ? <p className="preview__loading">جارٍ التحميل…</p> : (
+    <Dialog title={tt("تعديل الفاتورة {0}", sale.number)} onClose={onClose} wide>
+      {!detail && !apiError ? <p className="preview__loading">{tt("جارٍ التحميل…")}</p> : (
         <form className="form" onSubmit={submit} noValidate>
           {apiError && <Alert tone="error">{apiError}</Alert>}
-          <Alert tone="warning">التعديل يعكس أثر الفاتورة الأصلية ثم يطبّق القيم الجديدة، ويُسجَّل في سجل النشاط مع السبب.</Alert>
+          <Alert tone="warning">{tt("التعديل يعكس أثر الفاتورة الأصلية ثم يطبّق القيم الجديدة، ويُسجَّل في سجل النشاط مع السبب.")}</Alert>
           <ul className="elines">
             {lines.map((l) => (
               <li key={l.key} className="eline">
                 <div className="eline__name">{l.name}{l.imei && <span className="imeis__chip" dir="ltr">IMEI {l.imei}</span>}</div>
                 <div className="eline__fields">
                   <label className="field">
-                    <span className="field__label">الكمية</span>
+                    <span className="field__label">{tt("الكمية")}</span>
                     <input className="input input--ltr" inputMode="decimal" value={l.quantity} disabled={!!l.imei}
                       aria-invalid={errors['q' + l.key] ? true : undefined} onChange={(e) => set(l.key, { quantity: e.target.value })} />
                   </label>
                   <label className="field">
-                    <span className="field__label">السعر</span>
+                    <span className="field__label">{tt("السعر")}</span>
                     <input className="input input--ltr" inputMode="decimal" value={l.unit_price}
                       aria-invalid={errors['p' + l.key] ? true : undefined} onChange={(e) => set(l.key, { unit_price: e.target.value })} />
                   </label>
-                  <button type="button" className="line__del" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>حذف</button>
+                  <button type="button" className="line__del" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>{tt("حذف")}</button>
                 </div>
                 {(errors['q' + l.key] || errors['p' + l.key]) && <span className="field__error">{errors['q' + l.key] ?? errors['p' + l.key]}</span>}
               </li>
@@ -108,18 +109,18 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
           </ul>
           {errors.lines && <span className="field__error">{errors.lines}</span>}
           <div className="row3">
-            <TextField id="e_discount" label="خصم الفاتورة" value={discount} onChange={setDiscount} error={errors.discount} ltr inputMode="decimal" />
-            <TextField id="e_cash" label="مدفوع كاش" value={cash} onChange={setCash} ltr inputMode="decimal" />
-            <TextField id="e_knet" label="مدفوع كي نت" value={knet} onChange={setKnet} ltr inputMode="decimal" />
+            <TextField id="e_discount" label={tt("خصم الفاتورة")} value={discount} onChange={setDiscount} error={errors.discount} ltr inputMode="decimal" />
+            <TextField id="e_cash" label={tt("مدفوع كاش")} value={cash} onChange={setCash} ltr inputMode="decimal" />
+            <TextField id="e_knet" label={tt("مدفوع كي نت")} value={knet} onChange={setKnet} ltr inputMode="decimal" />
           </div>
           {errors.payments && <span className="field__error">{errors.payments}</span>}
           <dl className="totals">
-            <dt className="totals__grand">الإجمالي الجديد</dt><dd className="totals__grand">{money.format(Math.max(total, 0))}</dd>
-            <dt>المدفوع</dt><dd>{money.format(paid)}</dd>
-            <dt>{due >= 0 ? 'المتبقي على العميل' : 'الباقي للعميل'}</dt><dd className={due > 0 ? 'totals__disc' : ''}>{money.format(Math.abs(due))}</dd>
+            <dt className="totals__grand">{tt("الإجمالي الجديد")}</dt><dd className="totals__grand">{money.format(Math.max(total, 0))}</dd>
+            <dt>{tt("المدفوع")}</dt><dd>{money.format(paid)}</dd>
+            <dt>{due >= 0 ? tt("المتبقي على العميل") : tt("الباقي للعميل")}</dt><dd className={due > 0 ? 'totals__disc' : ''}>{money.format(Math.abs(due))}</dd>
           </dl>
-          <TextField id="edit_reason" label="سبب التعديل" value={reason} onChange={setReason} error={errors.reason} required autoComplete="off" />
-          <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ…">حفظ التعديل</Button>
+          <TextField id="edit_reason" label={tt("سبب التعديل")} value={reason} onChange={setReason} error={errors.reason} required autoComplete="off" />
+          <Button type="submit" block loading={busy} loadingText={tt("جارٍ الحفظ…")}>{tt("حفظ التعديل")}</Button>
         </form>
       )}
     </Dialog>

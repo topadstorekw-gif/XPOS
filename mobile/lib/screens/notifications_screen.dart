@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../widgets/alert_row.dart';
+import '../core/i18n.dart';
 
 /// Full alert feed (GET /notifications). Tapping a row opens its page.
 class NotificationsScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('التنبيهات', style: TextStyle(fontWeight: FontWeight.w800))),
+        appBar: AppBar(title: Text(tr('التنبيهات'), style: const TextStyle(fontWeight: FontWeight.w800))),
         body: RefreshIndicator(
           onRefresh: () async {
             setState(() => _feed = Api.get('/notifications'));
@@ -34,11 +35,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   .map((e) => Map<String, dynamic>.from(e as Map))
                   .toList();
               if (items.isEmpty) {
-                return ListView(children: const [
+                return ListView(children: [
                   Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text('لا توجد تنبيهات',
-                        textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
+                    padding: const EdgeInsets.all(32),
+                    child: Text(tr('لا توجد تنبيهات'),
+                        textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ]);
               }

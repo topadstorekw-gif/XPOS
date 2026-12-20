@@ -9,6 +9,7 @@ import { ImeiLabelButton } from '../products/ImeiLabelButton';
 import { Alert } from '../ui/Alert';
 import { Dialog } from '../ui/Dialog';
 import { PAY_METHOD, PurchaseBadge } from './PurchaseBadge';
+import { tt } from '../../i18n';
 
 /** Purchase invoice: lines, linked IMEIs, uploaded supplier invoice (view / download), cancel. */
 export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: number; money: Money; onClose: () => void; onChanged?: () => void }) {
@@ -39,7 +40,7 @@ export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: nu
   }
 
   async function cancel() {
-    if (!reason.trim()) return setError('اكتب سبب الإلغاء');
+    if (!reason.trim()) return setError(tt("اكتب سبب الإلغاء"));
     setBusy(true);
     try {
       await purchasesApi.cancel(id, reason.trim());
@@ -54,21 +55,21 @@ export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: nu
   }
 
   return (
-    <Dialog title={p ? `فاتورة مشتريات ${p.number}` : 'فاتورة مشتريات'} onClose={onClose} xl>
+    <Dialog title={p ? tt("فاتورة مشتريات {0}", p.number) : tt("فاتورة مشتريات")} onClose={onClose} xl>
       {error && <Alert tone="error">{error}</Alert>}
-      {!p ? (!error && <p className="preview__loading">جارٍ التحميل…</p>) : (
+      {!p ? (!error && <p className="preview__loading">{tt("جارٍ التحميل…")}</p>) : (
         <div className="pdet">
           <dl className="pinfo">
-            <div><dt>المورد</dt><dd>{p.supplier?.name ?? '—'}</dd></div>
-            <div><dt>الفرع</dt><dd>{p.branch?.name ?? '—'}</dd></div>
-            <div><dt>تاريخ الفاتورة</dt><dd dir="ltr">{p.invoice_date}</dd></div>
-            <div><dt>تاريخ الاستحقاق</dt><dd dir="ltr">{p.due_date ?? '—'}</dd></div>
-            <div><dt>رقم فاتورة المورد</dt><dd dir="ltr">{p.supplier_reference ?? '—'}</dd></div>
-            <div><dt>الحالة</dt><dd><PurchaseBadge p={p} /></dd></div>
+            <div><dt>{tt("المورد")}</dt><dd>{p.supplier?.name ?? '—'}</dd></div>
+            <div><dt>{tt("الفرع")}</dt><dd>{p.branch?.name ?? '—'}</dd></div>
+            <div><dt>{tt("تاريخ الفاتورة")}</dt><dd dir="ltr">{p.invoice_date}</dd></div>
+            <div><dt>{tt("تاريخ الاستحقاق")}</dt><dd dir="ltr">{p.due_date ?? '—'}</dd></div>
+            <div><dt>{tt("رقم فاتورة المورد")}</dt><dd dir="ltr">{p.supplier_reference ?? '—'}</dd></div>
+            <div><dt>{tt("الحالة")}</dt><dd><PurchaseBadge p={p} /></dd></div>
           </dl>
 
           <table className="ptable">
-            <thead><tr><th>المنتج</th><th className="num">الكمية</th><th className="num">سعر الشراء</th><th className="num">الإجمالي</th></tr></thead>
+            <thead><tr><th>{tt("المنتج")}</th><th className="num">{tt("الكمية")}</th><th className="num">{tt("سعر الشراء")}</th><th className="num">{tt("الإجمالي")}</th></tr></thead>
             <tbody>
               {p.items.map((it) => (
                 <tr key={it.id}>
@@ -95,47 +96,47 @@ export function PurchaseDetailDialog({ id, money, onClose, onChanged }: { id: nu
           </table>
 
           {p.items.some((it) => it.imeis.length > 0) && (
-            <div className="sact"><ImeiLabelButton by={{ purchase_id: p.id }} label="طباعة ملصقات الكراتين" onError={setError} /></div>
+            <div className="sact"><ImeiLabelButton by={{ purchase_id: p.id }} label={tt("طباعة ملصقات الكراتين")} onError={setError} /></div>
           )}
 
           <dl className="totals">
-            <dt>المجموع</dt><dd>{money.format(p.subtotal)}</dd>
-            {p.discount > 0 && <><dt>الخصم</dt><dd>− {money.format(p.discount)}</dd></>}
-            <dt className="totals__grand">الإجمالي</dt><dd className="totals__grand">{money.format(p.total)}</dd>
-            <dt>المدفوع{p.payment_method ? ` (${PAY_METHOD[p.payment_method]})` : ''}</dt><dd>{money.format(p.paid_amount)}</dd>
-            <dt>المتبقي</dt><dd className={p.due_amount > 0 ? 'due' : ''}>{money.format(p.due_amount)}</dd>
+            <dt>{tt("المجموع")}</dt><dd>{money.format(p.subtotal)}</dd>
+            {p.discount > 0 && <><dt>{tt("الخصم")}</dt><dd>− {money.format(p.discount)}</dd></>}
+            <dt className="totals__grand">{tt("الإجمالي")}</dt><dd className="totals__grand">{money.format(p.total)}</dd>
+            <dt>{tt("المدفوع")}{p.payment_method ? ` (${PAY_METHOD[p.payment_method]})` : ''}</dt><dd>{money.format(p.paid_amount)}</dd>
+            <dt>{tt("المتبقي")}</dt><dd className={p.due_amount > 0 ? 'due' : ''}>{money.format(p.due_amount)}</dd>
           </dl>
 
           <section className="pbox">
-            <h3 className="pbox__title">صورة / ملف فاتورة المورد</h3>
+            <h3 className="pbox__title">{tt("صورة / ملف فاتورة المورد")}</h3>
             {p.has_attachment ? (
               <>
                 <div className="sact">
-                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => openFile()}>عرض الملف</button>
-                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => openFile(true)}>تحميل</button>
+                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => openFile()}>{tt("عرض الملف")}</button>
+                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => openFile(true)}>{tt("تحميل")}</button>
                   <span className="muted">{p.attachment_name}</span>
                 </div>
                 {file && (file.type.startsWith('image/')
-                  ? <img className="attach__img" src={file.url} alt={`فاتورة المورد ${p.number}`} />
-                  : <iframe className="attach__pdf" src={file.url} title={`فاتورة المورد ${p.number}`} />)}
+                  ? <img className="attach__img" src={file.url} alt={tt("فاتورة المورد {0}", p.number)} />
+                  : <iframe className="attach__pdf" src={file.url} title={tt("فاتورة المورد {0}", p.number)} />)}
               </>
-            ) : <p className="muted pbox__empty">لا يوجد ملف مرفق.</p>}
+            ) : <p className="muted pbox__empty">{tt("لا يوجد ملف مرفق.")}</p>}
           </section>
 
-          {p.notes && <div className="pnotes"><b>ملاحظات</b><p>{p.notes}</p></div>}
+          {p.notes && <div className="pnotes"><b>{tt("ملاحظات")}</b><p>{p.notes}</p></div>}
 
           {p.status === 'posted' && can('purchases.cancel') && (
             cancelling ? (
               <div className="pbox">
-                <label className="field__label" htmlFor="pc_reason">سبب الإلغاء / الإرجاع للمورد</label>
+                <label className="field__label" htmlFor="pc_reason">{tt("سبب الإلغاء / الإرجاع للمورد")}</label>
                 <input id="pc_reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
                 <div className="sact">
-                  <button type="button" className="btn btn--danger" disabled={busy} onClick={cancel}>تأكيد الإلغاء</button>
-                  <button type="button" className="btn btn--secondary" onClick={() => setCancelling(false)}>تراجع</button>
+                  <button type="button" className="btn btn--danger" disabled={busy} onClick={cancel}>{tt("تأكيد الإلغاء")}</button>
+                  <button type="button" className="btn btn--secondary" onClick={() => setCancelling(false)}>{tt("تراجع")}</button>
                 </div>
-                <small className="muted">يُخصم المخزون وأرقام IMEI ويُعدّل رصيد المورد. لا يمكن الإلغاء إذا بيع أو نُقل أي جهاز.</small>
+                <small className="muted">{tt("يُخصم المخزون وأرقام IMEI ويُعدّل رصيد المورد. لا يمكن الإلغاء إذا بيع أو نُقل أي جهاز.")}</small>
               </div>
-            ) : <button type="button" className="btn btn--danger" onClick={() => setCancelling(true)}>إلغاء الفاتورة (إرجاع للمورد)</button>
+            ) : <button type="button" className="btn btn--danger" onClick={() => setCancelling(true)}>{tt("إلغاء الفاتورة (إرجاع للمورد)")}</button>
           )}
         </div>
       )}

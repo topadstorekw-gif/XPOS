@@ -58,7 +58,7 @@ class CustomerAccountService
         $this->guard->require('customers');
         if ($customer->credit_limit !== null && (float) $customer->balance + $newDebt > (float) $customer->credit_limit + 0.0005) {
             throw new BusinessException(
-                "تجاوز الحد الائتماني للعميل ({$customer->credit_limit})",
+                __('تجاوز الحد الائتماني للعميل (:credit_limit)', ['credit_limit' => $customer->credit_limit]),
                 'credit_limit_exceeded', 422,
                 ['balance' => (float) $customer->balance, 'credit_limit' => (float) $customer->credit_limit]
             );
@@ -78,10 +78,10 @@ class CustomerAccountService
             $customer = Customer::query()->lockForUpdate()->findOrFail($customer->id);
 
             if ($amount <= 0) {
-                throw new BusinessException('المبلغ يجب أن يكون أكبر من صفر', 'invalid_amount');
+                throw new BusinessException(__('المبلغ يجب أن يكون أكبر من صفر'), 'invalid_amount');
             }
             if ($amount > (float) $customer->balance + 0.0005) {
-                throw new BusinessException("المبلغ أكبر من المستحق على العميل ({$customer->balance})", 'amount_exceeds_balance');
+                throw new BusinessException(__('المبلغ أكبر من المستحق على العميل (:balance)', ['balance' => $customer->balance]), 'amount_exceeds_balance');
             }
 
             $session = $this->cash->sessionFor($user, $branchId, $method === Payment::CASH);
@@ -107,7 +107,7 @@ class CustomerAccountService
                 ->orderBy('created_at')->orderBy('id')->lockForUpdate()->get();
 
             if ($invoiceId && $amount > (float) ($open->first()?->due_amount ?? 0) + 0.0005) {
-                throw new BusinessException('المبلغ أكبر من المتبقي على الفاتورة ('.Money::round((float) ($open->first()?->due_amount ?? 0)).')', 'amount_exceeds_due');
+                throw new BusinessException(__('المبلغ أكبر من المتبقي على الفاتورة (:amount)', ['amount' => Money::round((float) ($open->first()?->due_amount ?? 0))]), 'amount_exceeds_due');
             }
 
             foreach ($open as $invoice) {

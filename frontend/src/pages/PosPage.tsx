@@ -25,6 +25,7 @@ import type { SaleDetail } from '../types/sales';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, LookupResult, OrderType, OverrideLine, Product } from '../types/pos';
+import { tt } from '../i18n';
 
 type DialogName = 'customer' | 'discount' | 'pay' | 'holds' | 'cash' | 'drawer' | { imei: number } | { price: number } | null;
 type Matches = Extract<LookupResult, { type: 'imei_matches' }>;
@@ -78,7 +79,7 @@ const CartIcon = <svg {...svgProps}><circle cx="9" cy="20" r="1.5" /><circle cx=
 const GridIcon = <svg {...svgProps}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>;
 const ChevronIcon = <svg {...svgProps} width={18} height={18}><path d="M15 6l-6 6 6 6" /></svg>;
 /** Arabic count of pieces: قطعة واحدة / قطعتان / 3 قطع / 11 قطعة */
-const pieces = (n: number) => (n <= 0 ? 'السلة فارغة' : !Number.isInteger(n) ? `${formatQty(n)} قطعة` : n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتان' : n <= 10 ? `${n} قطع` : `${n} قطعة`);
+const pieces = (n: number) => (n <= 0 ? tt("السلة فارغة") : !Number.isInteger(n) ? tt("{0} قطعة", formatQty(n)) : n === 1 ? tt("قطعة واحدة") : n === 2 ? tt("قطعتان") : n <= 10 ? tt("{0} قطع", n) : tt("{0} قطعة", n));
 
 export function PosPage() {
   const money = useMoney();
@@ -219,7 +220,7 @@ export function PosPage() {
   function addImei(id: number, imei: string, known?: Product) {
     const p = known ?? products.find((x) => x.id === id) ?? lines.find((l) => l.product.id === id)?.product;
     if (!p) return;
-    if (lines.some((l) => l.imeis.includes(imei))) { setDialog(null); return setNotice({ tone: 'warning', text: `IMEI ${imei} مضاف بالفعل في السلة` }); }
+    if (lines.some((l) => l.imeis.includes(imei))) { setDialog(null); return setNotice({ tone: 'warning', text: tt("IMEI {0} مضاف بالفعل في السلة", imei) }); }
     setLines((ls) => {
       const found = ls.find((l) => l.product.id === id);
       if (!found) return [...ls, { product: p, quantity: 1, imeis: [imei] }];
@@ -253,12 +254,12 @@ export function PosPage() {
     try {
       const dto = await posApi.hold(toPayload(h));
       setServerHolds((s) => [fromDto(dto), ...s.filter((x) => x.id !== dto.uuid)]);
-      setNotice({ tone: 'success', text: 'تم تعليق الطلب. يظهر الآن في كل أجهزة الفرع.' });
+      setNotice({ tone: 'success', text: tt("تم تعليق الطلب. يظهر الآن في كل أجهزة الفرع.") });
     } catch (e) {
       const err = e as ApiError;
       if (err.isNetwork) {
         setPending((p) => [{ ...h, pending: true }, ...p]);
-        setNotice({ tone: 'warning', text: 'لا يوجد اتصال: حُفظ الطلب على هذا الجهاز مؤقتاً وسيتزامن تلقائياً عند عودة الإنترنت.' });
+        setNotice({ tone: 'warning', text: tt("لا يوجد اتصال: حُفظ الطلب على هذا الجهاز مؤقتاً وسيتزامن تلقائياً عند عودة الإنترنت.") });
       } else {
         restore(h); // keep the cart, nothing lost
         setNotice({ tone: 'error', text: err.message });
@@ -287,15 +288,15 @@ export function PosPage() {
     const issues: string[] = [];
     const fitted = order.lines.flatMap((l) => {
       const { dropped, ...line } = l as typeof l & { dropped?: number };
-      if (!l.product.is_active) { issues.push(`«${l.product.name}» موقوف وتم حذفه من الطلب`); return []; }
-      if (dropped) issues.push(`${dropped} IMEI من «${l.product.name}» لم يعد متاحاً وتم حذفه`);
+      if (!l.product.is_active) { issues.push(tt("«{0}» موقوف وتم حذفه من الطلب", l.product.name)); return []; }
+      if (dropped) issues.push(tt("{0} IMEI من «{1}» لم يعد متاحاً وتم حذفه", dropped, l.product.name));
       if (l.product.tracks_imei) return line.imeis.length ? [line] : [];
       const q = Math.min(l.quantity, l.product.quantity);
       if (q !== l.quantity) clamped = true;
       return q > 0 ? [{ ...line, quantity: q }] : [];
     });
     restore({ ...order, lines: fitted });
-    if (clamped) issues.push('تم تعديل بعض الكميات حسب المخزون الحالي');
+    if (clamped) issues.push(tt("تم تعديل بعض الكميات حسب المخزون الحالي"));
     setNotice(issues.length ? { tone: 'warning', text: issues.join(' · ') } : null);
     setView('cart');
   }
@@ -313,7 +314,7 @@ export function PosPage() {
 
   function openPay() {
     if (orderType === 'delivery' && !deliveryAddress.trim()) {
-      setAddressError('يرجى إدخال عنوان التوصيل');
+      setAddressError(tt("يرجى إدخال عنوان التوصيل"));
       setView('cart');
       document.getElementById('delivery_address')?.focus();
       return;
@@ -394,41 +395,41 @@ export function PosPage() {
 
   return (
     <div className="app app--pos">
-      <AppHeader title="نقطة البيع" back={<Link to="/apps" className="appbar__back" aria-label="رجوع للتطبيقات">→</Link>} />
+      <AppHeader title={tt("نقطة البيع")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
 
       <div className={`pos pos--${view}`}>
         {/* Part 1: products */}
-        <section className="pos__products" aria-label="المنتجات">
+        <section className="pos__products" aria-label={tt("المنتجات")}>
           <div className="pos__toolbar">
-            <input className="input" type="search" placeholder="ابحث بالاسم أو امسح الباركود / آخر أرقام IMEI ثم Enter" value={search}
+            <input className="input" type="search" placeholder={tt("ابحث بالاسم أو امسح الباركود / آخر أرقام IMEI ثم Enter")} value={search}
               onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(search); } }}
-              aria-label="بحث عن منتج أو مسح باركود / IMEI" enterKeyHint="search" />
+              aria-label={tt("بحث عن منتج أو مسح باركود / IMEI")} enterKeyHint="search" />
             <div className="pos__tools">
-              {can('sales.view') && <button type="button" className="btn btn--secondary btn--sm" onClick={openLast}>↺ آخر فاتورة</button>}
-              {can('cash.open_close') && cash && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setDialog('drawer')}>فتح الدرج</button>}
+              {can('sales.view') && <button type="button" className="btn btn--secondary btn--sm" onClick={openLast}>{tt("↺ آخر فاتورة")}</button>}
+              {can('cash.open_close') && cash && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setDialog('drawer')}>{tt("فتح الدرج")}</button>}
             </div>
             {hasUsed && (
-              <div className="pos__filter chips" role="radiogroup" aria-label="القسم">
-                <button type="button" role="radio" aria-checked={section === 'all'} className={`chip${section === 'all' ? ' is-on' : ''}`} onClick={() => setSection('all')}>الكل</button>
-                <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}>📱 قسم المستعمل</button>
+              <div className="pos__filter chips" role="radiogroup" aria-label={tt("القسم")}>
+                <button type="button" role="radio" aria-checked={section === 'all'} className={`chip${section === 'all' ? ' is-on' : ''}`} onClick={() => setSection('all')}>{tt("الكل")}</button>
+                <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}>{tt("📱 قسم المستعمل")}</button>
               </div>
             )}
           </div>
           {cash === null && can('cash.open_close') && (
             <div className="pos__cashbar">
-              <span>الصندوق مغلق — مطلوب للمبيعات النقدية</span>
-              <Button variant="secondary" className="btn--sm" onClick={() => setDialog('cash')}>فتح الصندوق</Button>
+              <span>{tt("الصندوق مغلق — مطلوب للمبيعات النقدية")}</span>
+              <Button variant="secondary" className="btn--sm" onClick={() => setDialog('cash')}>{tt("فتح الصندوق")}</Button>
             </div>
           )}
           {loadError ? (
             <div className="pos__state">
               <Alert tone="error">{loadError.message}</Alert>
-              <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>إعادة المحاولة</Button>
+              <Button variant="secondary" onClick={() => setReload((n) => n + 1)}>{tt("إعادة المحاولة")}</Button>
             </div>
           ) : loading && products.length === 0 ? (
-            <p className="pos__state" aria-busy="true">جارٍ تحميل المنتجات…</p>
+            <p className="pos__state" aria-busy="true">{tt("جارٍ تحميل المنتجات…")}</p>
           ) : products.length === 0 ? (
-            <p className="pos__state">{search ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات بعد'}</p>
+            <p className="pos__state">{search ? tt("لا توجد منتجات مطابقة") : tt("لا توجد منتجات بعد")}</p>
           ) : (
             <ProductGrid products={shown} inCart={inCart} money={money} onAdd={add} />
           )}
@@ -453,17 +454,17 @@ export function PosPage() {
       </div>
 
       {/* Phones: floating cart bar (products) / back to products (cart) */}
-      <nav className="pos__bar" aria-label="عرض">
+      <nav className="pos__bar" aria-label={tt("عرض")}>
         {view === 'products' ? (
-          <button type="button" className="pos__bar-btn" onClick={() => setView('cart')} aria-label={`عرض السلة، ${pieces(count)}، ${money.format(total)}`}>
+          <button type="button" className="pos__bar-btn" onClick={() => setView('cart')} aria-label={tt("عرض السلة، {0}، {1}", pieces(count), money.format(total))}>
             <span className="pos__bar-ic" aria-hidden="true">{CartIcon}{count > 0 && <span className="pos__bar-badge">{formatQty(count)}</span>}</span>
-            <span className="pos__bar-tx"><b>عرض السلة</b><span>{pieces(count)}</span></span>
+            <span className="pos__bar-tx"><b>{tt("عرض السلة")}</b><span>{pieces(count)}</span></span>
             <span className="pos__bar-go"><bdi>{money.format(total)}</bdi>{ChevronIcon}</span>
           </button>
         ) : (
           <button type="button" className="pos__bar-btn" onClick={() => setView('products')}>
             <span className="pos__bar-ic" aria-hidden="true">{GridIcon}</span>
-            <span className="pos__bar-tx"><b>المنتجات</b><span>إضافة منتجات أخرى</span></span>
+            <span className="pos__bar-tx"><b>{tt("المنتجات")}</b><span>{tt("إضافة منتجات أخرى")}</span></span>
             <span className="pos__bar-go pos__bar-go--ghost"><bdi>{pieces(count)}</bdi>{ChevronIcon}</span>
           </button>
         )}
@@ -479,7 +480,7 @@ export function PosPage() {
         <HoldsDialog money={money} holds={holds} onResume={resume} onDelete={cancelHold} onClose={() => setDialog(null)} />
       )}
       {dialog === 'cash' && (
-        <CashOpenDialog money={money} onOpened={() => { refreshCash(); setDialog(null); setNotice({ tone: 'success', text: 'تم فتح الصندوق.' }); }} onClose={() => setDialog(null)} />
+        <CashOpenDialog money={money} onOpened={() => { refreshCash(); setDialog(null); setNotice({ tone: 'success', text: tt("تم فتح الصندوق.") }); }} onClose={() => setDialog(null)} />
       )}
       {priceLine && (
         <PriceDialog money={money} name={priceLine.product.name} listPrice={priceLine.product.price} current={priceLine.price}
@@ -498,8 +499,8 @@ export function PosPage() {
           onEdit={(sale) => setLast({ kind: 'edit', sale })} onVoid={(sale) => setLast({ kind: 'void', sale })}
           onChanged={() => refreshCash()} onClose={() => setLast(null)} />
       )}
-      {last?.kind === 'edit' && <EditSaleDialog sale={last.sale} money={money} onClose={() => setLast(null)} onDone={() => { setLast(null); setReload((n) => n + 1); setNotice({ tone: 'success', text: `تم تعديل الفاتورة ${last.sale.number}.` }); }} />}
-      {last?.kind === 'void' && <VoidDialog sale={last.sale} money={money} onClose={() => setLast(null)} onDone={() => { setLast(null); setReload((n) => n + 1); refreshCash(); setNotice({ tone: 'success', text: `تم إلغاء الفاتورة ${last.sale.number}.` }); }} />}
+      {last?.kind === 'edit' && <EditSaleDialog sale={last.sale} money={money} onClose={() => setLast(null)} onDone={() => { setLast(null); setReload((n) => n + 1); setNotice({ tone: 'success', text: tt("تم تعديل الفاتورة {0}.", last.sale.number) }); }} />}
+      {last?.kind === 'void' && <VoidDialog sale={last.sale} money={money} onClose={() => setLast(null)} onDone={() => { setLast(null); setReload((n) => n + 1); refreshCash(); setNotice({ tone: 'success', text: tt("تم إلغاء الفاتورة {0}.", last.sale.number) }); }} />}
       {imeiProduct && (
         <ImeiDialog productId={imeiProduct.id} productName={imeiProduct.name} taken={lines.find((l) => l.product.id === imeiProduct.id)?.imeis ?? []}
           onAdd={(im) => addImei(imeiProduct.id, im)} onClose={() => setDialog(null)} />

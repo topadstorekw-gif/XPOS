@@ -27,7 +27,7 @@ class ProductController extends Controller
         $canSeeCost = $request->user()->hasPermission('products.view_cost');
 
         $page = $this->filtered($request, $branchId)
-            ->with('category:id,name', 'brand:id,name')
+            ->with('category:id,name,name_en', 'brand:id,name')
             ->with(['stocks' => fn ($q) => $q->when($branchId, fn ($w) => $w->where('branch_id', $branchId))->select('id', 'branch_id', 'product_id', 'quantity', 'avg_cost', 'sale_price')])
             ->when($request->filled('stock'), fn ($q) => $this->stockFilter($q, $request->stock, $branchId))
             ->when($request->filled('status'), fn ($q) => $q->where('is_active', $request->status === 'active'))
@@ -79,7 +79,7 @@ class ProductController extends Controller
 
         return Product::query()
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('name', 'like', "%{$search}%")
+                ->where('name', 'like', "%{$search}%")->orWhere('name_en', 'like', "%{$search}%")
                 ->orWhere('sku', $search)->orWhere('barcode', $search)
                 ->orWhereHas('imeis', fn ($i) => $i->where('imei', $search)->orWhere('imei2', $search)->orWhere('serial', $search))))
             ->when($request->filled('barcode'), fn ($q) => $q->where('barcode', $request->barcode))
@@ -116,7 +116,7 @@ class ProductController extends Controller
         $imei = ProductImei::query()->where('imei', $code)->orWhere('imei2', $code)->first();
         if ($imei) {
             if ($imei->branch_id !== $branchId || $imei->status !== ProductImei::IN_STOCK) {
-                throw new BusinessException("IMEI غير متوفر في هذا الفرع (الحالة: {$imei->status})", 'imei_unavailable', 409);
+                throw new BusinessException(__('IMEI غير متوفر في هذا الفرع (الحالة: :status)', ['status' => $imei->status]), 'imei_unavailable', 409);
             }
             $product = $imei->product()->with(['stocks' => fn ($q) => $q->where('branch_id', $branchId)])->first();
 
@@ -131,7 +131,7 @@ class ProductController extends Controller
             $tail = strtoupper(preg_replace('/\s+/', '', $code));
             $matches = strlen($tail) >= 4 ? ProductImei::query()->where('branch_id', $branchId)->where('status', ProductImei::IN_STOCK)
                 ->where(fn ($w) => $w->where('imei', 'like', "%{$tail}")->orWhere('imei2', 'like', "%{$tail}")->orWhere('serial', 'like', "%{$tail}"))
-                ->with('product:id,name')->limit(20)->get() : collect();
+                ->with('product:id,name,name_en')->limit(20)->get() : collect();
             if ($matches->count() === 1) {
                 $imei = $matches->first();
                 $product = $imei->product()->with(['stocks' => fn ($q) => $q->where('branch_id', $branchId)])->first();
@@ -143,7 +143,7 @@ class ProductController extends Controller
                     'id' => $m->id, 'imei' => $m->imei, 'imei2' => $m->imei2, 'serial' => $m->serial, 'product' => $m->product?->only(['id', 'name']),
                 ])->values()]);
             }
-            throw new BusinessException('المنتج غير موجود', 'product_not_found', 404);
+            throw new BusinessException(__('المنتج غير موجود'), 'product_not_found', 404);
         }
 
         return $this->ok(['type' => 'product', 'product' => $this->present($product, $canSeeCost, $branchId)]);
@@ -153,7 +153,7 @@ class ProductController extends Controller
     {
         app(LicenseGuard::class)->require('inventory');
         $canSeeCost = $request->user()->hasPermission('products.view_cost');
-        $product->load('category:id,name', 'brand:id,name', 'stocks.branch:id,code,name');
+        $product->load('category:id,name,name_en', 'brand:id,name', 'stocks.branch:id,code,name');
 
         $data = $this->present($product, $canSeeCost, null);
         if ($product->tracks_imei) {
@@ -174,7 +174,7 @@ class ProductController extends Controller
         $data = $this->validated($request);
         $result = $products->create($data, $request->user(), $this->branchId($request));
 
-        return $this->created(['product' => $result['product']->load('category:id,name', 'brand:id,name'), 'purchase' => $result['purchase']?->only(['id', 'number'])], 'تمت إضافة المنتج');
+        return $this->created(['product' => $result['product']->load('category:id,name,name_en', 'brand:id,name'), 'purchase' => $result['purchase']?->only(['id', 'number'])], __('تمت إضافة المنتج'));
     }
 
     /** PUT|POST /products/{product} — POST for multipart image; add_quantity (+ imeis) adds stock. */
@@ -184,7 +184,7 @@ class ProductController extends Controller
         $data = $this->validated($request, $product);
         $result = $products->update($product, $data, $request->user(), $this->branchId($request));
 
-        return $this->ok(['product' => $result['product']->load('category:id,name', 'brand:id,name'), 'purchase' => $result['purchase']?->only(['id', 'number'])], 'تم التحديث');
+        return $this->ok(['product' => $result['product']->load('category:id,name,name_en', 'brand:id,name'), 'purchase' => $result['purchase']?->only(['id', 'number'])], __('تم التحديث'));
     }
 
     /** PATCH /products/{product}/status { is_active } — Active: sellable · Inactive: blocked in POS and API, kept everywhere else. */
@@ -194,7 +194,7 @@ class ProductController extends Controller
         $data = $request->validate(['is_active' => 'required|boolean']);
 
         return $this->ok($products->setActive($product, (bool) $data['is_active'], $request->user())->only(['id', 'name', 'is_active']),
-            $data['is_active'] ? 'المنتج شغال الآن' : 'تم إيقاف المنتج');
+            $data['is_active'] ? __('المنتج شغال الآن') : __('تم إيقاف المنتج'));
     }
 
     /** PUT /products/{product}/branch-price { branch_id, sale_price|null } */
@@ -209,12 +209,12 @@ class ProductController extends Controller
             $old = $stock->sale_price;
             $stock->update(['sale_price' => $data['sale_price']]);
             app(\App\Services\PriceHistoryService::class)->record($product, 'branch_price', $old !== null ? (float) $old : (float) $product->sale_price,
-                $data['sale_price'] !== null ? (float) $data['sale_price'] : (float) $product->sale_price, $request->user(), null, (int) $data['branch_id'], 'سعر الفرع');
+                $data['sale_price'] !== null ? (float) $data['sale_price'] : (float) $product->sale_price, $request->user(), null, (int) $data['branch_id'], __('سعر الفرع'));
 
             return $stock;
         });
 
-        return $this->ok($stock, 'تم تحديث سعر الفرع');
+        return $this->ok($stock, __('تم تحديث سعر الفرع'));
     }
 
     /** GET /products/{product}/price-history — cost & price changes (who, when, reference). Cost rows need products.view_cost. */
@@ -227,7 +227,7 @@ class ProductController extends Controller
             ->with('user:id,name', 'branch:id,code,name', 'reference')
             ->latest('id')->limit(200)->get()
             ->map(fn ($h) => [
-                'id' => $h->id, 'field' => $h->field, 'label' => \App\Models\ProductPriceHistory::FIELDS[$h->field] ?? $h->field,
+                'id' => $h->id, 'field' => $h->field, 'label' => __(\App\Models\ProductPriceHistory::FIELDS[$h->field] ?? $h->field),
                 'old_value' => $h->old_value, 'new_value' => $h->new_value,
                 'user' => $h->user?->name, 'branch' => $h->branch?->name, 'notes' => $h->notes, 'created_at' => $h->created_at,
                 'reference' => $h->reference ? ['type' => class_basename($h->reference_type), 'id' => $h->reference_id, 'number' => $h->reference->number ?? null] : null,
@@ -240,11 +240,11 @@ class ProductController extends Controller
     {
         app(LicenseGuard::class)->require('inventory');
         if (BranchStock::query()->where('product_id', $product->id)->where('quantity', '>', 0)->exists()) {
-            throw new BusinessException('لا يمكن حذف منتج له مخزون', 'product_has_stock');
+            throw new BusinessException(__('لا يمكن حذف منتج له مخزون'), 'product_has_stock');
         }
         $product->delete();
 
-        return $this->ok(null, 'تم حذف المنتج');
+        return $this->ok(null, __('تم حذف المنتج'));
     }
 
     protected function validated(Request $request, ?Product $product = null): array
@@ -252,6 +252,7 @@ class ProductController extends Controller
         $req = $product ? 'sometimes' : 'required';
         $data = $request->validate([
             'name' => "{$req}|string|max:255",
+            'name_en' => 'nullable|string|max:255',
             'category_id' => 'nullable|exists:categories,id',
             'brand_id' => 'nullable|exists:brands,id',
             'sku' => ['nullable', 'string', 'max:64', Rule::unique('products')->ignore($product?->id)],
@@ -266,6 +267,7 @@ class ProductController extends Controller
             'warranty_type' => 'nullable|required_with:warranty_period|in:'.implode(',', Product::WARRANTY_TYPES),
             'alert_quantity' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
+            'description_en' => 'nullable|string',
             'is_active' => 'boolean',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:4096',
             'media_file_id' => 'nullable|integer', // a picture from the media library (folder picker)
@@ -274,7 +276,7 @@ class ProductController extends Controller
             'imeis' => 'nullable|array|max:1000',
             'imeis.*' => 'string|max:64',
             'supplier_id' => 'nullable|exists:suppliers,id',
-        ], [], ['name' => 'اسم المنتج', 'cost_price' => 'سعر الشراء', 'sale_price' => 'سعر البيع', 'quantity' => 'الكمية', 'barcode' => 'الباركود', 'image' => 'الصورة']);
+        ], [], ['name' => __('اسم المنتج'), 'cost_price' => __('سعر الشراء'), 'sale_price' => __('سعر البيع'), 'quantity' => __('الكمية'), 'barcode' => __('الباركود'), 'image' => __('الصورة')]);
 
         if (array_key_exists('warranty_period', $data) && ! $data['warranty_period']) {
             $data['warranty_unit'] = $data['warranty_type'] = null; // no warranty

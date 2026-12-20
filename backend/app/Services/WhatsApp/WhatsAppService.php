@@ -41,22 +41,22 @@ class WhatsAppService
 
     public function invoiceMessage(SaleInvoice $invoice, ?string $format = null): string
     {
-        $invoice->loadMissing('items.product:id,name', 'branch:id,name', 'customer:id,name');
+        $invoice->loadMissing('items.product:id,name,name_en', 'branch:id,name', 'customer:id,name');
         $cur = config('xpos.currency');
         $lines = $invoice->items->map(fn ($i) => "• {$i->product->name} × ".(float) $i->quantity.' = '.number_format((float) $i->line_total, 3))->implode("\n");
 
-        $msg = "مرحباً {$invoice->customer?->name}\n"
-            ."شكراً لتسوقك من {$invoice->branch->name}\n"
-            ."فاتورة رقم: {$invoice->number}\n"
+        $msg = __('مرحباً :name', ['name' => $invoice->customer?->name])."\n"
+            .__('شكراً لتسوقك من :name', ['name' => $invoice->branch->name])."\n"
+            .__('فاتورة رقم: :number', ['number' => $invoice->number])."\n"
             ."{$lines}\n"
-            .'الإجمالي: '.number_format((float) $invoice->total, 3)." {$cur}\n"
-            .'المدفوع: '.number_format((float) $invoice->paid_amount, 3)." {$cur}\n";
+            .__('الإجمالي: ').number_format((float) $invoice->total, 3)." {$cur}\n"
+            .__('المدفوع: ').number_format((float) $invoice->paid_amount, 3)." {$cur}\n";
 
         if ((float) $invoice->due_amount > 0) {
-            $msg .= 'المتبقي (آجل): '.number_format((float) $invoice->due_amount, 3)." {$cur}\n";
+            $msg .= __('المتبقي (آجل): ').number_format((float) $invoice->due_amount, 3)." {$cur}\n";
         }
 
-        return $msg.'رابط الفاتورة: '.$invoice->publicUrl($format);
+        return $msg.__('رابط الفاتورة: ').$invoice->publicUrl($format);
     }
 
     /** Queue an invoice for sending. */
@@ -65,7 +65,7 @@ class WhatsAppService
     {
         $phone ??= $invoice->customer?->phone;
         if (! $phone) {
-            throw new BusinessException('لا يوجد رقم هاتف للعميل', 'phone_required');
+            throw new BusinessException(__('لا يوجد رقم هاتف للعميل'), 'phone_required');
         }
 
         $message = WhatsappMessage::create([

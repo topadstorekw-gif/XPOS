@@ -38,7 +38,7 @@ class PurchaseController extends Controller
         app(LicenseGuard::class)->require('purchases');
         $this->authorizeBranch($request, $purchase->branch_id);
 
-        return $this->ok($purchase->load('supplier', 'branch:id,code,name', 'user:id,name', 'items.product:id,name,barcode,tracks_imei', 'items.imeis:id,purchase_item_id,imei,imei2,serial,status,branch_id'));
+        return $this->ok($purchase->load('supplier', 'branch:id,code,name', 'user:id,name', 'items.product:id,name,name_en,barcode,tracks_imei', 'items.imeis:id,purchase_item_id,imei,imei2,serial,status,branch_id'));
     }
 
     /** GET /purchases/{id}/attachment — the uploaded supplier invoice (image / PDF), authenticated. */
@@ -104,7 +104,7 @@ class PurchaseController extends Controller
         }
         unset($data['attachment']);
 
-        return $this->created($service->create($data, $request->user()), 'تم حفظ واعتماد فاتورة المشتريات');
+        return $this->created($service->create($data, $request->user()), __('تم حفظ واعتماد فاتورة المشتريات'));
     }
 
     /** POST /purchases/{purchase}/cancel — SENSITIVE */
@@ -114,6 +114,6 @@ class PurchaseController extends Controller
         $this->authorizeBranch($request, $purchase->branch_id);
         $data = $request->validate(['reason' => 'required|string|max:255']);
 
-        return $this->ok($service->cancel($purchase, $request->user(), $data['reason']), 'تم إلغاء الفاتورة');
+        return $this->ok($service->cancel($purchase, $request->user(), $data['reason']), __('تم إلغاء الفاتورة'));
     }
 }

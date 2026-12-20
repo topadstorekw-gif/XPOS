@@ -43,7 +43,7 @@ class CashSessionController extends Controller
     {
         $data = $request->validate(['opening_cash' => 'required|numeric|min:0', 'notes' => 'nullable|string']);
 
-        return $this->created($this->service->open($request->user(), $this->branchId($request), (float) $data['opening_cash'], $data['notes'] ?? null), 'تم فتح الصندوق');
+        return $this->created($this->service->open($request->user(), $this->branchId($request), (float) $data['opening_cash'], $data['notes'] ?? null), __('تم فتح الصندوق'));
     }
 
     public function show(Request $request, CashSession $cashSession)
@@ -58,7 +58,7 @@ class CashSessionController extends Controller
         $this->guard($request, $cashSession);
         $data = $request->validate(['counted_cash' => 'required|numeric|min:0', 'notes' => 'nullable|string']);
 
-        return $this->ok($this->service->close($cashSession, (float) $data['counted_cash'], $data['notes'] ?? null), 'تم إغلاق الصندوق');
+        return $this->ok($this->service->close($cashSession, (float) $data['counted_cash'], $data['notes'] ?? null), __('تم إغلاق الصندوق'));
     }
 
     /** POST /cash-sessions/{id}/review { notes? } — manager sign-off */
@@ -67,7 +67,7 @@ class CashSessionController extends Controller
         $this->authorizeBranch($request, $cashSession->branch_id);
         $data = $request->validate(['notes' => 'nullable|string|max:255']);
 
-        return $this->ok($this->service->review($cashSession, $request->user(), $data['notes'] ?? null), 'تمت مراجعة الوردية');
+        return $this->ok($this->service->review($cashSession, $request->user(), $data['notes'] ?? null), __('تمت مراجعة الوردية'));
     }
 
     protected function guard(Request $request, CashSession $session): void
@@ -75,7 +75,7 @@ class CashSessionController extends Controller
         $this->authorizeBranch($request, $session->branch_id);
         $user = $request->user();
         if ($session->user_id !== $user->id && ! $user->hasPermission('cash.view_all')) {
-            throw new BusinessException('هذا الصندوق لمستخدم آخر', 'forbidden', 403);
+            throw new BusinessException(__('هذا الصندوق لمستخدم آخر'), 'forbidden', 403);
         }
     }
 }

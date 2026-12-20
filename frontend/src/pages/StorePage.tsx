@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { getSession } from '../auth/session';
 import { APPS } from '../lib/appModules';
 import { BUILD_ID } from '../lib/freshness';
+import { LangSwitch } from '../components/layout/LangSwitch';
+import { dir, tt } from '../i18n';
 
 /**
  * Public store page at "/" (the system itself is at /login).
@@ -44,46 +46,47 @@ export function StorePage() {
 
   useEffect(() => {
     loadShowcase().then(setSc).catch(() => {});
-    document.title = 'XPOS — نظام نقاط البيع للمحلات والأجهزة';
+    document.title = tt("XPOS — نظام نقاط البيع للمحلات والأجهزة");
   }, []);
 
   const shots = (view === 'app' ? (sc.app ?? []).map((s) => ({ ...s, src: s.image })) : (sc.web ?? []).map((s) => ({ ...s, src: view === 'desktop' ? s.desktop : s.mobile })))
     .filter((s) => s.src);
   const views: [View, string, number][] = [
-    ['desktop', 'الويب · كمبيوتر', (sc.web ?? []).filter((s) => s.desktop).length],
-    ['mobile', 'الويب · جوال', (sc.web ?? []).filter((s) => s.mobile).length],
-    ['app', 'تطبيق آيفون وأندرويد', (sc.app ?? []).length],
+    ['desktop', tt("الويب · كمبيوتر"), (sc.web ?? []).filter((s) => s.desktop).length],
+    ['mobile', tt("الويب · جوال"), (sc.web ?? []).filter((s) => s.mobile).length],
+    ['app', tt("تطبيق آيفون وأندرويد"), (sc.app ?? []).length],
   ];
-  const order = WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('أرغب بطلب نسخة من نظام XPOS')}` : null;
+  const order = WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(tt("أرغب بطلب نسخة من نظام XPOS"))}` : null;
   const shotFor = (route: string) => sc.web?.find((s) => s.id === route.replace(/^\//, ''))?.desktop;
   /** Image URL bound to the current media version (a new publish = a new URL for every image). */
   const media = sc.media_version ?? sc.generated_at ?? '';
   const src = (p: string) => BASE + p + (media ? `${p.includes('?') ? '&' : '?'}v=${encodeURIComponent(media)}` : '');
 
   return (
-    <div className="store" dir="rtl">
+    <div className="store" dir={dir}>
       <header className="store__bar">
         <span className="store__logo">XPOS</span>
         <nav className="store__nav">
-          <a href="#features">المميزات</a>
-          <a href="#screens">الواجهات</a>
-          <a href="#apps">التطبيقات</a>
+          <a href="#features">{tt("المميزات")}</a>
+          <a href="#screens">{tt("الواجهات")}</a>
+          <a href="#apps">{tt("التطبيقات")}</a>
         </nav>
-        <Link to={signedIn ? '/apps' : '/login'} className="btn btn--secondary btn--sm">{signedIn ? 'فتح النظام' : 'دخول النظام'}</Link>
+        <LangSwitch />
+        <Link to={signedIn ? '/apps' : '/login'} className="btn btn--secondary btn--sm">{signedIn ? tt("فتح النظام") : tt("دخول النظام")}</Link>
       </header>
 
       <section className="store__hero">
         <div className="store__hero-text">
-          <h1>نظام نقاط بيع متكامل لمحلات الأجهزة والجوالات</h1>
-          <p>كاشير، مخزون برقم IMEI، فروع، عملاء وموردين، مرتجعات وكفالة، ورديات وتقارير أرباح — على الويب وتطبيق الآيفون والأندرويد بحساب واحد.</p>
+          <h1>{tt("نظام نقاط بيع متكامل لمحلات الأجهزة والجوالات")}</h1>
+          <p>{tt("كاشير، مخزون برقم IMEI، فروع، عملاء وموردين، مرتجعات وكفالة، ورديات وتقارير أرباح — على الويب وتطبيق الآيفون والأندرويد بحساب واحد.")}</p>
           <div className="store__cta">
-            {order && <a className="btn btn--primary store__big" href={order} target="_blank" rel="noreferrer">اطلب نسختك</a>}
-            <Link className={`btn ${order ? 'btn--secondary' : 'btn--primary'} store__big`} to="/login">جرّب النسخة التجريبية</Link>
+            {order && <a className="btn btn--primary store__big" href={order} target="_blank" rel="noreferrer">{tt("اطلب نسختك")}</a>}
+            <Link className={`btn ${order ? 'btn--secondary' : 'btn--primary'} store__big`} to="/login">{tt("جرّب النسخة التجريبية")}</Link>
           </div>
           <ul className="store__stats">
-            <li><b>{MODULES.length}</b><span>وحدة</span></li>
-            <li><b>3</b><span>منصات</span></li>
-            <li><b>{sc.version ?? '—'}</b><span>آخر إصدار</span></li>
+            <li><b>{MODULES.length}</b><span>{tt("وحدة")}</span></li>
+            <li><b>3</b><span>{tt("منصات")}</span></li>
+            <li><b>{sc.version ?? '—'}</b><span>{tt("آخر إصدار")}</span></li>
           </ul>
         </div>
         {(sc.web?.[0]?.desktop) && (
@@ -94,8 +97,8 @@ export function StorePage() {
       </section>
 
       <section id="features" className="store__sec">
-        <h2>كل وحدات النظام</h2>
-        <p className="store__sub">تظهر هنا تلقائياً كل وحدة موجودة في النظام الحالي.</p>
+        <h2>{tt("كل وحدات النظام")}</h2>
+        <p className="store__sub">{tt("تظهر هنا تلقائياً كل وحدة موجودة في النظام الحالي.")}</p>
         <div className="store__mods">
           {MODULES.map((a) => {
             const img = shotFor(a.to);
@@ -112,14 +115,14 @@ export function StorePage() {
       </section>
 
       <section id="screens" className="store__sec">
-        <h2>شكل النظام الحالي</h2>
-        <p className="store__sub">صور حقيقية تُلتقط تلقائياً من آخر إصدار{sc.generated_at ? ` (${new Date(sc.generated_at).toLocaleDateString('en-GB')})` : ''}.</p>
+        <h2>{tt("شكل النظام الحالي")}</h2>
+        <p className="store__sub">{tt("صور حقيقية تُلتقط تلقائياً من آخر إصدار")}{sc.generated_at ? ` (${new Date(sc.generated_at).toLocaleDateString('en-GB')})` : ''}.</p>
         <div className="seg store__tabs" role="tablist">
           {views.filter((v) => v[2] > 0).map(([k, l, n]) => (
             <button key={k} type="button" role="tab" aria-checked={view === k} className="seg__btn" onClick={() => setView(k)}>{l} ({n})</button>
           ))}
         </div>
-        {shots.length === 0 ? <p className="store__sub">لا توجد صور بعد.</p> : (
+        {shots.length === 0 ? <p className="store__sub">{tt("لا توجد صور بعد.")}</p> : (
           <div className={`store__gallery store__gallery--${view}`}>
             {shots.map((s) => (
               <figure key={s.id}>
@@ -132,29 +135,30 @@ export function StorePage() {
       </section>
 
       <section id="apps" className="store__sec store__apps">
-        {sc.app_icon && <img className="store__appicon" src={src(sc.app_icon)} alt="أيقونة تطبيق XPOS" />}
+        {sc.app_icon && <img className="store__appicon" src={src(sc.app_icon)} alt={tt("أيقونة تطبيق XPOS")} />}
         <div>
-          <h2>ويب + آيفون + أندرويد</h2>
+          <h2>{tt("ويب + آيفون + أندرويد")}</h2>
           <ul className="store__list">
-            <li>الويب يعمل على الكمبيوتر والتابلت والجوال بدون تثبيت.</li>
-            <li>تطبيق الجوال: مسح الباركود و IMEI بالكاميرا، تنبيهات المخزون والموردين والورديات، وبطاقة الكفالة.</li>
-            <li>نفس الحساب والصلاحيات في كل المنصات، والبيانات على سيرفرك.</li>
-            <li>نسخ احتياطي يومي، وتحديث النظام من الإعدادات بضغطة.</li>
+            <li>{tt("الويب يعمل على الكمبيوتر والتابلت والجوال بدون تثبيت.")}</li>
+            <li>{tt("تطبيق الجوال: مسح الباركود و IMEI بالكاميرا، تنبيهات المخزون والموردين والورديات، وبطاقة الكفالة.")}</li>
+            <li>{tt("نفس الحساب والصلاحيات في كل المنصات، والبيانات على سيرفرك.")}</li>
+            <li>{tt("نسخ احتياطي يومي، وتحديث النظام من الإعدادات بضغطة.")}</li>
           </ul>
         </div>
       </section>
 
       <section className="store__sec store__final">
-        <h2>جاهز تبدأ؟</h2>
+        <h2>{tt("جاهز تبدأ؟")}</h2>
         <div className="store__cta">
-          {order && <a className="btn btn--primary store__big" href={order} target="_blank" rel="noreferrer">اطلب نسختك</a>}
-          <Link className={`btn ${order ? 'btn--secondary' : 'btn--primary'} store__big`} to="/login">دخول النسخة التجريبية</Link>
+          {order && <a className="btn btn--primary store__big" href={order} target="_blank" rel="noreferrer">{tt("اطلب نسختك")}</a>}
+          <Link className={`btn ${order ? 'btn--secondary' : 'btn--primary'} store__big`} to="/login">{tt("دخول النسخة التجريبية")}</Link>
         </div>
       </section>
 
       <footer className="store__foot" data-media-version={sc.media_version ?? ''} data-build={BUILD_ID}>
+        <LangSwitch tone="light" className="store__footlang" />
         XPOS{sc.version ? ` · ${sc.version}` : ''}
-        {(sc.updated_at || sc.generated_at) && <small> · الصور محدّثة {new Date((sc.updated_at || sc.generated_at)!).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}{sc.media_version ? ` · ${sc.media_version}` : ''}</small>}
+        {(sc.updated_at || sc.generated_at) && <small> {tt("· الصور محدّثة")} {new Date((sc.updated_at || sc.generated_at)!).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}{sc.media_version ? ` · ${sc.media_version}` : ''}</small>}
       </footer>
 
       {zoom && (

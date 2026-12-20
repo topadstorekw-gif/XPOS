@@ -18,7 +18,7 @@ class LicenseAdminController extends Controller
     {
         app(LicenseGuard::class)->require('settings');
         if (! $request->user()->isOwner()) {
-            throw new BusinessException('لوحة التراخيص متاحة لمالك النظام فقط', 'owner_only', 403);
+            throw new BusinessException(__('لوحة التراخيص متاحة لمالك النظام فقط'), 'owner_only', 403);
         }
     }
 
@@ -59,14 +59,14 @@ class LicenseAdminController extends Controller
     {
         $this->owner($request);
 
-        return $this->created($admin->create($this->validated($request), $request->user(), $request->ip()), 'تم إنشاء الترخيص');
+        return $this->created($admin->create($this->validated($request), $request->user(), $request->ip()), __('تم إنشاء الترخيص'));
     }
 
     public function update(Request $request, License $license, LicenseAdminService $admin)
     {
         $this->owner($request);
 
-        return $this->ok($admin->update($license, $this->validated($request, true), $request->user(), $request->ip()), 'تم تحديث الترخيص');
+        return $this->ok($admin->update($license, $this->validated($request, true), $request->user(), $request->ip()), __('تم تحديث الترخيص'));
     }
 
     /** PATCH /license-admin/licenses/{id}/status {active, reason?} — Kill-Switch (stop / restore, no data touched) */
@@ -76,7 +76,7 @@ class LicenseAdminController extends Controller
         $data = $request->validate(['active' => 'required|boolean', 'reason' => 'required_if:active,false|nullable|string|max:255']);
         $l = $admin->setStatus($license, $data['active'], $request->user(), $request->ip(), $data['reason'] ?? null);
 
-        return $this->ok($l, $data['active'] ? 'تمت استعادة تشغيل الترخيص' : 'تم إيقاف الترخيص فوراً — تتوقف أنظمة العميل عند الفحص التالي دون المساس بالبيانات');
+        return $this->ok($l, $data['active'] ? __('تمت استعادة تشغيل الترخيص') : __('تم إيقاف الترخيص فوراً — تتوقف أنظمة العميل عند الفحص التالي دون المساس بالبيانات'));
     }
 
     /** POST /license-admin/licenses/{id}/renew {expires_at} */
@@ -85,7 +85,7 @@ class LicenseAdminController extends Controller
         $this->owner($request);
         $data = $request->validate(['expires_at' => 'nullable|date|after:today']);
 
-        return $this->ok($admin->renew($license, $data['expires_at'] ?? null, $request->user(), $request->ip()), 'تم تجديد الترخيص');
+        return $this->ok($admin->renew($license, $data['expires_at'] ?? null, $request->user(), $request->ip()), __('تم تجديد الترخيص'));
     }
 
     /** POST /license-admin/licenses/{id}/regenerate */
@@ -93,7 +93,7 @@ class LicenseAdminController extends Controller
     {
         $this->owner($request);
 
-        return $this->ok($admin->regenerate($license, $request->user(), $request->ip()), 'تم توليد مفتاح جديد — المفتاح القديم لم يعد صالحاً');
+        return $this->ok($admin->regenerate($license, $request->user(), $request->ip()), __('تم توليد مفتاح جديد — المفتاح القديم لم يعد صالحاً'));
     }
 
     /** GET /license-admin/audit?license_id= */

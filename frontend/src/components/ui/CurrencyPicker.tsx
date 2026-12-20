@@ -1,5 +1,6 @@
 import { CURRENCIES, QUICK_CURRENCIES } from '../../data/currencies';
 import { describedBy, Field } from './Field';
+import { tt } from '../../i18n';
 
 interface Props {
   id: string;
@@ -16,11 +17,11 @@ export function CurrencyPicker({ id, value, onChange, error, allowed, className 
   const list = allowed?.length ? CURRENCIES.filter((c) => allowed.includes(c.code)) : CURRENCIES;
   const quick = list.filter((c) => QUICK_CURRENCIES.includes(c.code));
   const selected = list.find((c) => c.code === value);
-  const hint = selected ? `${selected.name} — ${selected.decimals} خانات عشرية` : undefined;
+  const hint = selected ? tt("{0} — {1} خانات عشرية", selected.name, selected.decimals) : undefined;
 
   return (
-    <Field id={id} label="العملة" required hint={hint} error={error} className={className}>
-      <div className="choices" role="radiogroup" aria-label="اختيار سريع للعملة">
+    <Field id={id} label={tt("العملة")} required hint={hint} error={error} className={className}>
+      <div className="choices" role="radiogroup" aria-label={tt("اختيار سريع للعملة")}>
         {quick.map((c) => (
           <button
             key={c.code}
@@ -41,7 +42,7 @@ export function CurrencyPicker({ id, value, onChange, error, allowed, className 
         className="select"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-label="كل العملات"
+        aria-label={tt("كل العملات")}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, error, hint)}
       >

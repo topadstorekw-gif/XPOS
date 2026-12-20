@@ -35,9 +35,9 @@ abstract class Controller
         return response()->json(['success' => true, 'message' => $message, 'data' => $data], $status);
     }
 
-    protected function created(mixed $data = null, ?string $message = 'تم الإنشاء بنجاح'): JsonResponse
+    protected function created(mixed $data = null, ?string $message = null): JsonResponse
     {
-        return $this->ok($data, $message, 201);
+        return $this->ok($data, $message ?? __('تم الإنشاء بنجاح'), 201);
     }
 
     /**
@@ -55,7 +55,7 @@ abstract class Controller
                 if ($user->canAccessBranch((int) $requested)) {
                     return (int) $requested; // one of the user's extra branches
                 }
-                throw new BusinessException('لا تملك صلاحية الوصول لهذا الفرع', 'branch_forbidden', 403);
+                throw new BusinessException(__('لا تملك صلاحية الوصول لهذا الفرع'), 'branch_forbidden', 403);
             }
 
             return (int) $user->branch_id;
@@ -68,7 +68,7 @@ abstract class Controller
             if ($user->branch_id) {
                 return (int) $user->branch_id;
             }
-            throw new BusinessException('يرجى تحديد الفرع branch_id', 'branch_required');
+            throw new BusinessException(__('يرجى تحديد الفرع branch_id'), 'branch_required');
         }
 
         return (int) $requested;
@@ -77,7 +77,7 @@ abstract class Controller
     protected function authorizeBranch(Request $request, ?int $branchId): void
     {
         if (! $request->user()->canAccessBranch($branchId)) {
-            throw new BusinessException('لا تملك صلاحية الوصول لهذا الفرع', 'branch_forbidden', 403);
+            throw new BusinessException(__('لا تملك صلاحية الوصول لهذا الفرع'), 'branch_forbidden', 403);
         }
     }
 

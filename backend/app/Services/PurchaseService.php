@@ -39,7 +39,7 @@ class PurchaseService
             $branch = Branch::findOrFail($data['branch_id']);
             $supplier = Supplier::query()->lockForUpdate()->findOrFail($data['supplier_id']);
             if (! $supplier->is_active) {
-                throw new BusinessException('المورد موقوف — فعّله أولاً', 'supplier_inactive');
+                throw new BusinessException(__('المورد موقوف — فعّله أولاً'), 'supplier_inactive');
             }
             $products = Product::query()->whereIn('id', collect($data['items'])->pluck('product_id'))->get()->keyBy('id');
 
@@ -47,14 +47,14 @@ class PurchaseService
             $allImeis = [];
             $allImeis2 = [];
             foreach ($data['items'] as $i => $item) {
-                $product = $products[$item['product_id']] ?? throw new BusinessException('منتج غير موجود', 'product_not_found');
+                $product = $products[$item['product_id']] ?? throw new BusinessException(__('منتج غير موجود'), 'product_not_found');
                 if ($product->tracks_imei) {
                     $list = $item['imeis'] ?? [];
                     if (count($list) !== (int) $item['quantity'] || (float) $item['quantity'] != (int) $item['quantity']) {
-                        throw new BusinessException("المنتج {$product->name} يتطلب إدخال IMEI لكل قطعة (العدد = الكمية)", 'imei_count_mismatch', 422, ['item' => $i]);
+                        throw new BusinessException(__('المنتج :name يتطلب إدخال IMEI لكل قطعة (العدد = الكمية)', ['name' => $product->name]), 'imei_count_mismatch', 422, ['item' => $i]);
                     }
                     if (count($item['imeis2'] ?? []) > count($list)) {
-                        throw new BusinessException("عدد IMEI2 أكبر من عدد الأجهزة للمنتج {$product->name}", 'imei_count_mismatch', 422, ['item' => $i]);
+                        throw new BusinessException(__('عدد IMEI2 أكبر من عدد الأجهزة للمنتج :name', ['name' => $product->name]), 'imei_count_mismatch', 422, ['item' => $i]);
                     }
                     $allImeis = array_merge($allImeis, $list);
                     $allImeis2 = array_merge($allImeis2, $item['imeis2'] ?? []);
@@ -133,14 +133,14 @@ class PurchaseService
     {
         $this->guard->require('purchases');
         if ($invoice->status === PurchaseInvoice::CANCELLED) {
-            throw new BusinessException('الفاتورة ملغاة بالفعل', 'already_cancelled');
+            throw new BusinessException(__('الفاتورة ملغاة بالفعل'), 'already_cancelled');
         }
 
         return DB::transaction(function () use ($invoice, $user, $reason) {
             $imeis = ProductImei::query()->where('purchase_invoice_id', $invoice->id)->lockForUpdate()->get();
             $moved = $imeis->first(fn ($i) => $i->status !== ProductImei::IN_STOCK || $i->branch_id !== $invoice->branch_id);
             if ($moved) {
-                throw new BusinessException("لا يمكن الإلغاء: IMEI {$moved->imei} تم بيعه أو نقله", 'imei_already_used');
+                throw new BusinessException(__('لا يمكن الإلغاء: IMEI :imei تم بيعه أو نقله', ['imei' => $moved->imei]), 'imei_already_used');
             }
 
             foreach ($invoice->items()->with('product')->get() as $line) {

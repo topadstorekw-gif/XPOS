@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xpos_mobile/core/i18n.dart';
 import 'package:xpos_mobile/core/imei.dart';
 import 'package:xpos_mobile/core/license.dart';
 import 'package:xpos_mobile/core/media_cache.dart';
@@ -87,5 +88,25 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('بياناتك'), findsWidgets);
     license.unlock();
+  });
+
+  testWidgets('English switches texts and direction (LTR), Arabic stays the default', (t) async {
+    expect(I18n.lang, 'ar');
+    expect(tr('التطبيقات'), 'التطبيقات');
+    await t.pumpWidget(XposApp(skipStartup: true, initialSession: _manager));
+    await t.pumpAndSettle();
+    expect(Directionality.of(t.element(find.text('التطبيقات'))), TextDirection.rtl);
+
+    I18n.current.value = 'en';
+    await t.pumpAndSettle();
+    expect(find.text('Apps'), findsOneWidget);
+    expect(find.text('Point of sale'), findsOneWidget);
+    expect(Directionality.of(t.element(find.text('Apps'))), TextDirection.ltr);
+    expect(tr('الكفالة سارية · باقي {0} يوم', [5]), 'Warranty valid · 5 days left');
+    for (final m in modules) {
+      expect(enTexts.containsKey(m.label), isTrue, reason: 'no English label for ${m.id}');
+    }
+    I18n.current.value = 'ar';
+    await t.pumpAndSettle();
   });
 }

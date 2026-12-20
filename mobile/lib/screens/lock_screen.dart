@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/license.dart';
 import '../core/theme.dart';
+import '../core/i18n.dart';
 
 /// Shown on top of everything while the license is locked (HTTP 423).
 /// Operations stop; data on the server and on the device stays untouched.
@@ -48,9 +49,9 @@ class _LockScreen extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.lock, size: 56, color: XTheme.danger),
                 const SizedBox(height: 10),
-                const Text('النظام متوقف مؤقتاً', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                Text(tr('النظام متوقف مؤقتاً'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),
-                Text(_reasons[reason] ?? 'الترخيص غير فعّال', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(tr(_reasons[reason] ?? 'الترخيص غير فعّال'), style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(10),
@@ -59,12 +60,12 @@ class _LockScreen extends StatelessWidget {
                     border: Border.all(color: XTheme.ok, width: 1.5),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Row(children: [
-                    Icon(Icons.verified, color: XTheme.ok),
-                    SizedBox(width: 8),
+                  child: Row(children: [
+                    const Icon(Icons.verified, color: XTheme.ok),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: Text('بياناتك محفوظة بالكامل ولم يُحذف شيء. تواصل مع مزود النظام لإعادة التفعيل.',
-                          style: TextStyle(fontSize: 13)),
+                      child: Text(tr('بياناتك محفوظة بالكامل ولم يُحذف شيء. تواصل مع مزود النظام لإعادة التفعيل.'),
+                          style: const TextStyle(fontSize: 13)),
                     ),
                   ]),
                 ),
@@ -74,7 +75,7 @@ class _LockScreen extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: onRecheck,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('إعادة فحص الترخيص'),
+                    label: Text(tr('إعادة فحص الترخيص')),
                   ),
                 ),
               ]),

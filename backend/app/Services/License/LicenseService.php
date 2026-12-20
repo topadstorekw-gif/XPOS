@@ -47,7 +47,7 @@ class LicenseService
         }
 
         if (! $this->key()) {
-            return $this->resolved = $this->fail('license_missing', 'لم يتم إدخال مفتاح الترخيص');
+            return $this->resolved = $this->fail('license_missing', __('لم يتم إدخال مفتاح الترخيص'));
         }
 
         $cache = $this->readCache();
@@ -129,39 +129,39 @@ class LicenseService
     protected function evaluate(?array $p): array
     {
         if (! $p) {
-            return $this->fail('license_unverified', 'تعذر التحقق من الترخيص، تأكد من اتصال السيرفر بالإنترنت');
+            return $this->fail('license_unverified', __('تعذر التحقق من الترخيص، تأكد من اتصال السيرفر بالإنترنت'));
         }
 
         if (($p['license_key'] ?? null) !== $this->key()) {
-            return $this->fail('license_mismatch', 'مفتاح الترخيص لا يطابق بيانات التحقق', $p);
+            return $this->fail('license_mismatch', __('مفتاح الترخيص لا يطابق بيانات التحقق'), $p);
         }
 
         if (($p['status'] ?? null) !== 'active') {
             $msg = match ($p['status'] ?? null) {
-                'suspended' => 'تم إيقاف الترخيص، يرجى التواصل مع الدعم',
-                'expired' => 'انتهى الاشتراك، يرجى التجديد',
-                'invalid' => 'مفتاح الترخيص غير صحيح',
-                'invalid_domain' => 'الترخيص غير صالح لهذا النطاق',
-                'instance_limit' => 'تم تجاوز عدد التثبيتات المسموح بها لهذا الترخيص',
-                default => 'الترخيص غير فعال',
+                'suspended' => __('تم إيقاف الترخيص، يرجى التواصل مع الدعم'),
+                'expired' => __('انتهى الاشتراك، يرجى التجديد'),
+                'invalid' => __('مفتاح الترخيص غير صحيح'),
+                'invalid_domain' => __('الترخيص غير صالح لهذا النطاق'),
+                'instance_limit' => __('تم تجاوز عدد التثبيتات المسموح بها لهذا الترخيص'),
+                default => __('الترخيص غير فعال'),
             };
 
             return $this->fail('license_'.($p['status'] ?? 'inactive'), $msg, $p);
         }
 
         if (! $this->domainMatches((string) ($p['domain'] ?? ''))) {
-            return $this->fail('license_domain', 'الترخيص غير صالح لهذا النطاق', $p);
+            return $this->fail('license_domain', __('الترخيص غير صالح لهذا النطاق'), $p);
         }
 
         if (! empty($p['expires_at']) && Carbon::parse($p['expires_at'])->isPast()) {
-            return $this->fail('license_expired', 'انتهى الاشتراك، يرجى التجديد', $p);
+            return $this->fail('license_expired', __('انتهى الاشتراك، يرجى التجديد'), $p);
         }
 
         if (empty($p['valid_until']) || Carbon::parse($p['valid_until'])->isPast()) {
-            return $this->fail('license_unverified', 'تعذر التحقق من الترخيص منذ فترة طويلة، تأكد من اتصال السيرفر بالإنترنت', $p);
+            return $this->fail('license_unverified', __('تعذر التحقق من الترخيص منذ فترة طويلة، تأكد من اتصال السيرفر بالإنترنت'), $p);
         }
 
-        return ['valid' => true, 'code' => 'active', 'message' => 'الترخيص فعال', 'payload' => $this->publicPayload($p)];
+        return ['valid' => true, 'code' => 'active', 'message' => __('الترخيص فعال'), 'payload' => $this->publicPayload($p)];
     }
 
     protected function fail(string $code, string $message, ?array $payload = null): array

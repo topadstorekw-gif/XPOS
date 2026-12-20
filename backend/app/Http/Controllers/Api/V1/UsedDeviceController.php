@@ -23,7 +23,7 @@ class UsedDeviceController extends Controller
         $branchId = $this->branchId($request, true);
         $page = $this->filtered($request, $branchId)
             ->when($request->filled('status'), fn ($q) => $this->stateFilter($q, $request->status))
-            ->with('product:id,name,image_path,sale_price,condition', 'imei', 'imei.customer:id,name,phone', 'user:id,name', 'branch:id,code,name')
+            ->with('product:id,name,name_en,image_path,sale_price,condition', 'imei', 'imei.customer:id,name,phone', 'user:id,name', 'branch:id,code,name')
             ->latest('id')->paginate($this->perPage($request));
         $seeCost = $request->user()->hasPermission('products.view_cost');
         $page->getCollection()->transform(fn ($u) => $this->present($u, $seeCost));
@@ -49,7 +49,7 @@ class UsedDeviceController extends Controller
     {
         app(LicenseGuard::class)->require('purchases');
         $this->authorizeBranch($request, $usedDevice->branch_id);
-        $usedDevice->load('product:id,name,image_path,sale_price,condition', 'imei', 'imei.customer:id,name,phone', 'user:id,name', 'branch:id,code,name', 'customer:id,name,phone');
+        $usedDevice->load('product:id,name,name_en,image_path,sale_price,condition', 'imei', 'imei.customer:id,name,phone', 'user:id,name', 'branch:id,code,name', 'customer:id,name,phone');
 
         return $this->ok($this->present($usedDevice, $request->user()->hasPermission('products.view_cost')));
     }
@@ -73,9 +73,9 @@ class UsedDeviceController extends Controller
             'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:6144',
             'media_ids' => 'nullable|array|max:6', // pictures from the media library (folder picker)
             'media_ids.*' => 'integer',
-        ], [], ['name' => 'اسم الجهاز', 'cost' => 'سعر الشراء', 'sale_price' => 'سعر البيع', 'seller_name' => 'اسم العميل البائع', 'photos.*' => 'الصورة']);
+        ], [], ['name' => __('اسم الجهاز'), 'cost' => __('سعر الشراء'), 'sale_price' => __('سعر البيع'), 'seller_name' => __('اسم العميل البائع'), 'photos.*' => __('الصورة')]);
         if (count($request->file('photos', [])) + count($data['media_ids'] ?? []) > 6) {
-            throw new \App\Exceptions\BusinessException('الحد الأقصى 6 صور', 'too_many_photos', 422);
+            throw new \App\Exceptions\BusinessException(__('الحد الأقصى 6 صور'), 'too_many_photos', 422);
         }
         $branchId = $this->branchId($request);
         $paths = [];
@@ -96,7 +96,7 @@ class UsedDeviceController extends Controller
             throw $e;
         }
 
-        return $this->created($this->present($used->load('product', 'imei', 'user:id,name', 'branch:id,code,name'), $request->user()->hasPermission('products.view_cost')), 'تم تسجيل شراء الجهاز المستعمل');
+        return $this->created($this->present($used->load('product', 'imei', 'user:id,name', 'branch:id,code,name'), $request->user()->hasPermission('products.view_cost')), __('تم تسجيل شراء الجهاز المستعمل'));
     }
 
     /** PUT /used-devices/{id} — name, sale price, RAM, source, notes, seller */
@@ -110,7 +110,7 @@ class UsedDeviceController extends Controller
         ]);
         $used = $this->service->update($usedDevice, $data, $request->user());
 
-        return $this->ok($this->present($used->load('product', 'imei', 'user:id,name', 'branch:id,code,name'), $request->user()->hasPermission('products.view_cost')), 'تم الحفظ');
+        return $this->ok($this->present($used->load('product', 'imei', 'user:id,name', 'branch:id,code,name'), $request->user()->hasPermission('products.view_cost')), __('تم الحفظ'));
     }
 
     protected function filtered(Request $request, ?int $branchId)
@@ -121,7 +121,7 @@ class UsedDeviceController extends Controller
         return UsedPurchase::query()
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->whereHas('product', fn ($p) => $p->where('name', 'like', "%{$search}%"))
+                ->whereHas('product', fn ($p) => $p->where('name', 'like', "%{$search}%")->orWhere('name_en', 'like', "%{$search}%"))
                 ->orWhereHas('imei', fn ($i) => $i->where('imei', 'like', "%{$code}%")->orWhere('imei2', 'like', "%{$code}%")->orWhere('serial', 'like', "%{$code}%")
                     ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")))
                 ->orWhere('seller_name', 'like', "%{$search}%")->orWhere('seller_phone', 'like', "%{$search}%")

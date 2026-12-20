@@ -133,17 +133,17 @@ class CustomerProfileService
             ->join('products', 'products.id', '=', 'sale_items.product_id')
             ->where('sale_invoices.customer_id', $customer->id)
             ->where('sale_invoices.status', SaleInvoice::COMPLETED)
-            ->groupBy('sale_items.product_id', 'products.name')
+            ->groupBy('sale_items.product_id', 'products.name', 'products.name_en')
             ->orderByDesc(DB::raw('MAX(sale_invoices.created_at)'))
             ->get([
-                'sale_items.product_id', 'products.name',
+                'sale_items.product_id', 'products.name', 'products.name_en',
                 DB::raw('SUM(sale_items.quantity) as quantity'),
                 DB::raw('SUM(sale_items.line_total) as total'),
                 DB::raw('COUNT(DISTINCT sale_invoices.id) as invoices'),
                 DB::raw('MAX(sale_invoices.created_at) as last_bought_at'),
             ])
             ->map(fn ($r) => [
-                'product_id' => (int) $r->product_id, 'name' => $r->name,
+                'product_id' => (int) $r->product_id, 'name' => \App\Support\Locale::pick($r->name, $r->name_en),
                 'quantity' => (float) $r->quantity, 'total' => Money::round((float) $r->total),
                 'invoices' => (int) $r->invoices, 'last_bought_at' => $r->last_bought_at,
             ])->all();
@@ -159,7 +159,7 @@ class CustomerProfileService
 
         return SaleItem::query()->whereNotNull('product_imei_id')
             ->whereHas('invoice', fn ($q) => $q->where('customer_id', $customer->id))
-            ->with('product:id,name,warranty_period,warranty_unit,warranty_type', 'imei:id,imei,imei2,serial,status,customer_id', 'invoice:id,number,status,created_at,voided_at,branch_id', 'invoice.branch:id,code,name')
+            ->with('product:id,name,name_en,warranty_period,warranty_unit,warranty_type', 'imei:id,imei,imei2,serial,status,customer_id', 'invoice:id,number,status,created_at,voided_at,branch_id', 'invoice.branch:id,code,name')
             ->orderByDesc('id')->get()
             ->map(function (SaleItem $item) use ($customer) {
                 $voided = $item->invoice->status === SaleInvoice::VOIDED;
@@ -191,7 +191,7 @@ class CustomerProfileService
         $this->guard->require('customers');
 
         return $customer->saleInvoices()->where('status', SaleInvoice::VOIDED)
-            ->with('branch:id,code,name', 'voidedBy:id,name', 'items.product:id,name', 'items.imei:id,imei,serial')
+            ->with('branch:id,code,name', 'voidedBy:id,name', 'items.product:id,name,name_en', 'items.imei:id,imei,serial')
             ->orderByDesc('voided_at')->get()
             ->map(function (SaleInvoice $inv) use ($customer) {
                 // the void credits the customer with (total - money refunded at the counter)

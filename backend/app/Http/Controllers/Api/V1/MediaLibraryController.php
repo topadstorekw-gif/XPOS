@@ -45,7 +45,7 @@ class MediaLibraryController extends Controller
         $branchId = $this->writableBranch($request);
         $parent = isset($data['parent_id']) ? $this->folderIn($request, (int) $data['parent_id'], $branchId) : null;
 
-        return $this->created($this->media->createFolder($data['name'], $parent, $branchId, $request->user()), 'تم إنشاء المجلد');
+        return $this->created($this->media->createFolder($data['name'], $parent, $branchId, $request->user()), __('تم إنشاء المجلد'));
     }
 
     /** PATCH /media/folders/{folder} { name } */
@@ -55,7 +55,7 @@ class MediaLibraryController extends Controller
         $this->assertWritable($request, $folder->branch_id);
         $data = $request->validate(['name' => 'required|string|max:60']);
 
-        return $this->ok($this->media->renameFolder($folder, $data['name']), 'تمت إعادة التسمية');
+        return $this->ok($this->media->renameFolder($folder, $data['name']), __('تمت إعادة التسمية'));
     }
 
     /** DELETE /media/folders/{folder} — empty folders only */
@@ -65,7 +65,7 @@ class MediaLibraryController extends Controller
         $this->assertWritable($request, $folder->branch_id);
         $this->media->deleteFolder($folder);
 
-        return $this->ok(null, 'تم حذف المجلد');
+        return $this->ok(null, __('تم حذف المجلد'));
     }
 
     /** POST /media/files (multipart: file, folder_id?, scope?) — Idempotency-Key */
@@ -75,11 +75,11 @@ class MediaLibraryController extends Controller
         $request->validate([
             'file' => 'required|file|mimes:jpg,jpeg,png,webp,pdf|max:'.MediaLibraryService::MAX_KB,
             'folder_id' => 'nullable|integer', 'scope' => 'nullable|in:branch,shared',
-        ], ['file.mimes' => 'المسموح: JPG / PNG / WEBP / PDF', 'file.max' => 'الحد الأقصى 10MB']);
+        ], ['file.mimes' => __('المسموح: JPG / PNG / WEBP / PDF'), 'file.max' => __('الحد الأقصى 10MB')]);
         $branchId = $this->writableBranch($request);
         $folder = $request->filled('folder_id') ? $this->folderIn($request, (int) $request->input('folder_id'), $branchId) : null;
 
-        return $this->created($this->media->present($this->media->upload($request->file('file'), $folder, $branchId, $request->user())), 'تم رفع الملف');
+        return $this->created($this->media->present($this->media->upload($request->file('file'), $folder, $branchId, $request->user())), __('تم رفع الملف'));
     }
 
     /** PATCH /media/files/{file} { name } */
@@ -89,7 +89,7 @@ class MediaLibraryController extends Controller
         $this->assertWritable($request, $file->branch_id);
         $data = $request->validate(['name' => 'required|string|max:100']);
 
-        return $this->ok($this->media->present($this->media->renameFile($file, $data['name'])), 'تمت إعادة التسمية');
+        return $this->ok($this->media->present($this->media->renameFile($file, $data['name'])), __('تمت إعادة التسمية'));
     }
 
     /** DELETE /media/files/{file} — fields that used it keep their own copy */
@@ -99,7 +99,7 @@ class MediaLibraryController extends Controller
         $this->assertWritable($request, $file->branch_id);
         $this->media->deleteFile($file);
 
-        return $this->ok(null, 'تم حذف الملف');
+        return $this->ok(null, __('تم حذف الملف'));
     }
 
     /** GET /media/files/{file}/raw — the file itself (PDFs are private: login + branch) */
@@ -139,7 +139,7 @@ class MediaLibraryController extends Controller
     {
         $this->assertReadable($request, $branchId);
         if ($branchId === null && ! $request->user()->hasPermission('media.shared')) {
-            throw new BusinessException('إدارة المكتبة المشتركة تحتاج صلاحية media.shared', 'forbidden', 403);
+            throw new BusinessException(__('إدارة المكتبة المشتركة تحتاج صلاحية media.shared'), 'forbidden', 403);
         }
     }
 
@@ -147,7 +147,7 @@ class MediaLibraryController extends Controller
     {
         $folder = MediaFolder::query()->find($id);
         if (! $folder || $folder->branch_id !== $branchId) {
-            throw new BusinessException('المجلد غير موجود', 'not_found', 404);
+            throw new BusinessException(__('المجلد غير موجود'), 'not_found', 404);
         }
         $this->assertReadable($request, $folder->branch_id);
 

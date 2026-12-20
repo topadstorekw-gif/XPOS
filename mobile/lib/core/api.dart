@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import 'config.dart';
 import 'license.dart';
+import 'i18n.dart';
 
 class ApiException implements Exception {
   final int status;
@@ -24,6 +25,7 @@ class Api {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
         'X-App-Version': '1.0.0',
+        'Accept-Language': I18n.lang,
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
@@ -48,7 +50,7 @@ class Api {
     try {
       r = await call().timeout(const Duration(seconds: 25));
     } catch (_) {
-      throw ApiException(0, 'network', 'تعذر الاتصال بالخادم. تأكد من الإنترنت');
+      throw ApiException(0, 'network', tr('تعذر الاتصال بالخادم. تأكد من الإنترنت'));
     }
     dynamic body;
     try {
@@ -72,12 +74,12 @@ class Api {
     final text = m['message'];
     if (text is String && text.isNotEmpty) return text;
     return switch (status) {
-      401 => 'انتهت الجلسة، سجّل الدخول من جديد',
-      403 => 'ليس لديك صلاحية لهذه العملية',
-      409 => 'تعارض: البيانات تغيّرت أو العملية تمت مسبقاً',
-      423 => 'النظام متوقف: الترخيص غير فعّال',
-      429 => 'طلبات كثيرة، حاول بعد دقيقة',
-      _ => 'حدث خطأ ($status)',
+      401 => tr('انتهت الجلسة، سجّل الدخول من جديد'),
+      403 => tr('ليس لديك صلاحية لهذه العملية'),
+      409 => tr('تعارض: البيانات تغيّرت أو العملية تمت مسبقاً'),
+      423 => tr('النظام متوقف: الترخيص غير فعّال'),
+      429 => tr('طلبات كثيرة، حاول بعد دقيقة'),
+      _ => tr('حدث خطأ ({0})', [status]),
     };
   }
 }

@@ -1,17 +1,18 @@
 import type { ImeiTrace } from '../../types/products';
 import { ImeiLabelButton } from './ImeiLabelButton';
+import { tt, arrow } from '../../i18n';
 
 export const IMEI_STATUS: Record<string, [string, string]> = {
-  in_stock: ['في المخزون', 'badge--paid'], reserved_transfer: ['محجوز للنقل', 'badge--voided'], reserved_app: ['محجوز لطلب تطبيق', 'badge--voided'],
-  sold: ['مباع', 'badge--partial'], returned_inspect: ['مرتجع تحت الفحص', 'badge--voided'], defective: ['معطوب', 'badge--unpaid'],
-  returned_supplier: ['مرتجع للمورد', 'badge--unpaid'],
+  in_stock: [tt("في المخزون"), 'badge--paid'], reserved_transfer: [tt("محجوز للنقل"), 'badge--voided'], reserved_app: [tt("محجوز لطلب تطبيق"), 'badge--voided'],
+  sold: [tt("مباع"), 'badge--partial'], returned_inspect: [tt("مرتجع تحت الفحص"), 'badge--voided'], defective: [tt("معطوب"), 'badge--unpaid'],
+  returned_supplier: [tt("مرتجع للمورد"), 'badge--unpaid'],
 };
 const EVENTS: Record<string, string> = {
-  purchased: 'دخل بالشراء', sold: 'بيع', sale_voided: 'إلغاء البيع / مرتجع', sale_edited: 'تعديل فاتورة البيع', returned: 'مرتجع',
-  transfer_out: 'نقل خارج', transfer_in: 'استلام نقل', transfer_rejected: 'رفض النقل', adjusted: 'تعديل حالة',
-  returned_supplier: 'أُرجع للمورد', reserved_app: 'حُجز لطلب تطبيق', reservation_accepted: 'قُبل طلب التطبيق', reservation_rejected: 'رُفض طلب التطبيق',
+  purchased: tt("دخل بالشراء"), sold: tt("بيع"), sale_voided: tt("إلغاء البيع / مرتجع"), sale_edited: tt("تعديل فاتورة البيع"), returned: tt("مرتجع"),
+  transfer_out: tt("نقل خارج"), transfer_in: tt("استلام نقل"), transfer_rejected: tt("رفض النقل"), adjusted: tt("تعديل حالة"),
+  returned_supplier: tt("أُرجع للمورد"), reserved_app: tt("حُجز لطلب تطبيق"), reservation_accepted: tt("قُبل طلب التطبيق"), reservation_rejected: tt("رُفض طلب التطبيق"),
 };
-const W_TYPE: Record<string, string> = { agent: 'وكيل', local: 'محلي', store: 'المتجر' };
+const W_TYPE: Record<string, string> = { agent: tt("وكيل"), local: tt("محلي"), store: tt("المتجر") };
 export const fmtD = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString('en-GB') : '—');
 const fmtDT = (s: string) => new Date(s).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -20,10 +21,10 @@ export function ImeiSourceCard({ trace, onDetails }: { trace: ImeiTrace; onDetai
   const s = trace.summary;
   const [label, cls] = IMEI_STATUS[s.status] ?? [s.status, 'badge--voided'];
   return (
-    <section className="isrc" aria-label="مصدر شراء الـ IMEI">
+    <section className="isrc" aria-label={tt("مصدر شراء الـ IMEI")}>
       <div className="isrc__head">
         <div>
-          <span className="isrc__kicker">نتيجة IMEI</span>
+          <span className="isrc__kicker">{tt("نتيجة IMEI")}</span>
           <b className="isrc__imei" dir="ltr">{trace.imei.imei}</b>
           {trace.imei.imei2 && <span className="isrc__imei2 mono" dir="ltr">IMEI2 {trace.imei.imei2}</span>}
           {trace.imei.serial && <span className="isrc__imei2 mono" dir="ltr">S/N {trace.imei.serial}</span>}
@@ -33,36 +34,36 @@ export function ImeiSourceCard({ trace, onDetails }: { trace: ImeiTrace; onDetai
       </div>
       <div className="isrc__grid">
         <div className="isrc__box isrc__box--from">
-          <h3>من وين اشتريناه</h3>
+          <h3>{tt("من وين اشتريناه")}</h3>
           <dl>
-            <div><dt>فاتورة الشراء</dt><dd dir="ltr" className="mono">{s.came_from.purchase?.number ?? '—'}</dd></div>
-            <div><dt>المورد</dt><dd>{s.came_from.supplier ?? '—'}</dd></div>
-            <div><dt>الفرع</dt><dd>{s.came_from.branch ?? '—'}</dd></div>
-            <div><dt>تاريخ الشراء</dt><dd dir="ltr">{fmtD(s.came_from.purchase?.invoice_date ?? s.came_from.date)}</dd></div>
+            <div><dt>{tt("فاتورة الشراء")}</dt><dd dir="ltr" className="mono">{s.came_from.purchase?.number ?? '—'}</dd></div>
+            <div><dt>{tt("المورد")}</dt><dd>{s.came_from.supplier ?? '—'}</dd></div>
+            <div><dt>{tt("الفرع")}</dt><dd>{s.came_from.branch ?? '—'}</dd></div>
+            <div><dt>{tt("تاريخ الشراء")}</dt><dd dir="ltr">{fmtD(s.came_from.purchase?.invoice_date ?? s.came_from.date)}</dd></div>
           </dl>
         </div>
         <div className="isrc__box">
-          <h3>وين راح</h3>
+          <h3>{tt("وين راح")}</h3>
           {s.went_to ? (
             <dl>
-              <div><dt>فاتورة البيع</dt><dd dir="ltr" className="mono">{s.went_to.sale?.number ?? '—'}</dd></div>
-              <div><dt>العميل</dt><dd>{s.went_to.customer ? <>{s.went_to.customer.name} <span dir="ltr">{s.went_to.customer.phone}</span></> : 'عميل نقدي'}</dd></div>
-              <div><dt>الفرع</dt><dd>{s.went_to.branch ?? '—'}</dd></div>
-              <div><dt>تاريخ البيع</dt><dd dir="ltr">{fmtD(s.went_to.date)}</dd></div>
+              <div><dt>{tt("فاتورة البيع")}</dt><dd dir="ltr" className="mono">{s.went_to.sale?.number ?? '—'}</dd></div>
+              <div><dt>{tt("العميل")}</dt><dd>{s.went_to.customer ? <>{s.went_to.customer.name} <span dir="ltr">{s.went_to.customer.phone}</span></> : tt("عميل نقدي")}</dd></div>
+              <div><dt>{tt("الفرع")}</dt><dd>{s.went_to.branch ?? '—'}</dd></div>
+              <div><dt>{tt("تاريخ البيع")}</dt><dd dir="ltr">{fmtD(s.went_to.date)}</dd></div>
             </dl>
-          ) : <p className="muted">لم يُبع — موجود في {s.current_branch?.name ?? '—'}.</p>}
-          {s.last_return && <p className="isrc__ret">آخر مرتجع: <span dir="ltr">{fmtD(s.last_return.date)}</span>{s.last_return.reference && <> · <span dir="ltr">{s.last_return.reference}</span></>}{s.last_return.notes && ` — ${s.last_return.notes}`}</p>}
+          ) : <p className="muted">{tt("لم يُبع — موجود في")} {s.current_branch?.name ?? '—'}.</p>}
+          {s.last_return && <p className="isrc__ret">{tt("آخر مرتجع:")} <span dir="ltr">{fmtD(s.last_return.date)}</span>{s.last_return.reference && <> · <span dir="ltr">{s.last_return.reference}</span></>}{s.last_return.notes && ` — ${s.last_return.notes}`}</p>}
           {s.warranty && (
             <p className={`isrc__war${s.warranty.active ? ' is-on' : ''}`}>
-              كفالة {W_TYPE[s.warranty.type]} {s.warranty.period} {s.warranty.unit === 'months' ? 'شهر' : 'يوم'}
-              {s.warranty.until && <> — {s.warranty.active ? 'سارية حتى' : 'انتهت'} <span dir="ltr">{fmtD(s.warranty.until)}</span></>}
+              {tt("كفالة")} {W_TYPE[s.warranty.type]} {s.warranty.period} {s.warranty.unit === 'months' ? tt("شهر") : tt("يوم")}
+              {s.warranty.until && <> — {s.warranty.active ? tt("سارية حتى") : tt("انتهت")} <span dir="ltr">{fmtD(s.warranty.until)}</span></>}
             </p>
           )}
         </div>
       </div>
       <div className="sact">
         <ImeiLabelButton by={{ ids: [trace.imei.id] }} />
-        {onDetails && <button type="button" className="link-btn" onClick={onDetails}>عرض تفاصيل حركة الـ IMEI ({trace.history.length})</button>}
+        {onDetails && <button type="button" className="link-btn" onClick={onDetails}>{tt("عرض تفاصيل حركة الـ IMEI (")}{trace.history.length})</button>}
       </div>
     </section>
   );
@@ -77,9 +78,9 @@ export function ImeiTimeline({ trace }: { trace: ImeiTrace }) {
           <div className="itl__meta">
             {h.reference?.number && <span dir="ltr" className="mono">{h.reference.number}</span>}
             {h.branch && <span>{h.branch.name}</span>}
-            {h.from_branch && h.to_branch && <span>{h.from_branch.name} ← {h.to_branch.name}</span>}
-            {h.customer && <span>العميل: {h.customer.name}</span>}
-            {h.user && <span>بواسطة {h.user.name}</span>}
+            {h.from_branch && h.to_branch && <span>{h.from_branch.name} {arrow} {h.to_branch.name}</span>}
+            {h.customer && <span>{tt("العميل:")} {h.customer.name}</span>}
+            {h.user && <span>{tt("بواسطة")} {h.user.name}</span>}
           </div>
           {h.notes && <p className="muted">{h.notes}</p>}
         </li>

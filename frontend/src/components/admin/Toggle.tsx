@@ -1,5 +1,6 @@
+import { tt } from '../../i18n';
 /** Shared on/off switch (شغال / موقوف) with the same look as the products switch. */
-export function Toggle({ on, label, onChange, disabled, onText = 'شغال', offText = 'موقوف' }: {
+export function Toggle({ on, label, onChange, disabled, onText = tt("شغال"), offText = tt("موقوف") }: {
   on: boolean; label: string; onChange: () => void; disabled?: boolean; onText?: string; offText?: string;
 }) {
   return (
@@ -11,6 +12,6 @@ export function Toggle({ on, label, onChange, disabled, onText = 'شغال', off
   );
 }
 
-export function StatusBadge({ on, onText = 'شغال', offText = 'موقوف' }: { on: boolean; onText?: string; offText?: string }) {
+export function StatusBadge({ on, onText = tt("شغال"), offText = tt("موقوف") }: { on: boolean; onText?: string; offText?: string }) {
   return <span className={`badge ${on ? 'badge--paid' : 'badge--voided'}`}>{on ? onText : offText}</span>;
 }

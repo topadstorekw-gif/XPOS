@@ -61,18 +61,18 @@ class SetupController extends Controller
             'password' => 'required|string|min:8|max:100|confirmed',
             'license_key' => 'nullable|string|max:64',
         ], [
-            'phone.regex' => 'رقم الهاتف غير صحيح',
+            'phone.regex' => __('رقم الهاتف غير صحيح'),
         ]);
 
         // One setup at a time, and never twice
         $lock = Cache::lock('xpos:setup', 30);
         if (! $lock->get()) {
-            throw new BusinessException('عملية التهيئة قيد التنفيذ، حاول بعد قليل', 'setup_in_progress', 409);
+            throw new BusinessException(__('عملية التهيئة قيد التنفيذ، حاول بعد قليل'), 'setup_in_progress', 409);
         }
 
         try {
             if (User::query()->exists()) {
-                throw new BusinessException('تمت تهيئة النظام مسبقاً، يرجى تسجيل الدخول', 'setup_completed', 409);
+                throw new BusinessException(__('تمت تهيئة النظام مسبقاً، يرجى تسجيل الدخول'), 'setup_completed', 409);
             }
 
             $this->activateLicense($license, $data['license_key'] ?? null);
@@ -93,7 +93,7 @@ class SetupController extends Controller
                 ]);
 
                 $branch = Branch::query()->firstOrCreate(['code' => 'B01'], [
-                    'name' => 'الفرع الرئيسي',
+                    'name' => __('الفرع الرئيسي'),
                     'phone' => $data['phone'],
                     'address' => $data['address'] ?? null,
                 ]);
@@ -117,7 +117,7 @@ class SetupController extends Controller
         return $this->created(array_merge(
             AuthController::issueToken($user, 'setup'),
             ['company' => $this->company()]
-        ), 'تم إنشاء حساب الشركة بنجاح');
+        ), __('تم إنشاء حساب الشركة بنجاح'));
     }
 
     protected function activateLicense(LicenseService $license, ?string $key): void
@@ -128,7 +128,7 @@ class SetupController extends Controller
 
         if (! $license->key()) {
             if (! $key) {
-                throw new BusinessException('يرجى إدخال مفتاح الترخيص', 'license_key_required', 422, ['field' => 'license_key']);
+                throw new BusinessException(__('يرجى إدخال مفتاح الترخيص'), 'license_key_required', 422, ['field' => 'license_key']);
             }
             // Stored before the guard can run (the key IS what unlocks the guard)
             \App\Models\Setting::query()->updateOrCreate(['key' => 'license.key'], ['value' => strtoupper(trim($key))]);

@@ -8,6 +8,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { ScaledDoc } from '../ui/ScaledDoc';
+import { tt } from '../../i18n';
 
 interface Props {
   sale: SaleRow;
@@ -32,20 +33,20 @@ export function InvoicePreviewDialog({ sale, initial = 'a4', canWhatsapp, onWhat
   }, [sale.id, format]);
 
   return (
-    <Dialog title={`فاتورة ${sale.number}`} onClose={onClose} xl
+    <Dialog title={tt("فاتورة {0}", sale.number)} onClose={onClose} xl
       footer={
         <div className="preview__foot">
-          <Button data-autofocus disabled={!html} onClick={() => html && printHtml(html)}>طباعة {format === 'a4' ? 'A4' : '80mm'}</Button>
-          {canWhatsapp && <Button variant="secondary" onClick={onWhatsapp}>إرسال واتساب</Button>}
+          <Button data-autofocus disabled={!html} onClick={() => html && printHtml(html)}>{tt("طباعة")} {format === 'a4' ? 'A4' : '80mm'}</Button>
+          {canWhatsapp && <Button variant="secondary" onClick={onWhatsapp}>{tt("إرسال واتساب")}</Button>}
         </div>
       }>
-      <div className="seg preview__seg" role="radiogroup" aria-label="صيغة الفاتورة">
+      <div className="seg preview__seg" role="radiogroup" aria-label={tt("صيغة الفاتورة")}>
         <button type="button" role="radio" aria-checked={format === 'a4'} className="seg__btn" onClick={() => setFormat('a4')}>A4</button>
-        <button type="button" role="radio" aria-checked={format === '80mm'} className="seg__btn" onClick={() => setFormat('80mm')}>حراري 80mm</button>
+        <button type="button" role="radio" aria-checked={format === '80mm'} className="seg__btn" onClick={() => setFormat('80mm')}>{tt("حراري 80mm")}</button>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       <div className={`preview preview--${format}`} aria-busy={!html}>
-        {html ? <ScaledDoc title={`معاينة الفاتورة ${sale.number}`} html={html} width={format === 'a4' ? 820 : 340} /> : !error && <p className="preview__loading">جارٍ تجهيز الفاتورة…</p>}
+        {html ? <ScaledDoc title={tt("معاينة الفاتورة {0}", sale.number)} html={html} width={format === 'a4' ? 820 : 340} /> : !error && <p className="preview__loading">{tt("جارٍ تجهيز الفاتورة…")}</p>}
       </div>
     </Dialog>
   );

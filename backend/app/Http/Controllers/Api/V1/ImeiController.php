@@ -19,7 +19,7 @@ class ImeiController extends Controller
         $branchId = $this->branchId($request, true);
 
         return $this->ok(ProductImei::query()
-            ->with('product:id,name', 'branch:id,code,name', 'customer:id,name,phone')
+            ->with('product:id,name,name_en', 'branch:id,code,name', 'customer:id,name,phone')
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when($request->filled('product_id'), fn ($q) => $q->where('product_id', $request->product_id))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
@@ -45,7 +45,7 @@ class ImeiController extends Controller
         app(LicenseGuard::class)->require('imei');
 
         return $this->ok(collect(ProductImei::STATUSES)->map(fn ($label, $key) => [
-            'key' => $key, 'label' => $label, 'next' => ProductImei::TRANSITIONS[$key],
+            'key' => $key, 'label' => __($label), 'next' => ProductImei::TRANSITIONS[$key],
         ])->values());
     }
 
@@ -64,19 +64,19 @@ class ImeiController extends Controller
             'copies' => 'nullable|integer|min:1|max:5',
         ]);
         if (empty($data['ids']) && empty($data['purchase_id']) && empty($data['imei'])) {
-            throw new BusinessException('حدد الأجهزة المطلوب طباعة ملصقاتها', 'validation_error', 422);
+            throw new BusinessException(__('حدد الأجهزة المطلوب طباعة ملصقاتها'), 'validation_error', 422);
         }
         $branchId = $this->branchId($request, true);
         $code = ImeiService::clean($data['imei'] ?? null);
 
-        $rows = ProductImei::query()->with('product:id,name,barcode,sku')
+        $rows = ProductImei::query()->with('product:id,name,name_en,barcode,sku')
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
             ->when(! empty($data['ids']), fn ($q) => $q->whereIn('id', $data['ids']))
             ->when(! empty($data['purchase_id']), fn ($q) => $q->where('purchase_invoice_id', $data['purchase_id']))
             ->when($code, fn ($q) => $q->where(fn ($w) => $w->where('imei', $code)->orWhere('imei2', $code)))
             ->orderBy('product_id')->orderBy('id')->limit(500)->get();
         if ($rows->isEmpty()) {
-            throw new BusinessException('لا توجد أجهزة مطابقة في فرعك', 'not_found', 404);
+            throw new BusinessException(__('لا توجد أجهزة مطابقة في فرعك'), 'not_found', 404);
         }
         $copies = (int) ($data['copies'] ?? 1);
         $labels = $rows->flatMap(fn (ProductImei $r) => array_fill(0, $copies, [
@@ -105,7 +105,7 @@ class ImeiController extends Controller
 
         // Sold / reserved / returned to supplier devices change only through their own operation (sale, transfer, return…)
         if (in_array($productImei->status, [ProductImei::SOLD, ProductImei::RESERVED_TRANSFER, ProductImei::RESERVED_APP, ProductImei::RETURNED_SUPPLIER], true)) {
-            throw new BusinessException('لا يمكن تغيير حالة جهاز مباع أو محجوز أو مرتجع للمورد يدوياً', 'imei_state_conflict', 409,
+            throw new BusinessException(__('لا يمكن تغيير حالة جهاز مباع أو محجوز أو مرتجع للمورد يدوياً'), 'imei_state_conflict', 409,
                 ['imei' => $productImei->imei, 'from' => $productImei->status, 'to' => $data['status']]);
         }
 
@@ -124,6 +124,6 @@ class ImeiController extends Controller
         });
         $logger->log('imei.status_changed', $productImei, ['from' => $old, 'to' => $data['status']]);
 
-        return $this->ok($productImei->fresh(), 'تم تحديث الحالة');
+        return $this->ok($productImei->fresh(), __('تم تحديث الحالة'));
     }
 }

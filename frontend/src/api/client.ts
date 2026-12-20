@@ -1,5 +1,7 @@
 import type { ApiFailure, ApiSuccess } from '../types/api';
 import { clearSession, getToken } from '../auth/session';
+import { lang } from '../i18n';
+import { tt } from '../i18n';
 
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api/v1';
 
@@ -57,7 +59,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
 
 /** Same as request() but returns the whole success envelope (paginated lists carry `meta`). */
 export async function requestEnvelope<T>(path: string, { method = 'GET', body, auth = true, signal, idempotencyKey }: RequestOptions = {}): Promise<ApiSuccess<T> & { meta?: unknown }> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': lang };
   const idem = idempotencyKey ?? (method === 'POST' && IDEMPOTENT.some((r) => r.test(path.split('?')[0])) ? newKey() : undefined);
   if (idem) headers['Idempotency-Key'] = idem;
   const isForm = body instanceof FormData; // multipart (image upload): the browser sets the boundary
@@ -73,11 +75,11 @@ export async function requestEnvelope<T>(path: string, { method = 'GET', body, a
       res = await fetch(`${BASE_URL}${path}`, { method, headers, body: body === undefined ? undefined : isForm ? body : JSON.stringify(body), signal });
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
-      if (attempt + 1 >= (idem ? 2 : 1)) throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+      if (attempt + 1 >= (idem ? 2 : 1)) throw new ApiError(tt("تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى"), 0, 'network_error');
       await new Promise((r) => setTimeout(r, 800));
     }
   }
-  if (!res) throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+  if (!res) throw new ApiError(tt("تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى"), 0, 'network_error');
 
   const json = (await res.json().catch(() => null)) as ApiSuccess<T> | ApiFailure | null;
 
@@ -103,9 +105,9 @@ export async function requestHtml(path: string): Promise<string> {
   const token = getToken();
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: 'text/html', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+    res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: 'text/html', 'Accept-Language': lang, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   } catch {
-    throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+    throw new ApiError(tt("تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى"), 0, 'network_error');
   }
   if (res.ok) return res.text();
 
@@ -123,9 +125,9 @@ export async function requestBlob(path: string): Promise<Blob> {
   const token = getToken();
   let res: Response;
   try {
-    res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: '*/*', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+    res = await fetch(`${BASE_URL}${path}`, { headers: { Accept: '*/*', 'Accept-Language': lang, ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
   } catch {
-    throw new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error');
+    throw new ApiError(tt("تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى"), 0, 'network_error');
   }
   if (res.ok) return res.blob();
   const json = (await res.json().catch(() => null)) as ApiFailure | null;
@@ -145,11 +147,12 @@ export function uploadWithProgress<T>(path: string, form: FormData, onProgress: 
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${BASE_URL}${path}`);
     xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Accept-Language', lang);
     xhr.setRequestHeader('Idempotency-Key', idempotencyKey);
     const token = getToken();
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onerror = () => reject(new ApiError('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى', 0, 'network_error'));
+    xhr.onerror = () => reject(new ApiError(tt("تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى"), 0, 'network_error'));
     xhr.onload = () => {
       let json: (ApiSuccess<T> | ApiFailure) | null = null;
       try { json = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
@@ -170,18 +173,18 @@ function toApiError(status: number, json: ApiFailure | null): ApiError {
   }
 
   const fallback: Record<number, string> = {
-    401: 'انتهت الجلسة، يرجى تسجيل الدخول',
-    403: 'ليس لديك صلاحية لتنفيذ هذه العملية',
-    404: 'غير موجود',
-    409: 'تعارض: البيانات تغيّرت أو العملية تمت مسبقاً — حدّث الصفحة',
-    423: 'تم إيقاف النظام: يرجى التحقق من الترخيص أو إعادة ربط الـ API الرسمي',
-    426: 'يجب تحديث التطبيق إلى آخر إصدار',
-    429: 'محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى',
-    500: 'حدث خطأ في الخادم، حاول لاحقاً',
+    401: tt("انتهت الجلسة، يرجى تسجيل الدخول"),
+    403: tt("ليس لديك صلاحية لتنفيذ هذه العملية"),
+    404: tt("غير موجود"),
+    409: tt("تعارض: البيانات تغيّرت أو العملية تمت مسبقاً — حدّث الصفحة"),
+    423: tt("تم إيقاف النظام: يرجى التحقق من الترخيص أو إعادة ربط الـ API الرسمي"),
+    426: tt("يجب تحديث التطبيق إلى آخر إصدار"),
+    429: tt("محاولات كثيرة، انتظر دقيقة ثم حاول مرة أخرى"),
+    500: tt("حدث خطأ في الخادم، حاول لاحقاً"),
   };
 
   return new ApiError(
-    json?.message || fallback[status] || 'حدث خطأ غير متوقع',
+    json?.message || fallback[status] || tt("حدث خطأ غير متوقع"),
     status,
     json?.error_code || (status === 429 ? 'too_many_requests' : 'http_' + status),
     fieldErrors,

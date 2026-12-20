@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { TextField } from '../ui/TextField';
+import { tt } from '../../i18n';
 
 type Form = Record<'name' | 'username' | 'email' | 'phone' | 'password' | 'role_id' | 'branch_id', string>;
 
@@ -26,12 +27,12 @@ export function UserFormDialog({ user, roles, branches, onSaved, onClose }: { us
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: Partial<Form> = {};
-    if (!f.name.trim()) errs.name = 'أدخل الاسم';
-    if (!/^[A-Za-z0-9_.-]{3,50}$/.test(f.username.trim())) errs.username = 'اسم المستخدم: 3 أحرف إنجليزية/أرقام على الأقل';
-    if (!user && f.password.length < 8) errs.password = 'كلمة المرور 8 أحرف على الأقل';
-    if (user && f.password && f.password.length < 8) errs.password = 'كلمة المرور 8 أحرف على الأقل';
-    if (!f.role_id) errs.role_id = 'اختر الدور';
-    if (role && !role.all_branches && !f.branch_id) errs.branch_id = 'هذا الدور يتطلب فرعاً';
+    if (!f.name.trim()) errs.name = tt("أدخل الاسم");
+    if (!/^[A-Za-z0-9_.-]{3,50}$/.test(f.username.trim())) errs.username = tt("اسم المستخدم: 3 أحرف إنجليزية/أرقام على الأقل");
+    if (!user && f.password.length < 8) errs.password = tt("كلمة المرور 8 أحرف على الأقل");
+    if (user && f.password && f.password.length < 8) errs.password = tt("كلمة المرور 8 أحرف على الأقل");
+    if (!f.role_id) errs.role_id = tt("اختر الدور");
+    if (role && !role.all_branches && !f.branch_id) errs.branch_id = tt("هذا الدور يتطلب فرعاً");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const body = {
@@ -44,7 +45,7 @@ export function UserFormDialog({ user, roles, branches, onSaved, onClose }: { us
     setApiError(null);
     try {
       if (user) await usersApi.update(user.id, body); else await usersApi.create(body);
-      onSaved(user ? `تم حفظ بيانات ${body.name}${f.password ? ' وإنهاء جلساته' : ''}` : `تم إضافة المستخدم ${body.name}`);
+      onSaved(user ? tt("تم حفظ بيانات {0}{1}", body.name, f.password ? tt(" وإنهاء جلساته") : '') : tt("تم إضافة المستخدم {0}", body.name));
     } catch (err) {
       const a = err as ApiError;
       if (Object.keys(a.fieldErrors).length) setErrors(a.fieldErrors as Partial<Form>); else setApiError(a.message);
@@ -54,36 +55,36 @@ export function UserFormDialog({ user, roles, branches, onSaved, onClose }: { us
   }
 
   return (
-    <Dialog title={user ? `تعديل ${user.name}` : 'إضافة مستخدم'} onClose={onClose} wide>
+    <Dialog title={user ? tt("تعديل {0}", user.name) : tt("إضافة مستخدم")} onClose={onClose} wide>
       <form className="form" onSubmit={submit} noValidate>
         {apiError && <Alert tone="error">{apiError}</Alert>}
         <div className="row2">
-          <TextField id="u_name" label="الاسم" value={f.name} onChange={set('name')} error={errors.name} required data-autofocus />
-          <TextField id="u_username" label="اسم المستخدم (للدخول)" value={f.username} onChange={set('username')} error={errors.username} required ltr autoComplete="off" />
+          <TextField id="u_name" label={tt("الاسم")} value={f.name} onChange={set('name')} error={errors.name} required data-autofocus />
+          <TextField id="u_username" label={tt("اسم المستخدم (للدخول)")} value={f.username} onChange={set('username')} error={errors.username} required ltr autoComplete="off" />
         </div>
         <div className="row2">
-          <TextField id="u_phone" label="الجوال" value={f.phone} onChange={set('phone')} error={errors.phone} optional ltr type="tel" />
-          <TextField id="u_email" label="البريد الإلكتروني" value={f.email} onChange={set('email')} error={errors.email} optional ltr type="email" />
+          <TextField id="u_phone" label={tt("الجوال")} value={f.phone} onChange={set('phone')} error={errors.phone} optional ltr type="tel" />
+          <TextField id="u_email" label={tt("البريد الإلكتروني")} value={f.email} onChange={set('email')} error={errors.email} optional ltr type="email" />
         </div>
-        <TextField id="u_password" label={user ? 'كلمة مرور جديدة' : 'كلمة المرور'} value={f.password} onChange={set('password')} error={errors.password}
-          required={!user} optional={!!user} ltr type="password" autoComplete="new-password" hint={user ? 'اتركها فارغة للإبقاء على الحالية' : undefined} />
+        <TextField id="u_password" label={user ? tt("كلمة مرور جديدة") : tt("كلمة المرور")} value={f.password} onChange={set('password')} error={errors.password}
+          required={!user} optional={!!user} ltr type="password" autoComplete="new-password" hint={user ? tt("اتركها فارغة للإبقاء على الحالية") : undefined} />
         <div className="row2">
-          <Field id="u_role" label="الدور" required error={errors.role_id}>
+          <Field id="u_role" label={tt("الدور")} required error={errors.role_id}>
             <select id="u_role" className="input" value={f.role_id} onChange={(e) => set('role_id')(e.target.value)}>
-              <option value="">— اختر —</option>
+              <option value="">{tt("— اختر —")}</option>
               {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </Field>
-          <Field id="u_branch" label="الفرع الأساسي" required={!role?.all_branches} error={errors.branch_id}>
+          <Field id="u_branch" label={tt("الفرع الأساسي")} required={!role?.all_branches} error={errors.branch_id}>
             <select id="u_branch" className="input" value={f.branch_id} onChange={(e) => set('branch_id')(e.target.value)}>
               <option value="">—</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </Field>
         </div>
-        {role?.all_branches ? <p className="form__note">هذا الدور يصل إلى جميع الفروع.</p> : branches.length > 1 && (
+        {role?.all_branches ? <p className="form__note">{tt("هذا الدور يصل إلى جميع الفروع.")}</p> : branches.length > 1 && (
           <fieldset className="pset">
-            <legend>فروع إضافية يعمل بها</legend>
+            <legend>{tt("فروع إضافية يعمل بها")}</legend>
             <div className="imeipick">
               {branches.filter((b) => String(b.id) !== f.branch_id).map((b) => (
                 <label key={b.id} className="check">
@@ -94,7 +95,7 @@ export function UserFormDialog({ user, roles, branches, onSaved, onClose }: { us
             </div>
           </fieldset>
         )}
-        <Button type="submit" block loading={busy} loadingText="جارٍ الحفظ…">{user ? 'حفظ' : 'إضافة المستخدم'}</Button>
+        <Button type="submit" block loading={busy} loadingText={tt("جارٍ الحفظ…")}>{user ? tt("حفظ") : tt("إضافة المستخدم")}</Button>
       </form>
     </Dialog>
   );

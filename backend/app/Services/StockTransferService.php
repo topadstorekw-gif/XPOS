@@ -32,14 +32,14 @@ class StockTransferService
     {
         $this->guard->require('transfers');
         if ((int) $data['from_branch_id'] === (int) $data['to_branch_id']) {
-            throw new BusinessException('لا يمكن النقل لنفس الفرع', 'same_branch');
+            throw new BusinessException(__('لا يمكن النقل لنفس الفرع'), 'same_branch');
         }
 
         return DB::transaction(function () use ($data, $user) {
             $from = Branch::findOrFail($data['from_branch_id']);
             $to = Branch::query()->findOrFail($data['to_branch_id']);
             if (! $to->is_active) {
-                throw new BusinessException('الفرع المستلم موقوف — لا يمكن النقل إليه', 'branch_inactive', 409);
+                throw new BusinessException(__('الفرع المستلم موقوف — لا يمكن النقل إليه'), 'branch_inactive', 409);
             }
 
             $transfer = StockTransfer::create([
@@ -55,7 +55,7 @@ class StockTransferService
                 if ($product->tracks_imei) {
                     $imeiRows = $this->imeis->lockAvailable($product->id, $from->id, $item['imeis'] ?? []);
                     if ($imeiRows->isEmpty()) {
-                        throw new BusinessException("يجب تحديد IMEI للمنتج {$product->name}", 'imei_required');
+                        throw new BusinessException(__('يجب تحديد IMEI للمنتج :name', ['name' => $product->name]), 'imei_required');
                     }
                     $qty = $imeiRows->count();
                 } else {
@@ -76,7 +76,7 @@ class StockTransferService
                 }
             }
 
-            return $transfer->load('items.product:id,name', 'items.imeis:id,imei', 'fromBranch:id,name', 'toBranch:id,name');
+            return $transfer->load('items.product:id,name,name_en', 'items.imeis:id,imei', 'fromBranch:id,name', 'toBranch:id,name');
         });
     }
 
@@ -97,7 +97,7 @@ class StockTransferService
         return DB::transaction(function () use ($transfer, $user, $accept, $reason) {
             $transfer = StockTransfer::query()->lockForUpdate()->findOrFail($transfer->id);
             if ($transfer->status !== StockTransfer::PENDING) {
-                throw new BusinessException('تمت معالجة هذا النقل مسبقاً', 'transfer_processed');
+                throw new BusinessException(__('تمت معالجة هذا النقل مسبقاً'), 'transfer_processed');
             }
 
             $targetBranch = $accept ? $transfer->to_branch_id : $transfer->from_branch_id;
@@ -123,7 +123,7 @@ class StockTransferService
             ]);
             $this->logger->change($accept ? 'transfer.received' : 'transfer.rejected', $transfer, ['status' => StockTransfer::PENDING], ['status' => $transfer->status], ['reason' => $reason, 'branch_id' => $transfer->to_branch_id]);
 
-            return $transfer->load('items.product:id,name', 'items.imeis:id,imei,status,branch_id');
+            return $transfer->load('items.product:id,name,name_en', 'items.imeis:id,imei,status,branch_id');
         });
     }
 }

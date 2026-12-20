@@ -24,7 +24,7 @@ class WhatsappController extends Controller
         $message->update(['status' => 'queued']);
         SendWhatsappMessage::dispatch($message->id);
 
-        return $this->ok($message, 'تمت إعادة الإرسال');
+        return $this->ok($message, __('تمت إعادة الإرسال'));
     }
 
     /**

@@ -4,6 +4,7 @@ import { getSession } from '../auth/session';
 import { AppHeader } from '../components/layout/AppHeader';
 import { APPS } from '../lib/appModules';
 import { useBalancedColumns } from '../lib/balancedGrid';
+import { tt } from '../i18n';
 
 
 
@@ -17,9 +18,9 @@ export function AppsPage() {
     <div className="app">
       <AppHeader />
       <main className="launcher">
-        <h1 className="launcher__hello">مرحباً، {session?.user.name}</h1>
+        <h1 className="launcher__hello">{tt("مرحباً،")} {session?.user.name}</h1>
         {apps.length ? (
-          <nav ref={ref} className="launcher__grid" style={{ ['--cols' as string]: cols }} aria-label="التطبيقات">
+          <nav ref={ref} className="launcher__grid" style={{ ['--cols' as string]: cols }} aria-label={tt("التطبيقات")}>
             {apps.map((a) => (
               <Link key={a.to} to={a.to} className="tile">
                 <span className="tile__icon" style={{ background: a.color }}>{a.icon}</span>
@@ -28,7 +29,7 @@ export function AppsPage() {
             ))}
           </nav>
         ) : (
-          <p className="launcher__empty">لا توجد تطبيقات متاحة لصلاحياتك. تواصل مع مدير النظام.</p>
+          <p className="launcher__empty">{tt("لا توجد تطبيقات متاحة لصلاحياتك. تواصل مع مدير النظام.")}</p>
         )}
       </main>
     </div>

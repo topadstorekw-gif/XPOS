@@ -15,7 +15,7 @@ class EnsureUserIsActive
         if ($user && (! $user->is_active || ($user->branch && ! $user->branch->is_active && ! $user->hasAllBranches()))) {
             $user->currentAccessToken()?->delete();
 
-            return response()->json(['success' => false, 'error_code' => 'account_disabled', 'message' => 'الحساب أو الفرع موقوف'], 403);
+            return response()->json(['success' => false, 'error_code' => 'account_disabled', 'message' => __('الحساب أو الفرع موقوف')], 403);
         }
 
         return $next($request);

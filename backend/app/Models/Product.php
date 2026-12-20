@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\Storage;
 
 class Product extends Model
 {
-    use SoftDeletes;
+    use Concerns\HasEnglishText, SoftDeletes;
 
     protected $attributes = ['is_active' => true, 'tracks_imei' => false, 'cost_price' => 0, 'alert_quantity' => 0, 'unit' => 'pcs'];
 
     protected $fillable = [
-        'category_id', 'brand_id', 'name', 'sku', 'barcode', 'image_path', 'unit', 'cost_price', 'sale_price',
-        'min_sale_price', 'tracks_imei', 'condition', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'is_active',
+        'category_id', 'brand_id', 'name', 'name_en', 'sku', 'barcode', 'image_path', 'unit', 'cost_price', 'sale_price',
+        'min_sale_price', 'tracks_imei', 'condition', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'description_en', 'is_active',
     ];
 
     public const WARRANTY_UNITS = ['days', 'months'];
@@ -33,6 +33,27 @@ class Product extends Model
     ];
 
     protected $appends = ['image_url'];
+
+    protected function name(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return $this->englishAware('name');
+    }
+
+    protected function description(): \Illuminate\Database\Eloquent\Casts\Attribute
+    {
+        return $this->englishAware('description');
+    }
+
+    /** Arabic texts as stored (edit forms), next to name_en / description_en. */
+    public function getDescriptionArAttribute(): ?string
+    {
+        return $this->attributes['description'] ?? null;
+    }
+
+    public function toArray()
+    {
+        return parent::toArray() + array_filter(['name_ar' => $this->name_ar, 'description_ar' => $this->description_ar], fn ($v) => $v !== null);
+    }
 
     public function getImageUrlAttribute(): ?string
     {

@@ -22,7 +22,7 @@ class ControlController extends Controller
         ]);
 
         return $this->ok($this->service->issueOverride($request->user(), $data['username'], $data['password'], trim($data['reason']),
-            $this->branchId($request), 'sale_price', (array) ($data['details'] ?? [])), 'تمت موافقة المدير');
+            $this->branchId($request), 'sale_price', (array) ($data['details'] ?? [])), __('تمت موافقة المدير'));
     }
 
     /** POST /cash-sessions/drawer-open { reason } — "No Sale": the drawer opened without an invoice */
@@ -31,7 +31,7 @@ class ControlController extends Controller
         $data = $request->validate(['reason' => 'required|string|min:3|max:255']);
         $open = $this->service->drawerOpen($request->user(), $this->branchId($request), trim($data['reason']));
 
-        return $this->created($open->load('user:id,name', 'branch:id,code,name'), 'تم تسجيل فتح الدرج');
+        return $this->created($open->load('user:id,name', 'branch:id,code,name'), __('تم تسجيل فتح الدرج'));
     }
 
     /** POST /pos/events { type: scanned_item_removed|cart_cleared, product?, product_id?, imei?, quantity? } */

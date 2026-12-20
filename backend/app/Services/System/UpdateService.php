@@ -62,15 +62,15 @@ class UpdateService
         $latest = $this->latest();
         $from = $this->currentVersion();
         if (! version_compare($latest['version'], $from, '>')) {
-            throw new BusinessException('النظام محدّث لآخر نسخة', 'already_latest', 409);
+            throw new BusinessException(__('النظام محدّث لآخر نسخة'), 'already_latest', 409);
         }
         if ($bad = $this->notWritable()) {
-            throw new BusinessException('ملفات النظام غير قابلة للكتابة. نفّذ مرة واحدة: chown -R www:www '.$this->root(), 'update_not_writable', 422, ['paths' => $bad]);
+            throw new BusinessException(__('ملفات النظام غير قابلة للكتابة. نفّذ مرة واحدة: chown -R www:www ').$this->root(), 'update_not_writable', 422, ['paths' => $bad]);
         }
 
         $backup = $this->backups->create($user, 'pre_update');
         if ($backup->status !== 'success') {
-            throw new BusinessException('تعذّر أخذ نسخة احتياطية قبل التحديث: '.$backup->message, 'backup_failed', 500);
+            throw new BusinessException(__('تعذّر أخذ نسخة احتياطية قبل التحديث: ').$backup->message, 'backup_failed', 500);
         }
 
         File::ensureDirectoryExists($this->dir());
@@ -82,12 +82,12 @@ class UpdateService
             $this->download($latest['zip_url'], $zipPath);
             $sum = $latest['sha256'] ?? trim((string) strtok($this->http()->get($latest['sha_url'])->throw()->body(), " \n"));
             if (! hash_equals(strtolower($sum), hash_file('sha256', $zipPath))) {
-                throw new BusinessException('ملف التحديث تالف (البصمة غير مطابقة)', 'update_corrupt', 422);
+                throw new BusinessException(__('ملف التحديث تالف (البصمة غير مطابقة)'), 'update_corrupt', 422);
             }
 
             $zip = new ZipArchive();
             if ($zip->open($zipPath) !== true || ! $zip->extractTo($staging)) {
-                throw new BusinessException('تعذّر فك ملف التحديث', 'update_corrupt', 422);
+                throw new BusinessException(__('تعذّر فك ملف التحديث'), 'update_corrupt', 422);
             }
             $zip->close();
             $src = $this->packageRoot($staging);
@@ -151,14 +151,14 @@ class UpdateService
             try {
                 $r = $this->http()->get("https://github.com/{$repo}/releases/latest/download/latest.json");
             } catch (\Throwable) {
-                throw new BusinessException('تعذّر الاتصال بخادم التحديثات', 'update_unreachable', 503);
+                throw new BusinessException(__('تعذّر الاتصال بخادم التحديثات'), 'update_unreachable', 503);
             }
             if ($r->status() === 404) {
-                throw new BusinessException('لا توجد نسخة منشورة بعد', 'update_none', 404);
+                throw new BusinessException(__('لا توجد نسخة منشورة بعد'), 'update_none', 404);
             }
             $j = $r->successful() ? $r->json() : null;
             if (! is_array($j) || empty($j['version']) || empty($j['zip']) || empty($j['sha256'])) {
-                throw new BusinessException('تعذّر قراءة آخر نسخة من خادم التحديثات', 'update_unreachable', 503);
+                throw new BusinessException(__('تعذّر قراءة آخر نسخة من خادم التحديثات'), 'update_unreachable', 503);
             }
             $v = ltrim((string) $j['version'], 'v');
 
@@ -175,20 +175,20 @@ class UpdateService
         try {
             $r = $this->http()->get("https://api.github.com/repos/{$repo}/releases/latest");
         } catch (\Throwable) {
-            throw new BusinessException('تعذّر الاتصال بخادم التحديثات', 'update_unreachable', 503);
+            throw new BusinessException(__('تعذّر الاتصال بخادم التحديثات'), 'update_unreachable', 503);
         }
         if ($r->status() === 404) {
-            throw new BusinessException('لا توجد نسخة منشورة بعد', 'update_none', 404);
+            throw new BusinessException(__('لا توجد نسخة منشورة بعد'), 'update_none', 404);
         }
         if (! $r->successful()) {
-            throw new BusinessException('تعذّر قراءة آخر نسخة من خادم التحديثات', 'update_unreachable', 503);
+            throw new BusinessException(__('تعذّر قراءة آخر نسخة من خادم التحديثات'), 'update_unreachable', 503);
         }
         $j = $r->json();
         $assets = collect($j['assets'] ?? []);
         $zip = $assets->first(fn ($a) => str_ends_with($a['name'], '-install.zip'));
         $sha = $assets->first(fn ($a) => str_ends_with($a['name'], '-install.zip.sha256'));
         if (! $zip || ! $sha) {
-            throw new BusinessException('النسخة المنشورة ناقصة الملفات', 'update_none', 404);
+            throw new BusinessException(__('النسخة المنشورة ناقصة الملفات'), 'update_none', 404);
         }
 
         return [
@@ -222,7 +222,7 @@ class UpdateService
         $root = count($dirs) === 1 ? $dirs[0] : $staging;
         foreach (['artisan', 'VERSION', 'vendor/autoload.php', 'public/index.php'] as $must) {
             if (! file_exists("$root/$must")) {
-                throw new BusinessException('ملف التحديث غير صالح', 'update_corrupt', 422);
+                throw new BusinessException(__('ملف التحديث غير صالح'), 'update_corrupt', 422);
             }
         }
 
@@ -246,7 +246,7 @@ class UpdateService
             $tmp = $target.'.xpos-new';
             if (! @copy($item->getPathname(), $tmp) || ! @rename($tmp, $target)) {
                 @unlink($tmp);
-                throw new BusinessException("تعذّر نسخ الملف: $rel", 'update_copy_failed', 500);
+                throw new BusinessException(__('تعذّر نسخ الملف: :rel', ['rel' => $rel]), 'update_copy_failed', 500);
             }
             $n++;
         }

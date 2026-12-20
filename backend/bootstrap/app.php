@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Request language (ar / en) before anything can answer, errors included
+        $middleware->prepend(\App\Http\Middleware\SetLocale::class);
+        $middleware->encryptCookies(except: ['xpos_lang']);
         // Global license gate on EVERY api route (public paths are whitelisted inside the middleware)
         $middleware->api(prepend: [\App\Http\Middleware\ForceJsonResponse::class, \App\Http\Middleware\VerifyLicense::class]);
         $middleware->alias([
@@ -53,7 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (AuthenticationException $e, Request $request) {
             if ($request->is('api/*')) {
-                return response()->json(['success' => false, 'error_code' => 'unauthenticated', 'message' => 'يرجى تسجيل الدخول'], 401);
+                return response()->json(['success' => false, 'error_code' => 'unauthenticated', 'message' => __('يرجى تسجيل الدخول')], 401);
             }
         });
 
@@ -61,7 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->is('api/*')) {
                 $model = $e->getPrevious() instanceof ModelNotFoundException ? class_basename($e->getPrevious()->getModel()) : null;
 
-                return response()->json(['success' => false, 'error_code' => 'not_found', 'message' => $model ? "{$model} غير موجود" : 'غير موجود'], 404);
+                return response()->json(['success' => false, 'error_code' => 'not_found', 'message' => $model ? __(':model غير موجود', ['model' => $model]) : __('غير موجود')], 404);
             }
         });
     })->create();

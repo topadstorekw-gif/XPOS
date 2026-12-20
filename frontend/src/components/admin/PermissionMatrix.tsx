@@ -1,9 +1,10 @@
 import type { PermissionDef } from '../../types/admin';
+import { tt } from '../../i18n';
 
 export const GROUPS: Record<string, string> = {
-  sales: 'المبيعات ونقطة البيع', cash: 'الوردية والصندوق', customers: 'العملاء والتحصيل', products: 'المنتجات', used: 'قسم المستعمل', media: 'المجلدات (الصور والملفات)',
-  inventory: 'المخزون والنقل', purchases: 'الموردون والمشتريات', reports: 'التقارير المالية والمصاريف',
-  branches: 'الفروع', users: 'المستخدمون', settings: 'الإعدادات والتراخيص',
+  sales: tt("المبيعات ونقطة البيع"), cash: tt("الوردية والصندوق"), customers: tt("العملاء والتحصيل"), products: tt("المنتجات"), used: tt("قسم المستعمل"), media: tt("المجلدات (الصور والملفات)"),
+  inventory: tt("المخزون والنقل"), purchases: tt("الموردون والمشتريات"), reports: tt("التقارير المالية والمصاريف"),
+  branches: tt("الفروع"), users: tt("المستخدمون"), settings: tt("الإعدادات والتراخيص"),
 };
 const ORDER = Object.keys(GROUPS);
 
@@ -27,8 +28,8 @@ export function PermissionMatrix({ catalogue, isOn, onToggle, isOverridden, cash
               <label key={p.key} className={`pmx__row${isOverridden?.(p.key) ? ' is-over' : ''}${locked ? ' is-locked' : ''}`}>
                 <input type="checkbox" checked={isOn(p.key)} disabled={locked} onChange={(e) => onToggle(p.key, e.target.checked)} />
                 <span>{p.name}</span>
-                {p.is_sensitive && <span className="pmx__tag" title="صلاحية حساسة — لا تُمنح للكاشير">حساسة</span>}
-                {isOverridden?.(p.key) && <span className="pmx__tag pmx__tag--over">مخصّصة</span>}
+                {p.is_sensitive && <span className="pmx__tag" title={tt("صلاحية حساسة — لا تُمنح للكاشير")}>{tt("حساسة")}</span>}
+                {isOverridden?.(p.key) && <span className="pmx__tag pmx__tag--over">{tt("مخصّصة")}</span>}
               </label>
             );
           })}
