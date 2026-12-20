@@ -19,13 +19,16 @@ class ExpenseController extends Controller
     public function index(Request $request)
     {
         app(LicenseGuard::class)->require('reports');
-        $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date']);
+        $request->validate(['from' => 'nullable|date', 'to' => 'nullable|date', 'user_id' => 'nullable|integer|exists:users,id']);
         $branchId = $this->branchId($request, true);
         $q = Expense::query()
             ->when($branchId, fn ($w) => $w->where('branch_id', $branchId))
             ->when($request->filled('from'), fn ($w) => $w->whereDate('expense_date', '>=', $request->from))
             ->when($request->filled('to'), fn ($w) => $w->whereDate('expense_date', '<=', $request->to))
-            ->when($request->filled('category'), fn ($w) => $w->where('category', $request->category));
+            ->when($request->filled('category'), fn ($w) => $w->where('category', $request->category))
+            // one cashier: recorded by them or taken from one of their shifts
+            ->when($request->integer('user_id'), fn ($w, $uid) => $w->where(fn ($x) => $x->where('user_id', $uid)
+                ->orWhereIn('cash_session_id', \App\Models\CashSession::query()->select('id')->where('user_id', $uid))));
 
         $byCategory = (clone $q)->selectRaw('category, SUM(amount) as total, COUNT(*) as count')->groupBy('category')->get()
             ->map(fn ($r) => ['category' => $r->category, 'label' => Expense::CATEGORIES[$r->category] ?? $r->category, 'total' => Money::round((float) $r->total), 'count' => (int) $r->count])

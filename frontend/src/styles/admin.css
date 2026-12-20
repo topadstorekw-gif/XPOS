@@ -63,8 +63,30 @@
 .rbar .field { margin: 0; }
 .rbar > .btn, .rbar__chips, .rbar__grow { grid-column: 1 / -1; }
 @media (min-width: 960px) { .rbar { grid-template-columns: repeat(auto-fit, minmax(160px, auto)); justify-content: start; } .rbar > .btn, .rbar__chips { grid-column: auto; } .rbar__grow { grid-column: auto; min-width: 280px; } }
+.rbar__who { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-2); }
+@media (min-width: 960px) { .rbar__who { grid-column: auto; min-width: 220px; } }
+.rwho { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: var(--fs-md, 1rem); font-weight: 700; }
+.rwho small { color: var(--c-text-2); font-weight: 600; }
 .rcards { display: grid; gap: var(--space-2); grid-template-columns: 1fr; }
-@media (min-width: 720px) { .rcards { grid-template-columns: repeat(3, 1fr); } }
+.rcards--five { grid-template-columns: 1fr 1fr; }
+.rcards--five .rcard { padding: var(--space-3); }
+.rcards--five .rcard b { font-size: 1.2rem; }
+.rcards--five .rcard--net { grid-column: 1 / -1; }
+@media (min-width: 1000px) { .rcards--five { grid-template-columns: repeat(5, 1fr); } .rcards--five .rcard--net { grid-column: auto; } .rcards--five .rcard b { font-size: 1.4rem; } }
+.rsold td small { display: block; color: var(--c-text-2); }
+.rsold__profit { color: #067d62; font-weight: 700; }
+.rsold-wide { display: none; }
+.rsold-list { list-style: none; margin: 0; padding: 0; }
+.rsold-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-3); padding: 10px 0; border-top: 1px solid var(--c-border); }
+.rsold-list li:first-child { border-top: 0; padding-top: 0; }
+.rsold-list small { color: var(--c-text-2); }
+.rsold-list small.rsold__profit, .rsold-list small.due { text-align: end; white-space: nowrap; font-weight: 700; }
+.rsold-list small.rsold__profit { color: #067d62; }
+.rsold-list small.due { color: var(--c-danger); }
+.rsold-list__sales { white-space: nowrap; text-align: end; }
+.rsold-list__total { border-top: 2px solid #0f1111 !important; }
+@media (min-width: 720px) { .rsold-wide { display: block; } .rsold-list { display: none; } }
+@media (min-width: 720px) { .rcards:not(.rcards--five) { grid-template-columns: repeat(3, 1fr); } }
 .rcard { display: flex; flex-direction: column; gap: 2px; padding: var(--space-4); border: 2px solid var(--c-border-strong); border-radius: var(--radius); background: #fff; }
 .rcard span { font-weight: 700; color: var(--c-text-2); }
 .rcard b { font-size: 1.75rem; font-weight: 800; line-height: 1.2; }

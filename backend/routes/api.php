@@ -217,6 +217,8 @@ Route::prefix('v1')->group(function () {
             Route::prefix('reports')->group(function () {
                 Route::get('dashboard', [V1\ReportController::class, 'dashboard'])->middleware('permission:reports.sales');
                 Route::get('profit', [V1\ReportController::class, 'profit'])->middleware('permission:reports.profit');
+                Route::get('profit/products', [V1\ReportController::class, 'productSales'])->middleware('permission:reports.profit');
+                Route::get('cashiers', [V1\ReportController::class, 'cashiers'])->middleware('permission:reports.profit');
                 Route::get('capital', [V1\ReportController::class, 'capital'])->middleware('permission:reports.capital');
                 Route::get('capital/breakdown', [V1\ReportController::class, 'capitalBreakdown'])->middleware('permission:reports.capital');
                 Route::get('payment-methods', [V1\ReportController::class, 'paymentMethods'])->middleware('permission:reports.sales');

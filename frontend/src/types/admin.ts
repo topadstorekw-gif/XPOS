@@ -36,7 +36,15 @@ export interface CapitalRow { id: number | null; name: string; products?: number
 export interface CapitalProduct { id: number; name: string; barcode: string | null; tracks_imei: boolean; category: string | null; brand: string | null; quantity: number; unit_cost: number; total: number }
 export interface CapitalBreakdown { total: number; quantity: number; products: CapitalProduct[]; by_category: CapitalRow[]; by_brand: CapitalRow[] }
 export interface ProfitTotals { invoices: number; gross_sales: number; discounts: number; net_sales: number; cogs: number; gross_profit: number; margin_percent: number; expenses: number; net_profit: number }
-export interface ProfitReport { from: string; to: string; totals: ProfitTotals; branches: ({ branch: { id: number; name: string } | null } & Omit<ProfitTotals, 'expenses' | 'net_profit'>)[] }
+export interface ProfitReport { from: string; to: string; cashier: Ref | null; totals: ProfitTotals; branches: ({ branch: { id: number; name: string } | null } & Omit<ProfitTotals, 'expenses' | 'net_profit'>)[] }
+/** GET /reports/profit/products — products sold (by one cashier or all) */
+export interface ProductSalesReport {
+  from: string; to: string;
+  products: { product: { id: number; name: string; barcode: string | null }; quantity: number; returned_quantity: number; sales: number; cost: number; profit: number }[];
+  totals: { quantity: number; sales: number; cost: number; profit: number };
+}
+/** GET /reports/cashiers — cashier filter options of a branch */
+export interface CashierOption { id: number; name: string; role: string | null; branch: string | null; is_active: boolean }
 export interface PaymentMethodsReport {
   sales_payments: Record<string, number>; collections: Record<string, number>;
   total_cash: number; total_knet: number; deferred_sales: number; deferred_still_due: number; total_collected: number;

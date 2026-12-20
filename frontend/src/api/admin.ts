@@ -2,7 +2,7 @@ import { request, requestEnvelope } from './client';
 import type { Page } from '../types/sales';
 import type {
   BranchPayload, BranchRow, CapitalBreakdown, ExpensePayload, ExpenseRow, ExpenseSummary, LicenseAudit, LicenseOverview, LicensePayload, LicenseRow,
-  PaymentMethodsReport, PermissionDef, ProfitReport, RoleRow, TransferDetail, TransferPayload, TransferRow, UserDetail, UserPayload, UserRow,
+  PaymentMethodsReport, PermissionDef, ProductSalesReport, ProfitReport, CashierOption, RoleRow, TransferDetail, TransferPayload, TransferRow, UserDetail, UserPayload, UserRow,
 } from '../types/admin';
 
 export const qs = (params: Record<string, string | number | undefined | null>) => {
@@ -50,10 +50,13 @@ export const usersApi = {
 
 export const reportsApi = {
   capital: (branchId: string, search: string) => request<CapitalBreakdown>('/reports/capital/breakdown' + qs({ branch_id: branchId, search })),
-  profit: (from: string, to: string, branchId: string) => request<ProfitReport>('/reports/profit' + qs({ from, to, branch_id: branchId })),
-  paymentMethods: (from: string, to: string, branchId: string) => request<PaymentMethodsReport>('/reports/payment-methods' + qs({ from, to, branch_id: branchId })),
-  expenses: async (from: string, to: string, branchId: string, p = 1) => {
-    const e = await requestEnvelope<ExpenseRow[]>('/expenses' + qs({ from, to, branch_id: branchId, page: p, per_page: 50 }));
+  /** userId: one cashier ('' = all) */
+  profit: (from: string, to: string, branchId: string, userId = '') => request<ProfitReport>('/reports/profit' + qs({ from, to, branch_id: branchId, user_id: userId })),
+  productSales: (from: string, to: string, branchId: string, userId = '') => request<ProductSalesReport>('/reports/profit/products' + qs({ from, to, branch_id: branchId, user_id: userId })),
+  cashiers: (branchId: string) => request<CashierOption[]>('/reports/cashiers' + qs({ branch_id: branchId })),
+  paymentMethods: (from: string, to: string, branchId: string, userId = '') => request<PaymentMethodsReport>('/reports/payment-methods' + qs({ from, to, branch_id: branchId, user_id: userId })),
+  expenses: async (from: string, to: string, branchId: string, p = 1, userId = '') => {
+    const e = await requestEnvelope<ExpenseRow[]>('/expenses' + qs({ from, to, branch_id: branchId, user_id: userId, page: p, per_page: 50 }));
     return { data: e.data, meta: e.meta as Meta, summary: (e as unknown as { summary: ExpenseSummary }).summary };
   },
   addExpense: (b: ExpensePayload) => request<ExpenseRow>('/expenses', { method: 'POST', body: b }),

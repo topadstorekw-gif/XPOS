@@ -18,6 +18,14 @@ class ReportController extends Controller
         return [$request->from, $request->to, $this->branchId($request, true)];
     }
 
+    /** ?user_id= : one cashier (the user who issued the invoices / recorded the expenses) */
+    protected function cashierId(Request $request): ?int
+    {
+        $request->validate(['user_id' => 'nullable|integer|exists:users,id']);
+
+        return $request->integer('user_id') ?: null;
+    }
+
     public function dashboard(Request $request)
     {
         return $this->ok($this->reports->dashboard($this->branchId($request, true)));
@@ -25,7 +33,19 @@ class ReportController extends Controller
 
     public function profit(Request $request)
     {
-        return $this->ok($this->reports->profit(...$this->filters($request)));
+        return $this->ok($this->reports->profit(...[...$this->filters($request), $this->cashierId($request)]));
+    }
+
+    /** GET /reports/profit/products?from=&to=&branch_id=&user_id= — products sold: quantity, sales, profit */
+    public function productSales(Request $request)
+    {
+        return $this->ok($this->reports->productSales(...[...$this->filters($request), $this->cashierId($request)]));
+    }
+
+    /** GET /reports/cashiers?branch_id= — cashier filter options of the (accessible) branch */
+    public function cashiers(Request $request)
+    {
+        return $this->ok($this->reports->cashiers($this->branchId($request, true)));
     }
 
     public function capital(Request $request)
@@ -41,7 +61,7 @@ class ReportController extends Controller
 
     public function paymentMethods(Request $request)
     {
-        return $this->ok($this->reports->paymentMethods(...$this->filters($request)));
+        return $this->ok($this->reports->paymentMethods(...[...$this->filters($request), $this->cashierId($request)]));
     }
 
     public function stockMovements(Request $request)

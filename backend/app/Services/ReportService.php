@@ -28,8 +28,24 @@ class ReportService
         ];
     }
 
-    /** Sales, COGS, gross profit — per branch and total. */
-    public function profit(?string $from, ?string $to, ?int $branchId): array
+    /** Invoices of one cashier (the user who issued them). */
+    protected function soldBy(?int $userId)
+    {
+        return SaleInvoice::query()->select('id')->where('user_id', $userId);
+    }
+
+    /** Expenses recorded by the cashier, or taken from one of their shifts (cash drawer). */
+    protected function expensesQuery(Carbon $start, Carbon $end, ?int $branchId, ?int $userId)
+    {
+        return \App\Models\Expense::query()
+            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where(fn ($w) => $w->where('user_id', $userId)
+                ->orWhereIn('cash_session_id', \App\Models\CashSession::query()->select('id')->where('user_id', $userId))));
+    }
+
+    /** Sales, COGS, gross profit — per branch and total. $userId: one cashier only. */
+    public function profit(?string $from, ?string $to, ?int $branchId, ?int $userId = null): array
     {
         $this->guard->require('reports');
         [$start, $end] = $this->range($from, $to);
@@ -38,6 +54,7 @@ class ReportService
             ->where('status', SaleInvoice::COMPLETED)
             ->whereBetween('created_at', [$start, $end])
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->selectRaw('branch_id, COUNT(*) as invoices, SUM(subtotal) as gross_sales, SUM(discount) as discounts, SUM(total) as net_sales, SUM(cost_total) as cogs, SUM(due_amount) as receivables')
             ->groupBy('branch_id')->with('branch:id,code,name')->get()->keyBy('branch_id');
 
@@ -45,6 +62,7 @@ class ReportService
         $returns = \App\Models\SaleReturn::query()
             ->whereBetween('sale_returns.created_at', [$start, $end])
             ->when($branchId, fn ($q) => $q->where('sale_returns.branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->whereIn('sale_returns.sale_invoice_id', $this->soldBy($userId)))
             ->join('sale_return_items', 'sale_return_items.sale_return_id', '=', 'sale_returns.id')
             ->selectRaw("sale_returns.branch_id,
                 SUM(sale_return_items.line_total) as returned,
@@ -86,12 +104,96 @@ class ReportService
         ];
         $totals['margin_percent'] = $totals['net_sales'] > 0 ? round($totals['gross_profit'] / $totals['net_sales'] * 100, 2) : 0;
         // Net profit = gross profit (sales after returns − cost of goods sold) − expenses
-        $totals['expenses'] = Money::round((float) \App\Models\Expense::query()
-            ->whereBetween('expense_date', [$start->toDateString(), $end->toDateString()])
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->sum('amount'));
+        $totals['expenses'] = Money::round((float) $this->expensesQuery($start, $end, $branchId, $userId)->sum('amount'));
         $totals['net_profit'] = Money::round($totals['gross_profit'] - $totals['expenses']);
 
-        return ['from' => $start->toDateString(), 'to' => $end->toDateString(), 'branches' => $rows->values(), 'totals' => $totals];
+        return [
+            'from' => $start->toDateString(), 'to' => $end->toDateString(),
+            'cashier' => $userId ? \App\Models\User::query()->find($userId, ['id', 'name']) : null,
+            'branches' => $rows->values(), 'totals' => $totals,
+        ];
+    }
+
+    /**
+     * Products sold in the period (by one cashier or all): quantity, sales and profit per product.
+     * Invoice discounts are spread over the lines; returns of those invoices are taken off
+     * (their cost comes back only for resellable units) — the same rules as profit().
+     */
+    public function productSales(?string $from, ?string $to, ?int $branchId, ?int $userId = null): array
+    {
+        $this->guard->require('reports');
+        [$start, $end] = $this->range($from, $to);
+
+        $sold = DB::table('sale_items')
+            ->join('sale_invoices', 'sale_invoices.id', '=', 'sale_items.sale_invoice_id')
+            ->where('sale_invoices.status', SaleInvoice::COMPLETED)
+            ->whereBetween('sale_invoices.created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('sale_invoices.branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where('sale_invoices.user_id', $userId))
+            ->groupBy('sale_items.product_id')
+            ->selectRaw('sale_items.product_id, SUM(sale_items.quantity) as qty,
+                SUM(CASE WHEN sale_invoices.subtotal > 0 THEN sale_items.line_total * 1.0 * sale_invoices.total / sale_invoices.subtotal ELSE sale_items.line_total END) as sales,
+                SUM(sale_items.unit_cost * sale_items.quantity) as cost')
+            ->get()->keyBy('product_id');
+
+        $returned = DB::table('sale_return_items')
+            ->join('sale_returns', 'sale_returns.id', '=', 'sale_return_items.sale_return_id')
+            ->whereBetween('sale_returns.created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('sale_returns.branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->whereIn('sale_returns.sale_invoice_id', $this->soldBy($userId)))
+            ->groupBy('sale_return_items.product_id')
+            ->selectRaw("sale_return_items.product_id, SUM(sale_return_items.quantity) as qty, SUM(sale_return_items.line_total) as sales,
+                SUM(CASE WHEN sale_return_items.condition = 'resellable' THEN sale_return_items.unit_cost * sale_return_items.quantity ELSE 0 END) as cost")
+            ->get()->keyBy('product_id');
+
+        $ids = $sold->keys()->merge($returned->keys())->unique();
+        $products = \App\Models\Product::withTrashed()->whereIn('id', $ids)->get(['id', 'name', 'barcode'])->keyBy('id');
+
+        $rows = $ids->map(function ($id) use ($sold, $returned, $products) {
+            $s = $sold->get($id);
+            $r = $returned->get($id);
+            $sales = (float) ($s->sales ?? 0) - (float) ($r->sales ?? 0);
+            $cost = (float) ($s->cost ?? 0) - (float) ($r->cost ?? 0);
+
+            return [
+                'product' => $products->get($id)?->only(['id', 'name', 'barcode']) ?? ['id' => $id, 'name' => '#'.$id, 'barcode' => null],
+                'quantity' => round((float) ($s->qty ?? 0) - (float) ($r->qty ?? 0), 3),
+                'returned_quantity' => round((float) ($r->qty ?? 0), 3),
+                'sales' => Money::round($sales),
+                'cost' => Money::round($cost),
+                'profit' => Money::round($sales - $cost),
+            ];
+        })->sortByDesc('sales')->values();
+
+        return [
+            'from' => $start->toDateString(), 'to' => $end->toDateString(),
+            'products' => $rows,
+            'totals' => [
+                'quantity' => round($rows->sum('quantity'), 3),
+                'sales' => Money::round($rows->sum('sales')),
+                'cost' => Money::round($rows->sum('cost')),
+                'profit' => Money::round($rows->sum('profit')),
+            ],
+        ];
+    }
+
+    /**
+     * Cashier filter options for a branch (null = whole company): everyone who issued invoices there,
+     * plus the branch's active users who can sell.
+     */
+    public function cashiers(?int $branchId): array
+    {
+        $this->guard->require('reports');
+        $sold = SaleInvoice::query()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->distinct()->pluck('user_id');
+
+        $sellers = \App\Models\User::query()->with('role')->where('is_active', true)
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->get()
+            ->filter(fn ($u) => $u->hasPermission('sales.create'))->pluck('id');
+
+        return \App\Models\User::query()->with('role:id,name', 'branch:id,name')->whereIn('id', $sold->merge($sellers)->unique())
+            ->orderBy('name')->get()
+            ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'role' => $u->role?->name, 'branch' => $u->branch?->name, 'is_active' => (bool) $u->is_active])
+            ->values()->all();
     }
 
     /** Inventory valuation at cost and at expected selling price. */
@@ -200,13 +302,14 @@ class ReportService
     }
 
     /** Totals by payment method (cash, knet), deferred, and collections. */
-    public function paymentMethods(?string $from, ?string $to, ?int $branchId): array
+    public function paymentMethods(?string $from, ?string $to, ?int $branchId, ?int $userId = null): array
     {
         $this->guard->require('reports');
         [$start, $end] = $this->range($from, $to);
 
         $base = Payment::query()->whereBetween('created_at', [$start, $end])
-            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId));
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where('user_id', $userId));
 
         $atCounter = (clone $base)->whereNotNull('sale_invoice_id')
             ->selectRaw('method, SUM(amount) as total')->groupBy('method')->pluck('total', 'method');
@@ -216,6 +319,7 @@ class ReportService
         $deferred = SaleInvoice::query()->where('status', SaleInvoice::COMPLETED)
             ->whereBetween('created_at', [$start, $end])
             ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->selectRaw('SUM(total - paid_amount + (SELECT COALESCE(SUM(amount),0) FROM receipt_allocations WHERE receipt_allocations.sale_invoice_id = sale_invoices.id)) as deferred, SUM(due_amount) as still_due')
             ->first();
 

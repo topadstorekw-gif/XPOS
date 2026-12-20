@@ -10,7 +10,7 @@ import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { TextField } from '../components/ui/TextField';
-import type { BranchRow, CapitalBreakdown, ExpenseRow, ExpenseSummary, PaymentMethodsReport, ProfitReport } from '../types/admin';
+import type { BranchRow, CapitalBreakdown, CashierOption, ExpenseRow, ExpenseSummary, PaymentMethodsReport, ProductSalesReport, ProfitReport } from '../types/admin';
 import { isoDate, printHtml } from '../utils/print';
 import { a4Report, escHtml } from '../utils/report';
 
@@ -124,18 +124,36 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
   const [profit, setProfit] = useState<ProfitReport | null>(null);
   const [pm, setPm] = useState<PaymentMethodsReport | null>(null);
   const [exp, setExp] = useState<{ data: ExpenseRow[]; summary: ExpenseSummary } | null>(null);
+  const [sold, setSold] = useState<ProductSalesReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [tick, setTick] = useState(0);
   const canExp = can('expenses.view');
 
+  // Cashier filter: the cashiers of the chosen branch; a new branch starts again from "all cashiers"
+  const [cashiers, setCashiers] = useState<CashierOption[] | null>(null);
+  const [pick, setPick] = useState({ branch: branchId, user: '' });
+  const userId = pick.branch === branchId ? pick.user : '';
+  const cashier = userId ? cashiers?.find((c) => String(c.id) === userId) ?? null : null;
   useEffect(() => {
+    let alive = true;
+    setCashiers(null);
+    reportsApi.cashiers(branchId).then((c) => alive && setCashiers(c)).catch(() => alive && setCashiers([]));
+    return () => { alive = false; };
+  }, [branchId]);
+
+  useEffect(() => {
+    let alive = true;
     setError(null);
-    reportsApi.profit(from, to, branchId).then(setProfit).catch((e) => setError((e as ApiError).message));
-    if (can('reports.sales')) reportsApi.paymentMethods(from, to, branchId).then(setPm).catch(() => setPm(null));
-    if (canExp) reportsApi.expenses(from, to, branchId).then(setExp).catch(() => setExp(null));
-  }, [from, to, branchId, tick, canExp]);
+    setSold(null);
+    reportsApi.profit(from, to, branchId, userId).then((r) => alive && setProfit(r)).catch((e) => alive && setError((e as ApiError).message));
+    reportsApi.productSales(from, to, branchId, userId).then((r) => alive && setSold(r)).catch(() => alive && setSold(null));
+    if (can('reports.sales')) reportsApi.paymentMethods(from, to, branchId, userId).then((r) => alive && setPm(r)).catch(() => alive && setPm(null));
+    if (canExp) reportsApi.expenses(from, to, branchId, 1, userId).then((r) => alive && setExp(r)).catch(() => alive && setExp(null));
+    return () => { alive = false; };
+  }, [from, to, branchId, userId, tick, canExp]);
+  const who = cashier ? `الكاشير: ${cashier.name}` : 'جميع الكاشيرية';
 
   const shortcut = (k: 'today' | 'week' | 'month') => {
     const d = new Date();
@@ -152,11 +170,12 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
 
   function print() {
     if (!t) return;
-    const cards = `<div class="cards"><div class="card"><span>مجموع الأرباح</span><b>${plain(money, t.gross_profit)}</b></div><div class="card"><span>المصاريف</span><b>${plain(money, t.expenses)}</b></div><div class="card"><span>صافي الربح</span><b>${plain(money, t.net_profit)}</b></div></div>`;
+    const cards = `<div class="cards"><div class="card"><span>إجمالي المبيعات</span><b>${plain(money, t.net_sales)}</b></div><div class="card"><span>إجمالي التكلفة</span><b>${plain(money, t.cogs)}</b></div><div class="card"><span>مجموع الأرباح</span><b>${plain(money, t.gross_profit)}</b></div><div class="card"><span>المصاريف</span><b>${plain(money, t.expenses)}</b></div><div class="card"><span>صافي الربح</span><b>${plain(money, t.net_profit)}</b></div></div>`;
     const sales = `<h2>المبيعات</h2><table><tbody><tr><td>صافي المبيعات</td><td class="n">${plain(money, t.net_sales)}</td></tr><tr><td>الخصومات</td><td class="n">${plain(money, t.discounts)}</td></tr><tr><td>تكلفة البضاعة المباعة</td><td class="n">${plain(money, t.cogs)}</td></tr><tr><td>عدد الفواتير</td><td class="n">${t.invoices}</td></tr><tr><td>هامش الربح</td><td class="n">${t.margin_percent}%</td></tr></tbody></table>`;
     const methods = pm ? `<h2>طرق الدفع</h2><table><tbody><tr><td>كاش</td><td class="n">${plain(money, pm.total_cash)}</td></tr><tr><td>كي نت</td><td class="n">${plain(money, pm.total_knet)}</td></tr><tr><td>آجل</td><td class="n">${plain(money, deferred)}</td></tr></tbody></table>` : '';
+    const prods = sold && sold.products.length ? `<h2>المنتجات المباعة</h2><table><thead><tr><th>المنتج</th><th class="n">الكمية</th><th class="n">إجمالي البيع</th><th class="n">الربح</th></tr></thead><tbody>${sold.products.map((r) => `<tr><td>${escHtml(r.product.name)}</td><td class="n">${r.quantity}</td><td class="n">${plain(money, r.sales)}</td><td class="n">${plain(money, r.profit)}</td></tr>`).join('')}</tbody><tfoot><tr><td>الإجمالي</td><td class="n">${sold.totals.quantity}</td><td class="n">${plain(money, sold.totals.sales)}</td><td class="n">${plain(money, sold.totals.profit)}</td></tr></tfoot></table>` : '';
     const ex = exp ? `<h2>قائمة المصاريف</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>الطريقة</th><th class="n">المبلغ</th></tr></thead><tbody>${exp.data.map((e) => `<tr><td class="n">${e.expense_date}</td><td>${escHtml(e.title)}</td><td>${escHtml(exp.summary.categories[e.category] ?? e.category)}</td><td>${METHOD[e.method] ?? e.method}</td><td class="n">${plain(money, e.amount)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="4">الإجمالي</td><td class="n">${plain(money, exp.summary.total)}</td></tr></tfoot></table>` : '';
-    printHtml(a4Report('تقرير الأرباح والمصاريف', `${branchName} · من ${from} إلى ${to}`, cards + sales + methods + ex));
+    printHtml(a4Report('تقرير الأرباح والمصاريف', `${branchName} · ${who} · من ${from} إلى ${to}`, cards + sales + methods + prods + ex));
   }
 
   return (
@@ -164,7 +183,16 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
       <div className="rbar">
         <div className="field"><label className="field__label" htmlFor="p_from">من تاريخ</label><input id="p_from" type="date" className="input" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="field"><label className="field__label" htmlFor="p_to">إلى تاريخ</label><input id="p_to" type="date" className="input" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
-        {branchSel}
+        <div className="rbar__who">
+          {branchSel}
+          <div className="field">
+            <label className="field__label" htmlFor="p_cashier">الكاشير</label>
+            <select id="p_cashier" className="input" value={userId} disabled={!cashiers} onChange={(e) => setPick({ branch: branchId, user: e.target.value })}>
+              <option value="">{cashiers ? 'جميع الكاشيرية' : 'جارٍ التحميل…'}</option>
+              {cashiers?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.role ? ` — ${c.role}` : ''}{!branchId && c.branch ? ` · ${c.branch}` : ''}{c.is_active ? '' : ' (موقوف)'}</option>)}
+            </select>
+          </div>
+        </div>
         <div className="chips rbar__chips">
           <button type="button" className="chip" onClick={() => shortcut('today')}>اليوم</button>
           <button type="button" className="chip" onClick={() => shortcut('week')}>هذا الأسبوع</button>
@@ -175,10 +203,47 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
       {error && <Alert tone="error">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
 
-      <section className="rcards">
-        <div className="rcard rcard--profit"><span>مجموع الأرباح</span><b>{t ? money.format(t.gross_profit) : '—'}</b><small>المبيعات بعد المرتجعات − تكلفة البضاعة</small></div>
-        <div className="rcard rcard--exp"><span>المصاريف</span><b>{t ? money.format(t.expenses) : '—'}</b><small>{exp ? `${exp.data.length} مصروف` : ''}</small></div>
-        <div className={`rcard rcard--net${t && t.net_profit < 0 ? ' is-neg' : ''}`}><span>صافي الربح بعد المصاريف</span><b>{t ? money.format(t.net_profit) : '—'}</b><small>مجموع الأرباح − المصاريف</small></div>
+      <h2 className="rwho">ملخص {cashier ? <>الكاشير: <b>{cashier.name}</b></> : 'جميع الكاشيرية'} <small>{branchName}</small></h2>
+      <section className="rcards rcards--five">
+        <div className="rcard"><span>إجمالي المبيعات</span><b>{t ? money.format(t.net_sales) : '—'}</b><small>{t ? `${t.invoices} فاتورة · بعد الخصم والمرتجعات` : ''}</small></div>
+        <div className="rcard"><span>إجمالي التكلفة</span><b>{t ? money.format(t.cogs) : '—'}</b><small>تكلفة البضاعة المباعة</small></div>
+        <div className="rcard rcard--profit"><span>صافي الأرباح</span><b>{t ? money.format(t.gross_profit) : '—'}</b><small>المبيعات − التكلفة{t ? ` · هامش ${t.margin_percent}%` : ''}</small></div>
+        <div className="rcard rcard--exp"><span>المصاريف</span><b>{t ? money.format(t.expenses) : '—'}</b><small>{exp ? `${exp.data.length} مصروف${cashier ? ' مسجل عليه أو على ورديته' : ''}` : ''}</small></div>
+        <div className={`rcard rcard--net${t && t.net_profit < 0 ? ' is-neg' : ''}`}><span>صافي الربح بعد المصاريف</span><b>{t ? money.format(t.net_profit) : '—'}</b><small>صافي الأرباح − المصاريف</small></div>
+      </section>
+
+      <section className="pbox">
+        <h2 className="pbox__title">المنتجات المباعة <span>{sold?.products.length ?? 0}</span></h2>
+        {!sold ? <p className="preview__loading">جارٍ التحميل…</p> : !sold.products.length ? <p className="muted pbox__empty">لا توجد مبيعات في هذه الفترة.</p> : (<>
+          <div className="tscroll rsold-wide"><table className="stable stable--always rsold">
+            <thead><tr><th>المنتج</th><th className="num">الكمية</th><th className="num">إجمالي البيع</th><th className="num">الربح</th></tr></thead>
+            <tbody>{sold.products.map((r) => (
+              <tr key={r.product.id}>
+                <td><b><bdi>{r.product.name}</bdi></b>{r.returned_quantity > 0 && <small>مرتجع {r.returned_quantity}</small>}</td>
+                <td className="num">{r.quantity}</td>
+                <td className="num">{money.format(r.sales)}</td>
+                <td className={`num${r.profit < 0 ? ' due' : ' rsold__profit'}`}>{money.format(r.profit)}</td>
+              </tr>
+            ))}</tbody>
+            <tfoot><tr><td>الإجمالي</td><td className="num">{sold.totals.quantity}</td><td className="num"><b>{money.format(sold.totals.sales)}</b></td><td className="num"><b>{money.format(sold.totals.profit)}</b></td></tr></tfoot>
+          </table></div>
+          <ul className="rsold-list">
+            {sold.products.map((r) => (
+              <li key={r.product.id}>
+                <b><bdi>{r.product.name}</bdi></b>
+                <b className="rsold-list__sales">{money.format(r.sales)}</b>
+                <small>الكمية <bdi>{r.quantity}</bdi>{r.returned_quantity > 0 && <> · مرتجع <bdi>{r.returned_quantity}</bdi></>}</small>
+                <small className={r.profit < 0 ? 'due' : 'rsold__profit'}>الربح {money.format(r.profit)}</small>
+              </li>
+            ))}
+            <li className="rsold-list__total">
+              <b>الإجمالي · <bdi>{sold.totals.quantity}</bdi> قطعة</b>
+              <b className="rsold-list__sales">{money.format(sold.totals.sales)}</b>
+              <small></small>
+              <small className="rsold__profit">الربح {money.format(sold.totals.profit)}</small>
+            </li>
+          </ul>
+        </>)}
       </section>
 
       <div className="rgrid">
@@ -222,7 +287,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
               <ul className="elist">
                 {exp.data.map((e) => (
                   <li key={e.id} className="eitem">
-                    <div><b>{e.title}</b><small>{exp.summary.categories[e.category] ?? e.category} · {METHOD[e.method] ?? e.method} · {e.branch?.name} · <span dir="ltr">{e.expense_date}</span></small>{e.notes && <small>{e.notes}</small>}</div>
+                    <div><b>{e.title}</b><small>{exp.summary.categories[e.category] ?? e.category} · {METHOD[e.method] ?? e.method} · {e.branch?.name}{e.user ? ` · ${e.user.name}` : ''} · <span dir="ltr">{e.expense_date}</span></small>{e.notes && <small>{e.notes}</small>}</div>
                     <b className="due">{money.format(e.amount)}</b>
                     {can('expenses.manage') && <button type="button" className="btn btn--secondary btn--sm" onClick={() => remove(e)} aria-label={`حذف ${e.title}`}>حذف</button>}
                   </li>
