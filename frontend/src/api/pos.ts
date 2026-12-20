@@ -5,14 +5,17 @@ import type { SaleDetail } from '../types/sales';
 const qs = (params: Record<string, string | number | boolean | undefined>) =>
   '?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
 
+/** The POS sells only the available stock: quantities reserved for repair tickets / app orders are left out. */
+const sellable = (p: Product): Product => (p.available !== undefined ? { ...p, quantity: Math.max(p.available, 0) } : p);
+
 export const posApi = {
   /** Paginated lists: `data` is the page's items (meta is ignored here). */
   /** GET /products?search=&active_only=1&per_page=200 */
-  products: (search: string, signal?: AbortSignal) =>
-    request<Product[]>('/products' + qs({ search, active_only: 1, pos: 1, per_page: 200 }), { signal }),
+  products: (search: string, signal?: AbortSignal, spareParts = false) =>
+    request<Product[]>('/products' + qs({ search, active_only: 1, pos: 1, per_page: 200, spare_part: spareParts ? 1 : undefined }), { signal }).then((r) => r.map(sellable)),
 
   /** GET /products/lookup/{code} — full barcode / IMEI, or the last 4+ digits of an IMEI / serial in stock */
-  lookup: (code: string) => request<LookupResult>(`/products/lookup/${encodeURIComponent(code)}`),
+  lookup: (code: string) => request<LookupResult>(`/products/lookup/${encodeURIComponent(code)}`).then((r) => ('product' in r ? { ...r, product: sellable(r.product) } : r)),
 
   /** GET /imeis?product_id=&status=in_stock&search= — devices of a product in stock (IMEI picker) */
   stockImeis: (productId: number, search: string, signal?: AbortSignal) =>

@@ -38,7 +38,7 @@ Route::prefix('v1')->group(function () {
             Route::get('auth/me', [V1\AuthController::class, 'me']);
             Route::post('auth/logout', [V1\AuthController::class, 'logout']);
             Route::put('auth/password', [V1\AuthController::class, 'changePassword']);
-            Route::post('auth/manager-override', [V1\ControlController::class, 'override'])->middleware(['permission:sales.create', 'throttle:login']);
+            Route::post('auth/manager-override', [V1\ControlController::class, 'override'])->middleware(['permission:sales.create|repairs.parts', 'throttle:login']);
             Route::post('license/refresh', [V1\LicenseController::class, 'refresh']);
 
             // ------------------------------------------------------ branches
@@ -113,6 +113,26 @@ Route::prefix('v1')->group(function () {
 
             Route::post('used-devices', [V1\UsedDeviceController::class, 'store'])->middleware(['permission:used.create', 'idempotent', 'throttle:sensitive']);
             Route::put('used-devices/{usedDevice}', [V1\UsedDeviceController::class, 'update'])->middleware('permission:used.update');
+
+            // ---------------------------------------------- repairs & spare parts (قسم الصيانة)
+            Route::get('repairs', [V1\RepairController::class, 'index'])->middleware(['permission:repairs.view', 'throttle:search']);
+            Route::get('repairs/meta', [V1\RepairController::class, 'meta'])->middleware('permission:repairs.view');
+            Route::get('repairs/scraps', [V1\RepairController::class, 'scraps'])->middleware('permission:repairs.view');
+            Route::post('repairs/scraps/{scrap}/decide', [V1\RepairController::class, 'decideScrap'])->middleware(['permission:repairs.scrap_approve', 'idempotent', 'throttle:sensitive']);
+            Route::get('repairs/{repair}', [V1\RepairController::class, 'show'])->middleware('permission:repairs.view');
+            Route::get('repairs/{repair}/print', [V1\RepairController::class, 'print'])->middleware('permission:repairs.view');
+            Route::post('repairs', [V1\RepairController::class, 'store'])->middleware(['permission:repairs.create', 'idempotent', 'throttle:sensitive']);
+            Route::post('repairs/{repair}', [V1\RepairController::class, 'update'])->middleware('permission:repairs.manage'); // multipart photos
+            Route::put('repairs/{repair}', [V1\RepairController::class, 'update'])->middleware('permission:repairs.manage');
+            Route::post('repairs/{repair}/status', [V1\RepairController::class, 'status'])->middleware('permission:repairs.manage');
+            Route::post('repairs/{repair}/quote', [V1\RepairController::class, 'quote'])->middleware('permission:repairs.manage');
+            Route::post('repairs/{repair}/deposit', [V1\RepairController::class, 'deposit'])->middleware(['permission:repairs.create', 'idempotent', 'throttle:sensitive']);
+            Route::post('repairs/{repair}/parts', [V1\RepairController::class, 'addPart'])->middleware(['permission:repairs.parts', 'idempotent', 'throttle:sensitive']);
+            Route::put('repairs/{repair}/parts/{part}', [V1\RepairController::class, 'updatePart'])->middleware('permission:repairs.price');
+            Route::delete('repairs/{repair}/parts/{part}', [V1\RepairController::class, 'removePart'])->middleware('permission:repairs.parts');
+            Route::post('repairs/{repair}/parts/{part}/scrap', [V1\RepairController::class, 'scrap'])->middleware(['permission:repairs.scrap', 'idempotent', 'throttle:sensitive']);
+            Route::post('repairs/{repair}/deliver', [V1\RepairController::class, 'deliver'])->middleware(['permission:repairs.deliver', 'idempotent', 'throttle:sensitive']);
+            Route::post('repairs/{repair}/cancel', [V1\RepairController::class, 'cancel'])->middleware(['permission:repairs.cancel', 'idempotent', 'throttle:sensitive']);
 
             Route::get('imeis', [V1\ImeiController::class, 'index'])->middleware(['permission:imei.view', 'throttle:search']);
             Route::get('imeis/statuses', [V1\ImeiController::class, 'statuses'])->middleware('permission:imei.view');
@@ -251,6 +271,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('payment-methods', [V1\ReportController::class, 'paymentMethods'])->middleware('permission:reports.sales');
                 Route::get('stock-movements', [V1\ReportController::class, 'stockMovements'])->middleware('permission:reports.inventory');
                 Route::get('imeis', [V1\ReportController::class, 'imeis'])->middleware('permission:reports.inventory');
+                Route::get('repairs', [V1\ReportController::class, 'repairs'])->middleware('permission:reports.profit');
             });
 
             // ---------------------------------------------- expenses

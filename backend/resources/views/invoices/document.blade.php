@@ -3,6 +3,8 @@
   $voided = $invoice->status === 'voided';
   $hasDiscount = (float) $invoice->discount > 0;
   $hasLineDiscount = $invoice->items->contains(fn ($i) => (float) $i->discount > 0);
+  $repair = $invoice->repairTicket;
+  $labor = (float) ($invoice->service_total ?? 0);
 @endphp
 <!DOCTYPE html>
 @php
@@ -119,7 +121,7 @@
     @if ($company['phone'])<p class="r-sub ltr">{{ $company['phone'] }}</p>@endif
   </div>
   @if ($header)<p class="r-extra">{{ $header }}</p>@endif
-  <p class="r-title">{{ __('فاتورة مبيعات') }}</p>
+  <p class="r-title">{{ $repair ? __('فاتورة صيانة') : __('فاتورة مبيعات') }}</p>
   @if ($voided)<p class="voided">{{ __('*** فاتورة ملغاة ***') }}</p>@endif
 
   <div class="kv"><span>{{ __('رقم الفاتورة') }}</span><span class="ltr">{{ $invoice->number }}</span></div>
@@ -131,6 +133,13 @@
     @if ($invoice->customer->phone)<div class="kv"><span>{{ __('الهاتف') }}</span><span class="ltr">{{ $invoice->customer->phone }}</span></div>@endif
   @endif
   @if ($invoice->delivery_address)<div class="kv"><span>{{ __('العنوان') }}</span><span>{{ $invoice->delivery_address }}</span></div>@endif
+  @if ($repair)
+    <div class="kv"><span>{{ __('تذكرة الصيانة') }}</span><span class="ltr">{{ $repair->number }}</span></div>
+    <div class="kv"><span>{{ __('الجهاز') }}</span><span>{{ $repair->device_model }}</span></div>
+    @if ($repair->imei)<span class="imei ltr">IMEI1 {{ $repair->imei }}</span>@endif
+    @if ($repair->imei2)<span class="imei ltr">IMEI2 {{ $repair->imei2 }}</span>@endif
+    @if ($repair->serial)<span class="imei ltr">S/N {{ $repair->serial }}</span>@endif
+  @endif
 
   <hr class="sep sep--solid">
   @foreach ($invoice->items as $item)
@@ -148,8 +157,15 @@
       @endif
       @if (($item->product->condition ?? 'new') === 'used')<div class="item-row"><span>{{ __('جهاز مستعمل') }}</span></div>@endif
       @if ($item->warranty_days)<div class="item-row"><span>{{ __('الضمان') }} {{ $item->warranty_days }} {{ __('يوم') }}</span><span>{{ __('حتى') }} <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span></span></div>@endif
+      @if ($item->warranty_days && $item->warranty_terms && ! $repair)<div class="item-row"><span>{{ __('شروط الضمان:') }} {{ $item->warranty_terms }}</span></div>@endif
     </div>
   @endforeach
+  @if ($labor > 0)
+    <div class="item">
+      <div class="item-name">{{ __('أجور الصيانة') }}</div>
+      <div class="item-row"><span></span><b class="ltr">{{ $money($labor) }}</b></div>
+    </div>
+  @endif
   <hr class="sep sep--solid">
 
   <div class="kv"><span>{{ __('المجموع') }}</span><span class="ltr">{{ $money($invoice->subtotal) }}</span></div>
@@ -166,6 +182,13 @@
   </div>
   @if ((float) $invoice->due_amount > 0)
     <div class="due kv"><span>{{ __('المتبقي (آجل)') }}</span><span class="ltr">{{ $money($invoice->due_amount) }} {{ $currency }}</span></div>
+  @endif
+
+  @if ($repair && $repair->warranty_end)
+    <div class="pay">
+      <div class="kv"><span>{{ __('ضمان الصيانة') }} {{ $repair->warranty_days }} {{ __('يوم') }}</span><span>{{ __('حتى') }} <span class="ltr">{{ $repair->warranty_end->format('Y-m-d') }}</span></span></div>
+      @if ($repair->warranty_terms)<div>{{ __('شروط الضمان:') }} {{ $repair->warranty_terms }}</div>@endif
+    </div>
   @endif
 
   <div class="r-foot">
@@ -220,6 +243,18 @@
           <dt>{{ __('مصدر البيع') }}</dt><dd>{{ $sources[$invoice->source] ?? $invoice->source }}</dd>
         </dl>
       </div>
+      @if ($repair)
+      <div class="box">
+        <h3>{{ __('بيانات الصيانة') }}</h3>
+        <dl>
+          <dt>{{ __('التذكرة') }}</dt><dd class="ltr" style="text-align:{{ $start }}">{{ $repair->number }}</dd>
+          <dt>{{ __('الجهاز') }}</dt><dd>{{ $repair->device_model }}</dd>
+          @if ($repair->imei || $repair->serial)<dt>IMEI / S/N</dt><dd class="ltr" style="text-align:{{ $start }}">{{ collect([$repair->imei, $repair->imei2, $repair->serial])->filter()->implode(' · ') }}</dd>@endif
+          @if ($repair->warranty_end)<dt>{{ __('ضمان الصيانة') }}</dt><dd>{{ $repair->warranty_days }} {{ __('يوم حتى') }} <span class="ltr">{{ $repair->warranty_end->format('Y-m-d') }}</span></dd>@endif
+          @if ($repair->warranty_end && $repair->warranty_terms)<dt>{{ __('شروط الضمان') }}</dt><dd>{{ $repair->warranty_terms }}</dd>@endif
+        </dl>
+      </div>
+      @endif
     </section>
 
     <table class="lines">
@@ -242,6 +277,7 @@
             @endif
             @if (($item->product->condition ?? 'new') === 'used' || $item->warranty_days)
               <div class="meta">@if (($item->product->condition ?? 'new') === 'used'){{ __('جهاز مستعمل') }} @endif @if ($item->warranty_days){{ __('· الضمان') }} {{ $item->warranty_days }} {{ __('يوم حتى') }} <span class="ltr">{{ $item->warranty_until?->format('Y-m-d') }}</span>@endif</div>
+              @if ($item->warranty_days && $item->warranty_terms && ! $repair)<div class="meta">{{ __('شروط الضمان:') }} {{ $item->warranty_terms }}</div>@endif
             @endif
           </td>
           <td class="n ltr">{{ (float) $item->quantity }}</td>
@@ -250,6 +286,16 @@
           <td class="n ltr"><b>{{ $money($item->line_total) }}</b></td>
         </tr>
       @endforeach
+      @if ($labor > 0)
+        <tr>
+          <td class="c">{{ $invoice->items->count() + 1 }}</td>
+          <td><div class="prod">{{ __('أجور الصيانة') }}</div></td>
+          <td class="n ltr">1</td>
+          <td class="n ltr">{{ $money($labor) }}</td>
+          @if ($hasLineDiscount)<td class="n ltr">—</td>@endif
+          <td class="n ltr"><b>{{ $money($labor) }}</b></td>
+        </tr>
+      @endif
       </tbody>
     </table>
 

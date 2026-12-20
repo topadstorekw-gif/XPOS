@@ -135,6 +135,8 @@ function Breakdown({ s, money }: { s: ShiftSummary; money: Money }) {
     [tt("مرتجعات كاش"), b.returns_cash], [tt("مرتجعات كي نت"), b.returns_knet, 'knet'],
     [tt("إلغاء فواتير (استرداد)"), b.voids], [tt("مصاريف الوردية"), b.expenses], [tt("دفعات موردين"), b.supplier_payments],
     [tt("شراء أجهزة مستعملة"), b.used_purchases ?? 0],
+    [tt("عربون صيانة كاش"), b.repair_deposits ?? 0], [tt("عربون صيانة كي نت"), b.repair_deposits_knet ?? 0, 'knet'],
+    [tt("رد عربون صيانة كاش"), b.repair_refunds ?? 0], [tt("رد عربون صيانة كي نت"), b.repair_refunds_knet ?? 0, 'knet'],
   ];
   return (
     <>

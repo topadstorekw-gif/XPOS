@@ -7,6 +7,8 @@ use App\Models\BranchStock;
 use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\ProductImei;
+use App\Models\RepairScrap;
+use App\Models\RepairTicket;
 use App\Models\SaleInvoice;
 use App\Models\StockMovement;
 use App\Support\Money;
@@ -317,6 +319,90 @@ class ReportService
         ];
     }
 
+    /**
+     * قسم الصيانة: delivered tickets (revenue = labor + parts − discount; cost = consumed parts + scrap; net profit) per technician,
+     * direct spare-part sales at the POS, the damaged log and the open tickets.
+     * $userId = the cashier who delivered / sold, $technicianId = the ticket's technician.
+     */
+    public function repairs(?string $from, ?string $to, ?int $branchId, ?int $userId = null, ?int $technicianId = null): array
+    {
+        $this->guard->require('reports');
+        [$start, $end] = $this->range($from, $to);
+
+        $tickets = RepairTicket::query()->where('status', RepairTicket::DELIVERED)
+            ->whereBetween('delivered_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where('delivered_by', $userId))
+            ->when($technicianId, fn ($q) => $q->where('technician_id', $technicianId))
+            ->with('invoice:id,total,subtotal,service_total,discount,cost_total,status', 'technician:id,name')->get()
+            ->filter(fn ($t) => $t->invoice && $t->invoice->status === SaleInvoice::COMPLETED);
+
+        $row = fn ($g) => [
+            'tickets' => $g->count(),
+            'revenue' => Money::round($g->sum(fn ($t) => $t->invoice->total)),
+            'labor' => Money::round($g->sum(fn ($t) => $t->invoice->service_total)),
+            'parts_sales' => Money::round($g->sum(fn ($t) => $t->invoice->subtotal - $t->invoice->service_total)),
+            'discounts' => Money::round($g->sum(fn ($t) => $t->invoice->discount)),
+            'cost' => Money::round($g->sum(fn ($t) => $t->invoice->cost_total)),
+            'profit' => Money::round($g->sum(fn ($t) => $t->invoice->total - $t->invoice->cost_total)),
+        ];
+        $summary = $row($tickets);
+        $summary['avg_ticket'] = $summary['tickets'] ? Money::round($summary['revenue'] / $summary['tickets']) : 0;
+        $byTech = $tickets->groupBy(fn ($t) => (int) $t->technician_id)
+            ->map(fn ($g, $id) => ['technician_id' => $id ?: null, 'name' => $g->first()->technician?->name] + $row($g))
+            ->sortByDesc('profit')->values();
+
+        // direct spare-part sales (POS / app invoices, not repair invoices)
+        $parts = DB::table('sale_items')
+            ->join('sale_invoices', 'sale_invoices.id', '=', 'sale_items.sale_invoice_id')
+            ->join('products', 'products.id', '=', 'sale_items.product_id')
+            ->where('products.is_spare_part', true)->where('sale_invoices.status', SaleInvoice::COMPLETED)->where('sale_invoices.source', '!=', 'repair')
+            ->whereNull('sale_invoices.deleted_at')->whereBetween('sale_invoices.created_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('sale_invoices.branch_id', $branchId))
+            ->when($userId, fn ($q) => $q->where('sale_invoices.user_id', $userId))
+            ->groupBy('sale_items.product_id', 'products.name', 'products.name_en')
+            ->selectRaw('sale_items.product_id, products.name, products.name_en, SUM(sale_items.quantity) as qty, COUNT(DISTINCT sale_invoices.id) as invoices,
+                SUM(CASE WHEN sale_invoices.subtotal > 0 THEN sale_items.line_total * 1.0 * sale_invoices.total / sale_invoices.subtotal ELSE sale_items.line_total END) as sales,
+                SUM(sale_items.unit_cost * sale_items.quantity) as cost')
+            ->get();
+        $partsSummary = [
+            'quantity' => round((float) $parts->sum('qty'), 3), 'sales' => Money::round($parts->sum('sales')),
+            'cost' => Money::round($parts->sum('cost')), 'profit' => Money::round($parts->sum('sales') - $parts->sum('cost')),
+        ];
+        $topParts = $parts->sortByDesc('sales')->take(10)->map(fn ($p) => [
+            'product_id' => $p->product_id, 'name' => \App\Support\Locale::pick($p->name, $p->name_en), 'quantity' => round((float) $p->qty, 3),
+            'sales' => Money::round($p->sales), 'profit' => Money::round($p->sales - $p->cost),
+        ])->values();
+
+        $scraps = RepairScrap::query()->where('status', RepairScrap::APPROVED)->whereBetween('decided_at', [$start, $end])
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($technicianId, fn ($q) => $q->where('technician_id', $technicianId))
+            ->with('technician:id,name')->get();
+        $scrapCost = fn ($g) => Money::round($g->sum(fn ($s) => $s->quantity * $s->unit_cost));
+
+        $open = RepairTicket::query()->whereIn('status', RepairTicket::OPEN)
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->when($technicianId, fn ($q) => $q->where('technician_id', $technicianId))
+            ->selectRaw('status, COUNT(*) c')->groupBy('status')->pluck('c', 'status');
+
+        return [
+            'from' => $start->toDateString(), 'to' => $end->toDateString(),
+            'tickets' => $summary,
+            'by_technician' => $byTech,
+            'parts_sales' => $partsSummary,
+            'top_parts' => $topParts,
+            'scraps' => [
+                'count' => $scraps->count(), 'quantity' => round((float) $scraps->sum('quantity'), 3), 'cost' => $scrapCost($scraps),
+                'by_technician' => $scraps->groupBy(fn ($s) => (int) $s->technician_id)
+                    ->map(fn ($g) => ['name' => $g->first()->technician?->name, 'count' => $g->count(), 'cost' => $scrapCost($g)])->values(),
+            ],
+            'open' => collect(RepairTicket::OPEN)->mapWithKeys(fn ($s) => [$s => (int) ($open[$s] ?? 0)]),
+            'cancelled' => RepairTicket::query()->where('status', RepairTicket::CANCELLED)->whereBetween('cancelled_at', [$start, $end])
+                ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+                ->when($technicianId, fn ($q) => $q->where('technician_id', $technicianId))->count(),
+        ];
+    }
+
     /** Totals by payment method (cash, knet), deferred, and collections. */
     public function paymentMethods(?string $from, ?string $to, ?int $branchId, ?int $userId = null): array
     {
@@ -330,6 +416,9 @@ class ReportService
         $atCounter = (clone $base)->whereNotNull('sale_invoice_id')
             ->selectRaw('method, SUM(amount) as total')->groupBy('method')->pluck('total', 'method');
         $collections = (clone $base)->whereNotNull('customer_receipt_id')
+            ->selectRaw('method, SUM(amount) as total')->groupBy('method')->pluck('total', 'method');
+        // repair deposits still held on open tickets (once delivered they are payments of the repair invoice)
+        $deposits = (clone $base)->whereNotNull('repair_ticket_id')->whereNull('sale_invoice_id')
             ->selectRaw('method, SUM(amount) as total')->groupBy('method')->pluck('total', 'method');
 
         $deferred = SaleInvoice::query()->where('status', SaleInvoice::COMPLETED)
@@ -346,11 +435,12 @@ class ReportService
             'from' => $start->toDateString(), 'to' => $end->toDateString(),
             'sales_payments' => $fmt($atCounter),
             'collections' => $fmt($collections),
-            'total_cash' => Money::round(($atCounter['cash'] ?? 0) + ($collections['cash'] ?? 0)),
-            'total_knet' => Money::round(($atCounter['knet'] ?? 0) + ($collections['knet'] ?? 0)),
+            'repair_deposits' => $fmt($deposits),
+            'total_cash' => Money::round(($atCounter['cash'] ?? 0) + ($collections['cash'] ?? 0) + ($deposits['cash'] ?? 0)),
+            'total_knet' => Money::round(($atCounter['knet'] ?? 0) + ($collections['knet'] ?? 0) + ($deposits['knet'] ?? 0)),
             'deferred_sales' => Money::round($deferred->deferred ?? 0),
             'deferred_still_due' => Money::round($deferred->still_due ?? 0),
-            'total_collected' => Money::round($atCounter->sum() + $collections->sum()),
+            'total_collected' => Money::round($atCounter->sum() + $collections->sum() + $deposits->sum()),
         ];
     }
 

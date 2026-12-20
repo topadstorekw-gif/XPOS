@@ -13,7 +13,7 @@ class ProductPriceHistory extends Model
 
     public const FIELDS = [
         'cost' => 'متوسط التكلفة', 'purchase_cost' => 'تكلفة الشراء', 'sale_price' => 'سعر البيع',
-        'branch_price' => 'سعر الفرع', 'min_sale_price' => 'الحد الأدنى للسعر',
+        'branch_price' => 'سعر الفرع', 'min_sale_price' => 'الحد الأدنى للسعر', 'technician_price' => 'سعر الفني / الجملة',
     ];
 
     protected $fillable = ['product_id', 'branch_id', 'field', 'old_value', 'new_value', 'user_id', 'reference_type', 'reference_id', 'notes'];

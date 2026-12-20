@@ -9,6 +9,12 @@ export const WARRANTY_OPTIONS: { days: number; label: string }[] = [
   { days: 0, label: tt("بدون ضمان") }, { days: 7, label: tt("7 أيام") }, { days: 30, label: tt("شهر (30 يوماً)") }, { days: 60, label: tt("شهرين (60 يوماً)") },
 ];
 
+/** Spare parts sold over the counter: none / 7 / 14 days / a month / 3 months / custom (+ terms) */
+export const PART_WARRANTY: { days: number; label: string }[] = [
+  { days: 0, label: tt("بدون ضمان") }, { days: 7, label: tt("7 أيام") }, { days: 14, label: tt("14 يوم") }, { days: 30, label: tt("شهر (30 يوماً)") }, { days: 90, label: tt("3 أشهر") },
+];
+export const PART_TERMS = tt("الضمان لا يشمل الكسر أو السوائل أو سوء الاستخدام");
+
 const ORDER_TYPES: { value: OrderType; label: string }[] = [
   { value: 'in_store', label: tt("داخل المحل") },
   { value: 'pickup', label: tt("استلام من الفرع") },
@@ -39,6 +45,10 @@ interface Props {
   onPrice: (productId: number) => void;
   /** used devices: warranty days (0 = none) */
   onWarranty: (productId: number, days: number) => void;
+  /** spare parts: warranty terms */
+  onTerms: (productId: number, terms: string) => void;
+  /** spare parts: technician / wholesale price tier on or off */
+  onTier: (productId: number, price: number | undefined) => void;
   onHold: () => void;
   onHolds: () => void;
   onDiscount: () => void;
@@ -94,7 +104,12 @@ export function CartPanel(p: Props) {
             {p.lines.map((l) => {
               const unit = l.price ?? l.product.price;
               const used = l.product.condition === 'used';
-              const custom = l.warrantyDays !== undefined && !WARRANTY_OPTIONS.some((o) => o.days === l.warrantyDays);
+              const part = !used && !!l.product.is_spare_part;
+              const options = part ? PART_WARRANTY : WARRANTY_OPTIONS;
+              const custom = l.warrantyDays !== undefined && !options.some((o) => o.days === l.warrantyDays);
+              const tech = l.product.technician_price;
+              const tier = part && tech != null && tech < l.product.price && p.canDiscount;
+              const onTier = tier && l.price !== undefined && Math.abs(l.price - tech) < 0.0005;
               return (
               <li key={l.product.id} className="line">
                 <div className="line__top">
@@ -130,13 +145,19 @@ export function CartPanel(p: Props) {
                     ))}
                   </ul>
                 )}
-                {used && (
+                {(used || part) && (
                   <div className="line__war">
-                    <span className="badge badge--used">{tt("قسم المستعمل")}</span>
+                    {used ? <span className="badge badge--used">{tt("قسم المستعمل")}</span> : <span className="badge badge--work">{tt("قطعة غيار")}</span>}
+                    {tier && (
+                      <button type="button" className={`chip${onTier ? ' is-on' : ''}`} aria-pressed={onTier}
+                        onClick={() => p.onTier(l.product.id, onTier ? undefined : tech)} title={tt("سعر الفني / الجملة")}>
+                        {tt("سعر الفني {0}", p.money.format(tech))}
+                      </button>
+                    )}
                     <label htmlFor={`war${l.product.id}`}>{tt("الضمان")}</label>
                     <select id={`war${l.product.id}`} value={custom ? 'custom' : String(l.warrantyDays ?? 0)}
-                      onChange={(e) => p.onWarranty(l.product.id, e.target.value === 'custom' ? 14 : Number(e.target.value))}>
-                      {WARRANTY_OPTIONS.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
+                      onChange={(e) => p.onWarranty(l.product.id, e.target.value === 'custom' ? (part ? 60 : 14) : Number(e.target.value))}>
+                      {options.map((o) => <option key={o.days} value={o.days}>{o.label}</option>)}
                       <option value="custom">{tt("مدة مخصصة")}</option>
                     </select>
                     {custom && (
@@ -145,6 +166,10 @@ export function CartPanel(p: Props) {
                           onChange={(e) => p.onWarranty(l.product.id, Math.min(Math.max(Number(e.target.value.replace(/\D/g, '')) || 0, 0), 3650))} />
                         <span>{tt("يوم")}</span>
                       </>
+                    )}
+                    {part && (l.warrantyDays ?? 0) > 0 && (
+                      <input type="text" className="line__terms" dir="auto" aria-label={tt("شروط الضمان")} placeholder={tt("شروط الضمان")}
+                        value={l.warrantyTerms ?? PART_TERMS} maxLength={300} onChange={(e) => p.onTerms(l.product.id, e.target.value)} />
                     )}
                   </div>
                 )}

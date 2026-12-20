@@ -11,10 +11,11 @@ import { ProductFormDialog } from '../components/products/ProductFormDialog';
 import { Alert } from '../components/ui/Alert';
 import { Dialog } from '../components/ui/Dialog';
 import type { CatalogProduct, ImeiTrace, ProductFilters, ProductSummary, Ref } from '../types/products';
+import { GRADE } from '../components/repairs/labels';
 import type { Page } from '../types/sales';
 import { tt } from '../i18n';
 
-const EMPTY: ProductFilters = { search: '', category_id: '', brand_id: '', stock: '', status: '' };
+const EMPTY: ProductFilters = { search: '', category_id: '', brand_id: '', stock: '', status: '', spare_part: '' };
 const STATUS: { key: ProductFilters['status']; label: string; count: keyof ProductSummary }[] = [
   { key: '', label: tt("الكل"), count: 'all' }, { key: 'active', label: tt("شغال"), count: 'active' }, { key: 'inactive', label: tt("موقوف"), count: 'inactive' },
 ];
@@ -114,6 +115,8 @@ export function ProductsPage() {
     <span className="ptags">
       {p.tracks_imei && <span className="ptag ptag--imei">IMEI</span>}
       {p.condition === 'used' && <span className="badge badge--used">{tt("مستعمل")}</span>}
+      {p.is_spare_part && <span className="badge badge--work">{tt("قطعة غيار")}{p.part_grade ? ` · ${GRADE[p.part_grade]}` : ''}</span>}
+      {!!p.reserved && <span className="ptag">{tt("محجوز للصيانة {0}", num.format(p.reserved))}</span>}
       {p.warranty_period && <span className="ptag ptag--war">{tt("كفالة")} {W_TYPE[p.warranty_type ?? ''] ?? ''} {p.warranty_period}{p.warranty_unit === 'months' ? tt("ش") : tt("ي")}</span>}
     </span>
   );
@@ -148,6 +151,14 @@ export function ProductsPage() {
             <select className="select" value={filters.category_id} onChange={(e) => set({ category_id: e.target.value })}>
               <option value="">{tt("كل الأقسام")}</option>
               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field__label">{tt("النوع")}</span>
+            <select className="select" value={filters.spare_part ?? ''} onChange={(e) => set({ spare_part: e.target.value as ProductFilters['spare_part'] })}>
+              <option value="">{tt("كل المنتجات")}</option>
+              <option value="1">{tt("قطع الغيار")}</option>
+              <option value="0">{tt("بدون قطع الغيار")}</option>
             </select>
           </label>
           <div className="field">

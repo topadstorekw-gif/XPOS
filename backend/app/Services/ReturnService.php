@@ -57,6 +57,9 @@ class ReturnService
             if ($invoice->status !== SaleInvoice::COMPLETED) {
                 throw new BusinessException(__('لا يمكن إرجاع فاتورة ملغاة'), 'invoice_voided', 409);
             }
+            if ($invoice->repair_ticket_id) {
+                throw new BusinessException(__('فاتورة الصيانة لا تُرجع من المرتجعات؛ القطع المركبة تُعالج من قسم الصيانة'), 'repair_invoice', 409);
+            }
             if (! $user->canAccessBranch($invoice->branch_id)) {
                 throw new BusinessException(__('لا تملك صلاحية الوصول لهذا الفرع'), 'branch_forbidden', 403);
             }
@@ -301,13 +304,14 @@ class ReturnService
 
         $today = now()->startOfDay();
 
-        return $items->map(function (\App\Models\SaleItem $it) use ($today) {
+        $items = $items->map(function (\App\Models\SaleItem $it) use ($today) {
             $w = $it->warranty();
             $until = $w ? \Illuminate\Support\Carbon::parse($w['until']) : null;
             $returned = (float) $it->returned_quantity >= (float) $it->quantity - 0.0005;
 
             return [
                 'id' => $it->id,
+                'kind' => 'sale',
                 'product' => $it->product?->only(['id', 'name', 'condition']),
                 'imei' => $it->imei?->only(['id', 'imei', 'imei2', 'serial', 'status']),
                 'invoice' => ['id' => $it->invoice->id, 'number' => $it->invoice->number],
@@ -322,9 +326,47 @@ class ReturnService
                     'until' => $until?->toDateString(),
                     'days_left' => $until ? (int) max($today->diffInDays($until->copy()->startOfDay(), false), 0) : null,
                     'active' => $until !== null && ! $returned && $until->copy()->endOfDay()->isFuture(),
+                    'terms' => $w ? $it->warranty_terms : null,
                 ],
             ];
-        })->filter(fn ($r) => $r['imei'] || $r['warranty']['has'])->values()->all();
+        })->filter(fn ($r) => $r['imei'] || $r['warranty']['has'])->values();
+
+        // repair tickets delivered on this device / phone (repair warranty)
+        $tickets = \App\Models\RepairTicket::query()->where('status', \App\Models\RepairTicket::DELIVERED)
+            ->when($branchId, fn ($b) => $b->where('branch_id', $branchId))
+            ->where(function ($w) use ($code, $digits) {
+                $w->where('imei', 'like', "%{$code}")->orWhere('imei2', 'like', "%{$code}")->orWhere('serial', 'like', "%{$code}");
+                if (strlen($digits) >= 6) {
+                    $w->orWhere('customer_phone', 'like', "%{$digits}%");
+                }
+            })
+            ->with('branch:id,code,name', 'deliveredBy:id,name', 'technician:id,name', 'invoice:id,number')->latest('id')->limit(30)->get()
+            ->map(function (\App\Models\RepairTicket $t) use ($today) {
+                $until = $t->warranty_end ? \Illuminate\Support\Carbon::parse($t->warranty_end) : null;
+
+                return [
+                    'id' => 'r'.$t->id,
+                    'kind' => 'repair',
+                    'ticket' => ['id' => $t->id, 'number' => $t->number, 'issue' => $t->issue, 'technician' => $t->technician?->name],
+                    'product' => ['id' => null, 'name' => __('صيانة: :device', ['device' => $t->device_model]), 'condition' => null],
+                    'imei' => $t->imei || $t->serial ? ['id' => null, 'imei' => $t->imei, 'imei2' => $t->imei2, 'serial' => $t->serial, 'status' => null] : null,
+                    'invoice' => $t->invoice ? ['id' => $t->invoice->id, 'number' => $t->invoice->number] : null,
+                    'purchased_at' => $t->delivered_at,
+                    'branch' => $t->branch?->name,
+                    'cashier' => $t->deliveredBy?->name,
+                    'customer' => ['id' => $t->customer_id, 'name' => $t->customer_name, 'phone' => $t->customer_phone],
+                    'returned' => false,
+                    'warranty' => [
+                        'has' => $until !== null, 'period' => $t->warranty_days, 'unit' => 'days', 'type' => 'store', 'source' => 'repair',
+                        'until' => $until?->toDateString(),
+                        'days_left' => $until ? (int) max($today->diffInDays($until->copy()->startOfDay(), false), 0) : null,
+                        'active' => $until !== null && $until->copy()->endOfDay()->isFuture(),
+                        'terms' => $t->warranty_terms,
+                    ],
+                ];
+            });
+
+        return $tickets->concat($items)->sortByDesc(fn ($r) => (string) $r['purchased_at'])->values()->all();
     }
 
     /** Warranty card of a device: sale date, remaining days, service state, returns. */

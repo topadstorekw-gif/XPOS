@@ -65,6 +65,8 @@ export interface ShiftSummary {
     voids: number; expenses: number; supplier_payments: number;
     /** قسم المستعمل: devices bought from customers (negative) */
     used_purchases?: number;
+    /** قسم الصيانة: deposits on open tickets / refunded deposits (cancel) */
+    repair_deposits?: number; repair_deposits_knet?: number; repair_refunds?: number; repair_refunds_knet?: number;
     /** No-Sale drawer opens in this shift (each with a reason) */
     drawer_opens?: number;
   };
@@ -118,16 +120,20 @@ export interface UpdateInfo {
 
 /** GET /warranty?q= — quick lookup by customer phone or IMEI1 / IMEI2 / serial (full or last 4+) */
 export interface WarrantyRow {
-  id: number;
-  product: { id: number; name: string; condition: 'new' | 'used' } | null;
-  imei: { id: number; imei: string; imei2: string | null; serial: string | null; status: string } | null;
-  invoice: { id: number; number: string };
+  /** sale line id, or 'r<ticket id>' for a repair */
+  id: number | string;
+  /** sale = a purchased product; repair = a delivered repair ticket (قسم الصيانة) */
+  kind?: 'sale' | 'repair';
+  ticket?: { id: number; number: string; issue: string; technician: string | null };
+  product: { id: number | null; name: string; condition: 'new' | 'used' | null } | null;
+  imei: { id: number | null; imei: string | null; imei2: string | null; serial: string | null; status: string | null } | null;
+  invoice: { id: number; number: string } | null;
   purchased_at: string;
   branch: string | null;
   cashier: string | null;
   customer: { id: number; name: string; phone: string | null } | null;
   returned: boolean;
-  warranty: { has: boolean; period: number | null; unit: 'days' | 'months' | null; type: string | null; source: 'sale' | 'product' | null; until: string | null; days_left: number | null; active: boolean };
+  warranty: { has: boolean; period: number | null; unit: 'days' | 'months' | null; type: string | null; source: 'sale' | 'product' | 'repair' | null; until: string | null; days_left: number | null; active: boolean; terms?: string | null };
 }
 
 /** POST /system/media/publish — new home-image version + purged caches. */

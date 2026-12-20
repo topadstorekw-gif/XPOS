@@ -5,7 +5,7 @@ import { posApi } from '../api/pos';
 import { round, useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { AppHeader } from '../components/layout/AppHeader';
-import { CartPanel } from '../components/pos/CartPanel';
+import { CartPanel, PART_TERMS } from '../components/pos/CartPanel';
 import { CashOpenDialog } from '../components/pos/CashOpenDialog';
 import { CustomerDialog } from '../components/pos/CustomerDialog';
 import { DiscountDialog } from '../components/pos/DiscountDialog';
@@ -108,23 +108,24 @@ export function PosPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [cash, setCash] = useState<CashSessionSummary | null | undefined>(undefined);
   const [view, setView] = useState<'products' | 'cart'>('products'); // phones only
-  const [section, setSection] = useState<'all' | 'used'>('all');
+  const [section, setSection] = useState<'all' | 'used' | 'parts'>('all');
   const [matches, setMatches] = useState<(Matches & { code: string }) | null>(null);
   const [last, setLast] = useState<LastModal>(null);
   const [overrideAsk, setOverrideAsk] = useState<OverrideAsk>(null);
 
   // ---- data --------------------------------------------------------------
+  const partsOnly = section === 'parts';
   useEffect(() => {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       setLoading(true);
-      posApi.products(search.trim(), ctrl.signal)
+      posApi.products(search.trim(), ctrl.signal, partsOnly)
         .then((r) => { setProducts(r); setLoadError(null); })
         .catch((e) => (e as Error).name !== 'AbortError' && setLoadError(e as ApiError))
         .finally(() => setLoading(false));
     }, search ? 250 : 0);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [search, reload]);
+  }, [search, reload, partsOnly]);
 
   const refreshCash = useCallback(() => {
     if (!can('cash.open_close')) return setCash(null);
@@ -205,6 +206,7 @@ export function PosPage() {
 
   const setLinePrice = (id: number, price: number | undefined) => setLines((ls) => ls.map((l) => (l.product.id === id ? { ...l, price } : l)));
   const setLineWarranty = (id: number, warrantyDays: number) => setLines((ls) => ls.map((l) => (l.product.id === id ? { ...l, warrantyDays } : l)));
+  const setLineTerms = (id: number, warrantyTerms: string) => setLines((ls) => ls.map((l) => (l.product.id === id ? { ...l, warrantyTerms } : l)));
 
   function setQty(id: number, qty: number) {
     if (Number.isNaN(qty)) return;
@@ -335,6 +337,8 @@ export function PosPage() {
         ...(l.product.tracks_imei ? { imeis: l.imeis } : { quantity: l.quantity }),
         ...(l.price !== undefined ? { unit_price: l.price } : {}),
         ...(l.product.condition === 'used' ? { warranty_days: l.warrantyDays ?? 0 } : {}),
+        ...(l.product.condition !== 'used' && l.product.is_spare_part && (l.warrantyDays ?? 0) > 0
+          ? { warranty_days: l.warrantyDays, warranty_terms: (l.warrantyTerms ?? PART_TERMS).trim() || undefined } : {}),
       })),
       payments,
     };
@@ -387,8 +391,10 @@ export function PosPage() {
     }
   }
 
-  const shown = useMemo(() => (section === 'used' ? products.filter((p) => p.condition === 'used') : products), [products, section]);
+  const shown = useMemo(() => (section === 'used' ? products.filter((p) => p.condition === 'used')
+    : section === 'parts' ? products.filter((p) => p.is_spare_part) : products), [products, section]);
   const hasUsed = useMemo(() => products.some((p) => p.condition === 'used'), [products]);
+  const hasParts = useMemo(() => can('repairs.view') || products.some((p) => p.is_spare_part), [products]);
   const priceLine = dialog && typeof dialog === 'object' && 'price' in dialog ? lines.find((l) => l.product.id === dialog.price) : undefined;
 
   const imeiProduct = dialog && typeof dialog === 'object' && 'imei' in dialog ? (products.find((p) => p.id === dialog.imei) ?? lines.find((l) => l.product.id === dialog.imei)?.product) : undefined;
@@ -408,10 +414,11 @@ export function PosPage() {
               {can('sales.view') && <button type="button" className="btn btn--secondary btn--sm" onClick={openLast}>{tt("↺ آخر فاتورة")}</button>}
               {can('cash.open_close') && cash && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setDialog('drawer')}>{tt("فتح الدرج")}</button>}
             </div>
-            {hasUsed && (
+            {(hasUsed || hasParts || section !== 'all') && (
               <div className="pos__filter chips" role="radiogroup" aria-label={tt("القسم")}>
                 <button type="button" role="radio" aria-checked={section === 'all'} className={`chip${section === 'all' ? ' is-on' : ''}`} onClick={() => setSection('all')}>{tt("الكل")}</button>
-                <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}>{tt("📱 قسم المستعمل")}</button>
+                {(hasUsed || section === 'used') && <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}>{tt("📱 قسم المستعمل")}</button>}
+                {(hasParts || section === 'parts') && <button type="button" role="radio" aria-checked={section === 'parts'} className={`chip${section === 'parts' ? ' is-on' : ''}`} onClick={() => setSection('parts')}>{tt("🔧 قطع الغيار")}</button>}
               </div>
             )}
           </div>
@@ -447,7 +454,7 @@ export function PosPage() {
             onAddress={(v) => { setDeliveryAddress(v); setAddressError(undefined); }}
             onQty={setQty} onRemove={removeLine}
             onImei={(id) => setDialog({ imei: id })} onRemoveImei={removeImei}
-            onPrice={(id) => setDialog({ price: id })} onWarranty={setLineWarranty}
+            onPrice={(id) => setDialog({ price: id })} onWarranty={setLineWarranty} onTerms={setLineTerms} onTier={setLinePrice}
             onHold={hold} onHolds={() => { refreshHolds(); setDialog('holds'); }} onDiscount={() => setDialog('discount')} onPay={openPay}
           />
         </div>

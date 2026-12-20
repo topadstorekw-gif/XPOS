@@ -261,6 +261,7 @@ class SaleController extends Controller
             'items.*.imeis' => 'nullable|array',
             'items.*.imeis.*' => 'string|max:64',
             'items.*.warranty_days' => 'nullable|integer|min:0|max:3650',
+            'items.*.warranty_terms' => 'nullable|string|max:500',
             'override_token' => 'nullable|string|max:100',
             'payments' => 'present|array',
             'payments.*.method' => 'required|in:'.implode(',', config('xpos.payment_methods')),

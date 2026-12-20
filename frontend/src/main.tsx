@@ -17,6 +17,7 @@ import './styles/ops.css';
 import './styles/store.css';
 import './styles/controls.css';
 import './styles/media.css';
+import './styles/repairs.css';
 
 applyDocumentLang();
 installLatinDigits();

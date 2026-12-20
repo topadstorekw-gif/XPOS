@@ -32,6 +32,8 @@ return [
     'payment_methods' => ['cash', 'knet'],
 
     'invoice_public_url' => env('XPOS_INVOICE_PUBLIC_URL', env('APP_URL').'/i'),
+    // Repair quote / approval page sent to the customer: /r/{token}
+    'repair_public_url' => env('XPOS_REPAIR_PUBLIC_URL', env('APP_URL').'/r'),
 
     // Printed under every invoice (A4 + 80mm). Can be overridden per company with the "invoice.terms" setting.
     'invoice_terms' => env('XPOS_INVOICE_TERMS', 'الاستبدال خلال 3 أيام والاسترجاع خلال 14 يوماً من تاريخ الشراء بشرط إبراز الفاتورة وسلامة المنتج وتغليفه الأصلي. الأجهزة المفتوحة والمفعّلة تخضع لضمان الوكيل فقط.'),

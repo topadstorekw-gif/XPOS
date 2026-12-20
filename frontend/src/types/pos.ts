@@ -12,6 +12,13 @@ export interface Product {
   category: { id: number; name: string } | null;
   /** used = قسم المستعمل (one device per product) */
   condition?: 'new' | 'used';
+  /** قطع الغيار: technician / wholesale price tier, compatible models, grade; available excludes repair reservations */
+  is_spare_part?: boolean;
+  technician_price?: number | null;
+  compatible_models?: string | null;
+  part_grade?: 'original' | 'refurbished' | 'aftermarket' | null;
+  available?: number;
+  reserved?: number;
 }
 
 export interface Customer {
@@ -34,6 +41,8 @@ export interface CartLine {
   price?: number;
   /** Warranty chosen at sale for a used device: 0 = none, 7 / 30 / 60 / custom days. */
   warrantyDays?: number;
+  /** Spare part sold with a warranty: its terms (printed on the invoice). */
+  warrantyTerms?: string;
 }
 
 /** POST /sales */
@@ -44,7 +53,7 @@ export interface CheckoutPayload {
   order_type: OrderType;
   delivery_address?: string;
   discount?: number;
-  items: { product_id: number; quantity?: number; imeis?: string[]; unit_price?: number; warranty_days?: number }[];
+  items: { product_id: number; quantity?: number; imeis?: string[]; unit_price?: number; warranty_days?: number; warranty_terms?: string }[];
   payments: { method: PaymentMethod; amount: number; reference?: string }[];
   /** one-time manager approval (manual price / below cost) */
   override_token?: string;

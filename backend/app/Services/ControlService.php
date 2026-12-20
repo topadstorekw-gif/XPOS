@@ -67,14 +67,14 @@ class ControlService
     }
 
     /** Marks the token used on an invoice; audit + alert so the manager sees every approval. */
-    public function consumeOverride(ManagerOverride $override, SaleInvoice $invoice, User $cashier, array $lines): void
+    public function consumeOverride(ManagerOverride $override, \Illuminate\Database\Eloquent\Model $invoice, User $cashier, array $lines, ?string $link = null): void
     {
         $override->update(['used_at' => now(), 'reference_type' => $invoice->getMorphClass(), 'reference_id' => $invoice->id, 'details' => array_merge($override->details ?? [], ['lines' => $lines])]);
         $manager = $override->manager;
         $this->alerts->raise('manager_override', __('موافقة مدير على سعر يدوي — :number', ['number' => $invoice->number]),
             __('وافق :manager للكاشير :cashier: :reason · ', ['manager' => $manager?->name, 'cashier' => $cashier->name, 'reason' => $override->reason]).collect($lines)->map(fn ($l) => "{$l['product']} ".number_format($l['price'], 3).($l['below_cost'] ? ' '.__('(أقل من التكلفة :cost)', ['cost' => number_format($l['cost'], 3)]) : ''))->implode(__('، ')),
             $invoice->branch_id, $cashier, ['invoice' => $invoice->number, 'manager_id' => $manager?->id, 'lines' => $lines],
-            '/sales?search='.$invoice->number, 'info', $invoice);
+            $link ?? '/sales?search='.$invoice->number, 'info', $invoice);
     }
 
     /** Cash drawer opened without a sale ("No Sale") — reason required, counted in the shift. */

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { ApiError } from '../../api/client';
 import { productsApi } from '../../api/products';
 import { can } from '../../auth/RequireAuth';
-import type { CatalogProduct, Ref, WarrantyType, WarrantyUnit } from '../../types/products';
+import type { CatalogProduct, PartGrade, Ref, WarrantyType, WarrantyUnit } from '../../types/products';
+import { GRADE } from '../repairs/labels';
 import { duplicates, generateEan13, parseCodes } from '../../utils/barcode';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -37,6 +38,12 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
   const [wUnit, setWUnit] = useState<WarrantyUnit>(product?.warranty_unit ?? 'months');
   const [wType, setWType] = useState<WarrantyType>(product?.warranty_type ?? 'agent');
   const [tracks, setTracks] = useState(product?.tracks_imei ?? false);
+  const [spare, setSpare] = useState(product?.is_spare_part ?? false);
+  const [models, setModels] = useState(product?.compatible_models ?? '');
+  const [grade, setGrade] = useState<PartGrade | ''>(product?.part_grade ?? '');
+  const [techPrice, setTechPrice] = useState(product?.technician_price != null ? String(product.technician_price) : '');
+  const [inPos, setInPos] = useState(product?.sellable_in_pos ?? true);
+  const [inRepair, setInRepair] = useState(product?.usable_in_repair ?? true);
   const [imeiText, setImeiText] = useState('');
   const [active, setActive] = useState(product?.is_active ?? true);
   const [image, setImage] = useState<File | null>(null);
@@ -115,6 +122,9 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
     if (edit && qty !== '' && !(Number(qty) >= 0)) errs.quantity = tt("كمية غير صحيحة");
     if (tracks && stockQty > 0 && !Number.isInteger(stockQty)) errs.quantity = tt("منتجات IMEI بالقطعة (عدد صحيح)");
     if (hasWarranty && !(Number(wPeriod) >= 1)) errs.warranty = tt("أدخل مدة الكفالة");
+    if (spare && tracks) errs.spare = tt("قطع الغيار لا تُتتبع بـ IMEI");
+    else if (spare && !inPos && !inRepair) errs.spare = tt("اختر مكان استخدام القطعة: البيع المباشر أو الصيانة");
+    else if (spare && techPrice !== '' && !(Number(techPrice) >= 0)) errs.spare = tt("سعر الفني غير صحيح");
     if (needImeis) {
       if (dups.length) errs.imeis = tt("أرقام مكررة: ") + dups.join(listSep);
       else if (codes.length !== stockQty) errs.imeis = tt("عدد الأرقام ({0}) لا يطابق الكمية ({1})", codes.length, stockQty);
@@ -139,6 +149,14 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
     f.append('warranty_unit', hasWarranty ? wUnit : '');
     f.append('warranty_type', hasWarranty ? wType : '');
     f.append('is_active', active ? '1' : '0');
+    f.append('is_spare_part', spare ? '1' : '0');
+    if (spare) {
+      f.append('compatible_models', models.trim());
+      f.append('part_grade', grade);
+      f.append('technician_price', techPrice);
+      f.append('sellable_in_pos', inPos ? '1' : '0');
+      f.append('usable_in_repair', inRepair ? '1' : '0');
+    }
     if (supplierId && stockQty > 0) f.append('supplier_id', supplierId);
     if (needImeis) codes.forEach((c) => f.append('imeis[]', c));
     if (image) f.append('image', image);
@@ -280,6 +298,36 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
                 {W_TYPES.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={wType === k} className="seg__btn" onClick={() => setWType(k)}>{tt("كفالة")} {l}</button>)}
               </div>
               {errors.warranty && <span className="field__error">{errors.warranty}</span>}
+            </div>
+          )}
+        </fieldset>
+
+        <fieldset className="pset">
+          <legend>
+            <label className="check"><input type="checkbox" checked={spare} onChange={(e) => { setSpare(e.target.checked); setErrors((x) => ({ ...x, spare: undefined })); }} /> {tt("قطعة غيار")}</label>
+          </legend>
+          {spare && (
+            <div className="pset__body">
+              <div className="field">
+                <label className="field__label" htmlFor="p_models">{tt("الموديلات المتوافقة")} <span className="field__opt">{tt("(يُبحث بها في الصيانة ونقطة البيع)")}</span></label>
+                <input id="p_models" className="input" dir="auto" maxLength={500} value={models} onChange={(e) => setModels(e.target.value)} placeholder="iPhone 13, iPhone 13 Pro" />
+              </div>
+              <div className="field">
+                <span className="field__label">{tt("درجة الجودة")}</span>
+                <div className="seg" role="radiogroup" aria-label={tt("درجة الجودة")}>
+                  {(Object.keys(GRADE) as PartGrade[]).map((k) => (
+                    <button key={k} type="button" role="radio" aria-checked={grade === k} className="seg__btn" onClick={() => setGrade(grade === k ? '' : k)}>{GRADE[k]}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor="p_tech">{tt("سعر الفني / الجملة")} <span className="field__opt">{tt("(اختياري)")}</span></label>
+                <input id="p_tech" className="input input--ltr" inputMode="decimal" value={techPrice} onChange={(e) => setTechPrice(e.target.value)} />
+                <span className="field__hint">{tt("سعر خاص للفنيين يختاره الكاشير من السلة. البيع تحت سعر الشراء يحتاج موافقة المدير.")}</span>
+              </div>
+              <label className="check"><input type="checkbox" checked={inPos} onChange={(e) => setInPos(e.target.checked)} /> {tt("قابلة للبيع المباشر في نقطة البيع")}</label>
+              <label className="check"><input type="checkbox" checked={inRepair} onChange={(e) => setInRepair(e.target.checked)} /> {tt("قابلة للاستخدام في الصيانة")}</label>
+              {errors.spare && <span className="field__error">{errors.spare}</span>}
             </div>
           )}
         </fieldset>

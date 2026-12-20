@@ -35,7 +35,7 @@ class LicenseGuard
     ];
 
     /** Modules a license can disable through payload.features.disabled_modules */
-    public const MODULES = ['auth', 'sales', 'purchases', 'inventory', 'imei', 'transfers', 'customers', 'cash', 'reports', 'settings', 'api'];
+    public const MODULES = ['auth', 'sales', 'purchases', 'inventory', 'imei', 'transfers', 'customers', 'cash', 'reports', 'settings', 'api', 'repairs'];
 
     public function __construct(protected LicenseService $license) {}
 

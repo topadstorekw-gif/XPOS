@@ -71,6 +71,14 @@ class ReportController extends Controller
         return $this->ok($this->reports->stockMovements($from, $to, $branch, $request->integer('product_id') ?: null, $request->type, $this->perPage($request)));
     }
 
+    /** GET /reports/repairs?from=&to=&branch_id=&user_id=&technician_id= — repair tickets & spare-part sales */
+    public function repairs(Request $request)
+    {
+        $request->validate(['technician_id' => 'nullable|integer|exists:users,id']);
+
+        return $this->ok($this->reports->repairs(...[...$this->filters($request), $this->cashierId($request), $request->integer('technician_id') ?: null]));
+    }
+
     public function imeis(Request $request)
     {
         return $this->ok($this->reports->imeiReport($this->branchId($request, true), $request->status, $request->integer('product_id') ?: null));

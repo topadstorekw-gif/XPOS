@@ -24,7 +24,7 @@ class InvoiceDocumentService
         }
 
         $invoice->loadMissing('branch:id,code,name,phone,address', 'customer:id,name,phone', 'user:id,name',
-            'items.product:id,name,name_en,barcode,sku,condition', 'items.imei:id,imei,imei2,serial', 'payments');
+            'items.product:id,name,name_en,barcode,sku,condition', 'items.imei:id,imei,imei2,serial', 'payments', 'repairTicket');
 
         $currency = config('xpos.currency');
         $decimals = (int) (config('xpos.currencies')[$currency] ?? 3);
@@ -49,7 +49,7 @@ class InvoiceDocumentService
             'currency' => $currency,
             'money' => fn ($n) => number_format((float) $n, $decimals),
             'orderTypes' => ['in_store' => __('داخل المحل'), 'pickup' => __('استلام من الفرع'), 'delivery' => __('توصيل')],
-            'sources' => ['pos' => __('نقطة البيع'), 'app' => __('التطبيق')],
+            'sources' => ['pos' => __('نقطة البيع'), 'app' => __('التطبيق'), 'repair' => __('قسم الصيانة')],
             'methods' => ['cash' => __('كاش'), 'knet' => __('كي نت')],
             'statuses' => ['paid' => __('مدفوعة'), 'partial' => __('مدفوعة جزئياً'), 'unpaid' => __('غير مدفوعة')],
             'publicUrl' => $publicUrl,
@@ -59,13 +59,13 @@ class InvoiceDocumentService
     }
 
     /** Code128 of the invoice number as inline SVG. */
-    protected function barcode(string $value, int $width, int $height): string
+    public function barcode(string $value, int $width, int $height): string
     {
         return \App\Support\Barcode::code128($value, $width, $height);
     }
 
     /** QR of the public invoice link as inline SVG. */
-    protected function qr(string $value): string
+    public function qr(string $value): string
     {
         $options = new QROptions([
             'outputType' => QROutputInterface::MARKUP_SVG,

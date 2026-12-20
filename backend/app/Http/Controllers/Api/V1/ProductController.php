@@ -28,7 +28,7 @@ class ProductController extends Controller
 
         $page = $this->filtered($request, $branchId)
             ->with('category:id,name,name_en', 'brand:id,name')
-            ->with(['stocks' => fn ($q) => $q->when($branchId, fn ($w) => $w->where('branch_id', $branchId))->select('id', 'branch_id', 'product_id', 'quantity', 'avg_cost', 'sale_price')])
+            ->with(['stocks' => fn ($q) => $q->when($branchId, fn ($w) => $w->where('branch_id', $branchId))->select('id', 'branch_id', 'product_id', 'quantity', 'reserved_quantity', 'avg_cost', 'sale_price')])
             ->when($request->filled('stock'), fn ($q) => $this->stockFilter($q, $request->stock, $branchId))
             ->when($request->filled('status'), fn ($q) => $q->where('is_active', $request->status === 'active'))
             ->orderBy('name')->paginate($this->perPage($request));
@@ -79,7 +79,7 @@ class ProductController extends Controller
 
         return Product::query()
             ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('name', 'like', "%{$search}%")->orWhere('name_en', 'like', "%{$search}%")
+                ->where('name', 'like', "%{$search}%")->orWhere('name_en', 'like', "%{$search}%")->orWhere('compatible_models', 'like', "%{$search}%")
                 ->orWhere('sku', $search)->orWhere('barcode', $search)
                 ->orWhereHas('imeis', fn ($i) => $i->where('imei', $search)->orWhere('imei2', $search)->orWhere('serial', $search))))
             ->when($request->filled('barcode'), fn ($q) => $q->where('barcode', $request->barcode))
@@ -88,6 +88,12 @@ class ProductController extends Controller
             ->when($request->has('tracks_imei'), fn ($q) => $q->where('tracks_imei', $request->boolean('tracks_imei')))
             ->when($request->boolean('active_only', false), fn ($q) => $q->where('is_active', true))
             ->when($request->filled('condition'), fn ($q) => $q->where('condition', $request->condition === 'used' ? 'used' : 'new'))
+            ->when($request->filled('spare_part'), fn ($q) => $q->where('is_spare_part', $request->boolean('spare_part')))
+            ->when($request->filled('part_grade'), fn ($q) => $q->where('part_grade', $request->part_grade))
+            // parts usable on a repair ticket (no IMEI devices)
+            ->when($request->boolean('repair'), fn ($q) => $q->where('usable_in_repair', true)->where('tracks_imei', false))
+            // POS: parts kept for the repair section only are not sold at the counter
+            ->when($request->boolean('pos'), fn ($q) => $q->where(fn ($w) => $w->where('is_spare_part', false)->orWhere('sellable_in_pos', true)))
             // POS: a used device shows only while it is in stock in the branch (sold ones leave the grid)
             ->when($request->boolean('pos') && $branchId, fn ($q) => $q->where(fn ($w) => $w->where('condition', '!=', 'used')
                 ->orWhereHas('stocks', fn ($s) => $s->where('branch_id', $branchId)->where('quantity', '>', 0))))
@@ -262,6 +268,13 @@ class ProductController extends Controller
             'sale_price' => "{$req}|numeric|min:0",
             'min_sale_price' => 'nullable|numeric|min:0',
             'tracks_imei' => 'boolean',
+            // spare parts (قطع الغيار)
+            'is_spare_part' => 'boolean',
+            'compatible_models' => 'nullable|string|max:500',
+            'part_grade' => 'nullable|in:'.implode(',', Product::PART_GRADES),
+            'technician_price' => 'nullable|numeric|min:0',
+            'sellable_in_pos' => 'boolean',
+            'usable_in_repair' => 'boolean',
             'warranty_period' => 'nullable|integer|min:1|max:3650',
             'warranty_unit' => 'nullable|required_with:warranty_period|in:'.implode(',', Product::WARRANTY_UNITS),
             'warranty_type' => 'nullable|required_with:warranty_period|in:'.implode(',', Product::WARRANTY_TYPES),
@@ -278,6 +291,16 @@ class ProductController extends Controller
             'supplier_id' => 'nullable|exists:suppliers,id',
         ], [], ['name' => __('اسم المنتج'), 'cost_price' => __('سعر الشراء'), 'sale_price' => __('سعر البيع'), 'quantity' => __('الكمية'), 'barcode' => __('الباركود'), 'image' => __('الصورة')]);
 
+        if (array_key_exists('is_spare_part', $data) && ! $data['is_spare_part']) {
+            $data['part_grade'] = $data['compatible_models'] = $data['technician_price'] = null;
+            $data['sellable_in_pos'] = $data['usable_in_repair'] = true;
+        }
+        if (($data['is_spare_part'] ?? $product?->is_spare_part) && ($data['tracks_imei'] ?? $product?->tracks_imei)) {
+            throw new BusinessException(__('قطع الغيار لا تُتتبع بـ IMEI'), 'spare_part_imei', 422);
+        }
+        if (array_key_exists('sellable_in_pos', $data) && array_key_exists('usable_in_repair', $data) && ! $data['sellable_in_pos'] && ! $data['usable_in_repair']) {
+            throw new BusinessException(__('اختر مكان استخدام القطعة: البيع المباشر أو الصيانة'), 'spare_part_usage', 422);
+        }
         if (array_key_exists('warranty_period', $data) && ! $data['warranty_period']) {
             $data['warranty_unit'] = $data['warranty_type'] = null; // no warranty
         }
@@ -299,6 +322,9 @@ class ProductController extends Controller
 
         $data['quantity'] = $branchId ? (float) ($stock->quantity ?? 0) : (float) $p->stocks->sum('quantity');
         $data['price'] = (float) ($stock->sale_price ?? $p->sale_price); // effective price in branch
+        // held for repair tickets / app orders: the POS can sell only the available part
+        $data['reserved'] = $branchId ? (float) ($stock->reserved_quantity ?? 0) : (float) $p->stocks->sum('reserved_quantity');
+        $data['available'] = round($data['quantity'] - $data['reserved'], 3);
 
         $data['cost_total'] = round($data['quantity'] * (float) $p->cost_price, 3); // quantity × purchase price
 

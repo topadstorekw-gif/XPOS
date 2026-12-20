@@ -74,7 +74,7 @@ class ProductService
             if (in_array('cost_price', $changed, true)) {
                 $this->logger->change('product.cost_changed', $product, ['cost_price' => $original['cost_price'] ?? null], ['cost_price' => $product->cost_price]);
             }
-            foreach (['cost_price' => 'cost', 'sale_price' => 'sale_price', 'min_sale_price' => 'min_sale_price'] as $col => $field) {
+            foreach (['cost_price' => 'cost', 'sale_price' => 'sale_price', 'min_sale_price' => 'min_sale_price', 'technician_price' => 'technician_price'] as $col => $field) {
                 if (in_array($col, $changed, true)) {
                     $old = $original[$col] ?? null;
                     $this->prices->record($product, $field, $old !== null ? (float) $old : null, $product->{$col} !== null ? (float) $product->{$col} : null, $user, null, null, __('تعديل المنتج'));

@@ -44,9 +44,10 @@ export function WarrantyLookup({ autoFocus = true }: { autoFocus?: boolean }) {
                 <div className="wqc__head">
                   <div>
                     <b dir="auto">{r.product?.name ?? '—'}</b>{r.product?.condition === 'used' && <> <span className="badge badge--used">{tt("مستعمل")}</span></>}
+                    {r.kind === 'repair' && <> <span className="badge badge--work">{tt("صيانة")}</span></>}
                     {r.imei && (
                       <div className="wqc__codes">
-                        <span>IMEI1 {r.imei.imei}</span>
+                        {r.imei.imei && <span>IMEI1 {r.imei.imei}</span>}
                         {r.imei.imei2 && <span>IMEI2 {r.imei.imei2}</span>}
                         {r.imei.serial && <span>S/N {r.imei.serial}</span>}
                       </div>
@@ -55,15 +56,19 @@ export function WarrantyLookup({ autoFocus = true }: { autoFocus?: boolean }) {
                   <span className={`wstate ${state[1]}`}>{state[0]}</span>
                 </div>
                 <dl>
-                  <div><dt>{tt("تاريخ الشراء")}</dt><dd dir="ltr">{fmtD(r.purchased_at)}</dd></div>
-                  <div><dt>{tt("الفاتورة")}</dt><dd className="mono" dir="ltr">{r.invoice.number}</dd></div>
+                  <div><dt>{r.kind === 'repair' ? tt("تاريخ التسليم") : tt("تاريخ الشراء")}</dt><dd dir="ltr">{fmtD(r.purchased_at)}</dd></div>
+                  {r.ticket && <div><dt>{tt("التذكرة")}</dt><dd className="mono" dir="ltr">{r.ticket.number}</dd></div>}
+                  <div><dt>{tt("الفاتورة")}</dt><dd className="mono" dir="ltr">{r.invoice?.number ?? '—'}</dd></div>
                   <div><dt>{tt("الفرع")}</dt><dd>{r.branch ?? '—'}</dd></div>
                   <div><dt>{tt("الكاشير")}</dt><dd>{r.cashier ?? '—'}</dd></div>
+                  {r.ticket && <div><dt>{tt("الفني")}</dt><dd>{r.ticket.technician ?? '—'}</dd></div>}
+                  {r.ticket && <div><dt>{tt("العطل")}</dt><dd dir="auto">{r.ticket.issue}</dd></div>}
                   <div><dt>{tt("العميل")}</dt><dd>{r.customer ? <>{r.customer.name} <bdi>{r.customer.phone ?? ''}</bdi></> : tt("عميل نقدي")}</dd></div>
                   <div><dt>{tt("مدة الضمان")}</dt><dd>{PERIOD(w)}</dd></div>
                   <div><dt>{tt("ينتهي في")}</dt><dd dir="ltr">{fmtD(w.until)}</dd></div>
                   <div><dt>{tt("المتبقي")}</dt><dd>{w.has && w.active ? tt("{0} يوم", w.days_left) : '—'}</dd></div>
                 </dl>
+                {w.terms && <p className="wqc__terms">{tt("شروط الضمان:")} {w.terms}</p>}
               </li>
             );
           })}

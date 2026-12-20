@@ -117,6 +117,9 @@ class SaleService
             if ($invoice->status === SaleInvoice::VOIDED) {
                 throw new BusinessException(__('الفاتورة ملغاة بالفعل'), 'already_voided');
             }
+            if ($invoice->repair_ticket_id) {
+                throw new BusinessException(__('فاتورة الصيانة لا تُعدّل أو تُلغى من المبيعات'), 'repair_invoice', 409);
+            }
             if ((float) $invoice->returned_total > 0) {
                 throw new BusinessException(__('لا يمكن إلغاء فاتورة عليها مرتجعات'), 'invoice_has_returns', 409);
             }
@@ -231,6 +234,7 @@ class SaleService
                 'line_total' => Money::round($line['quantity'] * $line['unit_price'] - $line['discount']),
                 'warranty_days' => $line['warranty_days'],
                 'warranty_until' => $line['warranty_days'] ? ($invoice->created_at ?? now())->copy()->addDays($line['warranty_days'])->toDateString() : null,
+                'warranty_terms' => $line['warranty_terms'] ?? null,
             ]);
             $costTotal += $unitCost * $line['quantity'];
 
@@ -284,10 +288,21 @@ class SaleService
                 throw new BusinessException(__('المنتج :name غير مفعل', ['name' => $product->name]), 'product_inactive');
             }
 
+            if ($product->is_spare_part && ! $product->sellable_in_pos) {
+                throw new BusinessException(__('القطعة :name مخصصة للصيانة فقط ولا تُباع في نقطة البيع', ['name' => $product->name]), 'not_sellable_in_pos', 422, ['item' => $idx]);
+            }
             $listPrice = (float) ($branchPrices[$product->id] ?? $product->sale_price);
             $price = Money::round($item['unit_price'] ?? $listPrice);
+            // technician / wholesale price of a spare part: a price tier of its own (needs the discount permission, not a manual price)
+            if ($product->is_spare_part && $product->technician_price !== null && abs($price - (float) $product->technician_price) < 0.0005 && $price < $listPrice) {
+                if (! $user->hasPermission('sales.discount')) {
+                    throw new BusinessException(__('ليس لديك صلاحية تخفيض السعر'), 'forbidden', 403);
+                }
+                $listPrice = (float) $product->technician_price;
+            }
             $discount = Money::round($item['discount'] ?? 0);
             $warranty = isset($item['warranty_days']) && $item['warranty_days'] !== '' ? max(min((int) $item['warranty_days'], 3650), 0) : null;
+            $terms = $warranty ? (trim((string) ($item['warranty_terms'] ?? '')) ?: null) : null;
 
             if ($price < $listPrice - 0.0005 && ! $user->hasPermission('sales.discount')) {
                 throw new BusinessException(__('ليس لديك صلاحية تخفيض السعر'), 'forbidden', 403);
@@ -309,7 +324,7 @@ class SaleService
                 $perUnit = Money::round($discount / $qty);
                 foreach ($rows->values() as $n => $imei) {
                     $lineDiscount = $n === $qty - 1 ? Money::round($discount - $perUnit * ($qty - 1)) : $perUnit;
-                    $lines[] = ['product' => $product, 'imei' => $imei, 'quantity' => 1, 'unit_price' => $price, 'discount' => $lineDiscount, 'list_price' => $listPrice, 'warranty_days' => $warranty];
+                    $lines[] = ['product' => $product, 'imei' => $imei, 'quantity' => 1, 'unit_price' => $price, 'discount' => $lineDiscount, 'list_price' => $listPrice, 'warranty_days' => $warranty, 'warranty_terms' => $terms];
                 }
             } else {
                 $qty = (float) ($item['quantity'] ?? 1);
@@ -319,7 +334,7 @@ class SaleService
                 if ($discount > 0) {
                     $this->assertDiscountAllowed($user, $discount, $price * $qty);
                 }
-                $lines[] = ['product' => $product, 'imei' => null, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount, 'list_price' => $listPrice, 'warranty_days' => $warranty];
+                $lines[] = ['product' => $product, 'imei' => null, 'quantity' => $qty, 'unit_price' => $price, 'discount' => $discount, 'list_price' => $listPrice, 'warranty_days' => $warranty, 'warranty_terms' => $terms];
             }
         }
 
@@ -370,7 +385,7 @@ class SaleService
     }
 
     /** @return array{0: array, 1: float, 2: float} [payments, paid, change] */
-    protected function normalizePayments(array $payments, float $total): array
+    public function normalizePayments(array $payments, float $total): array
     {
         $allowed = config('xpos.payment_methods');
         $clean = [];
@@ -414,6 +429,9 @@ class SaleService
 
     protected function assertEditable(SaleInvoice $invoice): void
     {
+        if ($invoice->repair_ticket_id) {
+            throw new BusinessException(__('فاتورة الصيانة لا تُعدّل أو تُلغى من المبيعات'), 'repair_invoice', 409);
+        }
         if ($invoice->status !== SaleInvoice::COMPLETED) {
             throw new BusinessException(__('لا يمكن تعديل فاتورة ملغاة'), 'invoice_voided');
         }

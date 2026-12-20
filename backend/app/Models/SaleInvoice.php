@@ -22,14 +22,14 @@ class SaleInvoice extends Model
     protected $fillable = [
         'number', 'branch_id', 'user_id', 'customer_id', 'cash_session_id', 'subtotal', 'discount', 'total',
         'cost_total', 'paid_amount', 'due_amount', 'payment_status', 'status', 'voided_at', 'voided_by',
-        'void_reason', 'edited_at', 'edited_by', 'notes', 'public_token', 'order_type', 'delivery_address', 'source', 'returned_total',
+        'void_reason', 'edited_at', 'edited_by', 'notes', 'public_token', 'order_type', 'delivery_address', 'source', 'returned_total', 'repair_ticket_id', 'service_total',
     ];
 
     public const ORDER_TYPES = ['in_store', 'pickup', 'delivery'];
-    public const SOURCES = ['pos', 'app'];
+    public const SOURCES = ['pos', 'app', 'repair'];
 
     protected $casts = [
-        'subtotal' => 'float', 'discount' => 'float', 'total' => 'float', 'cost_total' => 'float',
+        'subtotal' => 'float', 'service_total' => 'float', 'discount' => 'float', 'total' => 'float', 'cost_total' => 'float',
         'paid_amount' => 'float', 'due_amount' => 'float', 'returned_total' => 'float',
         'voided_at' => 'datetime', 'edited_at' => 'datetime',
     ];
@@ -60,5 +60,6 @@ class SaleInvoice extends Model
     public function cashSession(): BelongsTo { return $this->belongsTo(CashSession::class); }
     public function items(): HasMany { return $this->hasMany(SaleItem::class); }
     public function payments(): HasMany { return $this->hasMany(Payment::class); }
+    public function repairTicket(): BelongsTo { return $this->belongsTo(RepairTicket::class); }
     public function voidedBy(): BelongsTo { return $this->belongsTo(User::class, 'voided_by'); }
 }

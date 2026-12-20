@@ -12,20 +12,26 @@ class Product extends Model
 {
     use Concerns\HasEnglishText, SoftDeletes;
 
-    protected $attributes = ['is_active' => true, 'tracks_imei' => false, 'cost_price' => 0, 'alert_quantity' => 0, 'unit' => 'pcs'];
+    protected $attributes = ['is_active' => true, 'tracks_imei' => false, 'is_spare_part' => false, 'sellable_in_pos' => true, 'usable_in_repair' => true, 'cost_price' => 0, 'alert_quantity' => 0, 'unit' => 'pcs'];
 
     protected $fillable = [
         'category_id', 'brand_id', 'name', 'name_en', 'sku', 'barcode', 'image_path', 'unit', 'cost_price', 'sale_price',
-        'min_sale_price', 'tracks_imei', 'condition', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'description_en', 'is_active',
+        'min_sale_price', 'technician_price', 'tracks_imei', 'is_spare_part', 'compatible_models', 'part_grade', 'sellable_in_pos', 'usable_in_repair', 'condition', 'warranty_period', 'warranty_unit', 'warranty_type', 'alert_quantity', 'description', 'description_en', 'is_active',
     ];
 
     public const WARRANTY_UNITS = ['days', 'months'];
     public const WARRANTY_TYPES = ['local', 'agent', 'store'];
+    /** Spare-part grade: original / agent, refurbished (pulled), aftermarket first grade */
+    public const PART_GRADES = ['original', 'refurbished', 'aftermarket'];
 
     protected $casts = [
         'cost_price' => 'float',
         'sale_price' => 'float',
         'min_sale_price' => 'float',
+        'technician_price' => 'float',
+        'is_spare_part' => 'boolean',
+        'sellable_in_pos' => 'boolean',
+        'usable_in_repair' => 'boolean',
         'alert_quantity' => 'float',
         'tracks_imei' => 'boolean',
         'is_active' => 'boolean',

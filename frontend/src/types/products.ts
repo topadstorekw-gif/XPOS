@@ -35,7 +35,19 @@ export interface CatalogProduct {
   warranty_type: WarrantyType | null;
   is_active: boolean;
   description: string | null;
+  /** قطع الغيار */
+  is_spare_part?: boolean;
+  compatible_models?: string | null;
+  part_grade?: PartGrade | null;
+  technician_price?: number | null;
+  sellable_in_pos?: boolean;
+  usable_in_repair?: boolean;
+  /** held for repair tickets / app orders; available = quantity − reserved */
+  reserved?: number;
+  available?: number;
 }
+
+export type PartGrade = 'original' | 'refurbished' | 'aftermarket';
 
 export interface ProductSummary { all: number; active: number; inactive: number; in: number; low: number; out: number; shown: number; total_quantity: number; total_cost: number | null }
 
@@ -45,6 +57,8 @@ export interface ProductFilters {
   brand_id: string;
   stock: '' | StockLevel;
   status: '' | 'active' | 'inactive';
+  /** '1' = spare parts only, '0' = without spare parts */
+  spare_part?: '' | '0' | '1';
 }
 
 /** GET /imeis/{imei}/history */

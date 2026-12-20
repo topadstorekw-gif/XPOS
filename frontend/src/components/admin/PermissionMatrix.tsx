@@ -2,7 +2,7 @@ import type { PermissionDef } from '../../types/admin';
 import { tt } from '../../i18n';
 
 export const GROUPS: Record<string, string> = {
-  sales: tt("المبيعات ونقطة البيع"), cash: tt("الوردية والصندوق"), customers: tt("العملاء والتحصيل"), products: tt("المنتجات"), used: tt("قسم المستعمل"), media: tt("المجلدات (الصور والملفات)"),
+  sales: tt("المبيعات ونقطة البيع"), cash: tt("الوردية والصندوق"), customers: tt("العملاء والتحصيل"), products: tt("المنتجات"), used: tt("قسم المستعمل"), repairs: tt("قسم الصيانة وقطع الغيار"), media: tt("المجلدات (الصور والملفات)"),
   inventory: tt("المخزون والنقل"), purchases: tt("الموردون والمشتريات"), reports: tt("التقارير المالية والمصاريف"),
   branches: tt("الفروع"), users: tt("المستخدمون"), settings: tt("الإعدادات والتراخيص"),
 };

@@ -67,6 +67,8 @@ class CashSessionService
                     WHEN supplier_payment_id IS NOT NULL THEN 'suppliers'
                     WHEN customer_receipt_id IS NOT NULL THEN 'receipts'
                     WHEN used_purchase_id IS NOT NULL THEN 'used'
+                    WHEN repair_ticket_id IS NOT NULL AND amount < 0 THEN 'repair_refunds'
+                    WHEN repair_ticket_id IS NOT NULL AND sale_invoice_id IS NULL THEN 'repairs'
                     WHEN sale_invoice_id IS NOT NULL AND amount < 0 THEN 'voids'
                     WHEN sale_invoice_id IS NOT NULL THEN 'sales'
                     ELSE 'other' END AS source,
@@ -103,6 +105,11 @@ class CashSessionService
                 'expenses' => $pick('expenses'),
                 'supplier_payments' => $pick('suppliers'),
                 'used_purchases' => $pick('used'),
+                // قسم الصيانة: deposits on open tickets (they become sales once the ticket is delivered) and refunded deposits
+                'repair_deposits' => $pick('repairs', 'cash'),
+                'repair_deposits_knet' => $pick('repairs', 'knet'),
+                'repair_refunds' => $pick('repair_refunds', 'cash'),
+                'repair_refunds_knet' => $pick('repair_refunds', 'knet'),
                 'drawer_opens' => \App\Models\DrawerOpen::query()->where('cash_session_id', $session->id)->count(),
             ],
             'expected_cash' => Money::round((float) $session->opening_cash + $cashIn),

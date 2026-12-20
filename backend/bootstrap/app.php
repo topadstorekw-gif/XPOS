@@ -24,6 +24,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Request language (ar / en) before anything can answer, errors included
         $middleware->prepend(\App\Http\Middleware\SetLocale::class);
         $middleware->encryptCookies(except: ['xpos_lang']);
+        // Customer repair approval form (/r/{token}): no session; the unguessable token is the credential
+        $middleware->validateCsrfTokens(except: ['r/*']);
         // Global license gate on EVERY api route (public paths are whitelisted inside the middleware)
         $middleware->api(prepend: [\App\Http\Middleware\ForceJsonResponse::class, \App\Http\Middleware\VerifyLicense::class]);
         $middleware->alias([

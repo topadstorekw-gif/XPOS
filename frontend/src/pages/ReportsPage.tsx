@@ -17,15 +17,17 @@ import { MediaButton } from '../components/media/MediaButton';
 import { AttachmentViewer } from '../components/media/AttachmentViewer';
 import type { MediaPick } from '../types/media';
 import { tt } from '../i18n';
+import { RepairsReport } from '../components/repairs/RepairsReport';
 
-type Tab = 'capital' | 'profit';
+type Tab = 'capital' | 'profit' | 'repairs';
 const plain = (money: Money, n: number) => money.format(n).replace(/[\u2066\u2069]/g, '');
 const METHOD: Record<string, string> = { cash: tt("كاش"), knet: tt("كي نت"), transfer: tt("تحويل") };
 
 export function ReportsPage() {
   const money = useMoney();
   const me = getSession();
-  const tabs = ([['capital', tt("رأس المال وتقييم المخزون"), 'reports.capital'], ['profit', tt("الأرباح والمصاريف"), 'reports.profit']] as [Tab, string, string][]).filter((t) => can(t[2]));
+  const tabs = ([['capital', tt("رأس المال وتقييم المخزون"), 'reports.capital'], ['profit', tt("الأرباح والمصاريف"), 'reports.profit'], ['repairs', tt("الصيانة وقطع الغيار"), 'reports.profit']] as [Tab, string, string][])
+    .filter((t) => can(t[2]) && (t[0] !== 'repairs' || can('repairs.view')));
   const [tab, setTab] = useState<Tab>(tabs[0]?.[0] ?? 'profit');
   const [branches, setBranches] = useState<BranchRow[]>([]);
   const [branchId, setBranchId] = useState(me?.all_branches ? '' : String(me?.branch?.id ?? ''));
@@ -51,6 +53,7 @@ export function ReportsPage() {
         </nav>
         {tab === 'capital' && <CapitalTab money={money} branchId={branchId} branchName={branchName} branchSel={branchSel} />}
         {tab === 'profit' && <ProfitTab money={money} branchId={branchId} branchName={branchName} branchSel={branchSel} />}
+        {tab === 'repairs' && <RepairsReport money={money} branchId={branchId} branchName={branchName} branchSel={branchSel} />}
       </main>
     </div>
   );

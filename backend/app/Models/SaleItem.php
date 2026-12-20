@@ -9,7 +9,7 @@ class SaleItem extends Model
 {
     protected $fillable = [
         'sale_invoice_id', 'product_id', 'product_imei_id', 'quantity', 'unit_price', 'unit_cost', 'discount', 'line_total', 'returned_quantity',
-        'warranty_days', 'warranty_until',
+        'warranty_days', 'warranty_until', 'warranty_terms',
     ];
 
     protected $casts = [
