@@ -16,22 +16,24 @@ class ProductImei extends Model
     public const RETURNED_INSPECT = 'returned_inspect';   // مرتجع تحت الفحص
     public const DEFECTIVE = 'defective';                 // تالف
     public const RETURNED_SUPPLIER = 'returned_supplier'; // أُرجع للمورد (نهائي)
+    public const LOST = 'lost';                           // مفقود في الجرد (خارج المخزون حتى يُعثر عليه)
 
     public const STATUSES = [
         self::IN_STOCK => 'متوفر', self::RESERVED_TRANSFER => 'محجوز للنقل', self::RESERVED_APP => 'محجوز لطلب تطبيق',
         self::SOLD => 'مباع', self::RETURNED_INSPECT => 'مرتجع تحت الفحص', self::DEFECTIVE => 'تالف',
-        self::RETURNED_SUPPLIER => 'مرتجع للمورد',
+        self::RETURNED_SUPPLIER => 'مرتجع للمورد', self::LOST => 'مفقود في الجرد',
     ];
 
     /** Allowed status changes. Anything else is rejected with 409 imei_state_conflict. */
     public const TRANSITIONS = [
-        self::IN_STOCK => [self::RESERVED_TRANSFER, self::RESERVED_APP, self::SOLD, self::RETURNED_INSPECT, self::DEFECTIVE, self::RETURNED_SUPPLIER],
+        self::IN_STOCK => [self::RESERVED_TRANSFER, self::RESERVED_APP, self::SOLD, self::RETURNED_INSPECT, self::DEFECTIVE, self::RETURNED_SUPPLIER, self::LOST],
         self::RESERVED_TRANSFER => [self::IN_STOCK],
         self::RESERVED_APP => [self::IN_STOCK],
         self::SOLD => [self::IN_STOCK, self::RETURNED_INSPECT, self::DEFECTIVE],
         self::RETURNED_INSPECT => [self::IN_STOCK, self::DEFECTIVE, self::RETURNED_SUPPLIER],
         self::DEFECTIVE => [self::IN_STOCK, self::RETURNED_INSPECT, self::RETURNED_SUPPLIER],
         self::RETURNED_SUPPLIER => [],
+        self::LOST => [self::IN_STOCK],
     ];
 
     public static function canMove(string $from, string $to): bool

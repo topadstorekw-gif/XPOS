@@ -95,7 +95,8 @@ class RepairController extends Controller
         app(LicenseGuard::class)->require('repairs');
         $data = $request->validate($this->rules(true) + [
             'deposit' => 'nullable|numeric|min:0',
-            'deposit_method' => 'nullable|in:cash,knet',
+            'deposit_method' => 'nullable|in:'.implode(',', config('xpos.payment_methods')),
+            'deposit_reference' => 'nullable|string|max:100',
             'photos' => 'nullable|array|max:'.self::MAX_PHOTOS,
             'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:8192',
             'media_ids' => 'nullable|array|max:'.self::MAX_PHOTOS,
@@ -187,8 +188,11 @@ class RepairController extends Controller
     {
         app(LicenseGuard::class)->require('repairs');
         $this->authorizeBranch($request, $repair->branch_id);
-        $data = $request->validate(['amount' => 'required|numeric|min:0.001', 'method' => 'required|in:cash,knet']);
-        $this->service->addDeposit($repair, (float) $data['amount'], $data['method'], $request->user());
+        $data = $request->validate([
+            'amount' => 'required|numeric|min:0.001', 'method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
+            'reference' => 'nullable|string|max:100',
+        ]);
+        $this->service->addDeposit($repair, (float) $data['amount'], $data['method'], $request->user(), $data['reference'] ?? null);
 
         return $this->show($request, $repair);
     }
@@ -278,7 +282,7 @@ class RepairController extends Controller
         $this->authorizeBranch($request, $repair->branch_id);
         $data = $request->validate([
             'payments' => 'nullable|array',
-            'payments.*.method' => 'required|in:cash,knet',
+            'payments.*.method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
             'payments.*.amount' => 'required|numeric|min:0',
             'payments.*.reference' => 'nullable|string|max:100',
             'warranty_days' => 'nullable|integer|min:0|max:3650',

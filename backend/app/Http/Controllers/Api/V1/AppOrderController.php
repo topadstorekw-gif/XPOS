@@ -66,8 +66,9 @@ class AppOrderController extends Controller
         $this->authorizeBranch($request, $appOrder->branch_id);
         $data = $request->validate([
             'payments' => 'nullable|array',
-            'payments.*.method' => 'required|in:cash,knet',
+            'payments.*.method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
             'payments.*.amount' => 'required|numeric|min:0',
+            'payments.*.reference' => 'nullable|string|max:100',
         ]);
 
         return $this->ok($this->service->accept($appOrder, $data['payments'] ?? [], $request->user()), __('تم قبول الطلب وإصدار الفاتورة'));

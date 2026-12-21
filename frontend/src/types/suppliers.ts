@@ -1,9 +1,10 @@
+import type { PayoutMethod as PayMethod } from '../lib/paymentMethods';
 import type { Ref } from './products';
 
 export type SupplierStatus = '' | 'active' | 'inactive';
 export type BalanceFilter = '' | 'payable' | 'receivable' | 'balanced';
 export type PurchasePayStatus = 'paid' | 'partial' | 'credit';
-export type PayMethod = 'cash' | 'knet' | 'transfer';
+export type { PayMethod };
 
 export interface SupplierRow {
   id: number;

@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  *   order_type? (in_store|pickup|delivery), delivery_address? (required for delivery),
  *   items:    [ { product_id, quantity?, unit_price?, discount?, imeis?: [...], warranty_days? (0 = none; used devices: 7 / 30 / 60 / custom), warranty_terms? } ],
  *   override_token? — one-time manager approval (POST /auth/manager-override) for a manual price or selling below cost,
- *   payments: [ { method: cash|knet, amount, reference? } ]   // empty = fully deferred (credit)
+ *   payments: [ { method: cash|knet|transfer|wamd|link, amount, reference? } ]   // empty = fully deferred (credit)
  * ]
  * Any unpaid remainder is posted to the customer's account (partial / deferred payment).
  */
@@ -532,7 +532,7 @@ class SaleService
             $session ??= $this->cash->sessionFor($user, $invoice->branch_id, $method === Payment::CASH);
             $invoice->payments()->create([
                 'branch_id' => $invoice->branch_id, 'user_id' => $user->id, 'cash_session_id' => $session?->id,
-                'customer_id' => $invoice->customer_id, 'method' => $method, 'amount' => -$amount, 'reference' => 'REFUND: '.$reason,
+                'customer_id' => $invoice->customer_id, 'method' => $method, 'amount' => -$amount, 'reference' => Payment::refundReference($reason),
             ]);
         }
 

@@ -3,6 +3,7 @@ import type { ApiError } from '../../api/client';
 import { salesApi } from '../../api/sales';
 import { round, type Money } from '../../auth/company';
 import { deviceCodesText } from '../../lib/deviceCodes';
+import { currentPayments, CUSTOMER_METHODS, isElectronic, methodLabel, type PaymentMethod } from '../../lib/paymentMethods';
 import type { SaleDetail, SaleRow } from '../../types/sales';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -19,6 +20,9 @@ interface Line {
   warranty_days: number | null; warranty_until: string | null; warranty_terms: string | null;
 }
 
+/** a payment on the invoice: its method and reference are sent back as they are unless edited here */
+interface Pay { key: number; method: PaymentMethod; amount: string; reference: string }
+
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v));
 
 /** Edit after issue (sales.update): quantities, prices, invoice discount, payments + mandatory reason. */
@@ -26,8 +30,7 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
   const [detail, setDetail] = useState<SaleDetail | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [discount, setDiscount] = useState('0');
-  const [cash, setCash] = useState('0');
-  const [knet, setKnet] = useState('0');
+  const [pays, setPays] = useState<Pay[]>([]);
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
@@ -44,17 +47,18 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
       })));
       const lineDisc = d.items.reduce((s, i) => s + Number(i.discount), 0);
       setDiscount(round(Number(d.discount) - lineDisc, money.decimals).toFixed(money.decimals));
-      const by = (m: string) => d.payments.filter((p) => p.method === m).reduce((s, p) => s + Number(p.amount), 0);
-      setCash(by('cash').toFixed(money.decimals));
-      setKnet(by('knet').toFixed(money.decimals));
+      setPays(currentPayments(d.payments).map((p) => ({ key: p.id, method: p.method, amount: p.amount.toFixed(money.decimals), reference: p.reference ?? '' })));
     }).catch((e) => setApiError((e as ApiError).message));
   }, [sale.id, money.decimals]);
 
   const gross = lines.reduce((s, l) => s + num(l.quantity) * num(l.unit_price) - l.discount, 0);
   const total = round(gross - num(discount), money.decimals);
-  const paid = round(num(cash) + num(knet), money.decimals);
+  const paid = round(pays.reduce((s, p) => s + num(p.amount), 0), money.decimals);
+  const electronic = round(pays.reduce((s, p) => s + (isElectronic(p.method) ? num(p.amount) : 0), 0), money.decimals);
   const due = round(total - paid, money.decimals);
   const set = (key: string, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const setPay = (key: number, patch: Partial<Pay>) => setPays((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  const addPay = () => setPays((ps) => [...ps, { key: Math.min(0, ...ps.map((p) => p.key)) - 1, method: 'cash', amount: due > 0 ? due.toFixed(money.decimals) : '', reference: '' }]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -65,7 +69,9 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
       if (Number.isNaN(num(l.unit_price)) || num(l.unit_price) < 0) errs['p' + l.key] = tt("سعر غير صحيح");
     });
     if (total < 0) errs.discount = tt("الخصم أكبر من قيمة الفاتورة");
-    if (due > 0 && !detail?.customer) errs.payments = tt("المتبقي يتطلب عميلاً على الفاتورة");
+    if (pays.some((p) => !(num(p.amount) >= 0))) errs.payments = tt("قيمة غير صحيحة");
+    else if (electronic > total + 0.0005) errs.payments = tt("المبالغ غير النقدية أكبر من المطلوب ({0})", money.format(Math.max(total, 0)));
+    else if (due > 0 && !detail?.customer) errs.payments = tt("المتبقي يتطلب عميلاً على الفاتورة");
     if (!reason.trim()) errs.reason = tt("يرجى إدخال سبب التعديل");
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -83,7 +89,7 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
           unit_price: num(l.unit_price), discount: l.discount || undefined,
           warranty_days: l.warranty_days, warranty_terms: l.warranty_terms,
         })),
-        payments: [{ method: 'cash' as const, amount: num(cash) }, { method: 'knet' as const, amount: num(knet) }].filter((p) => p.amount > 0),
+        payments: pays.filter((p) => num(p.amount) > 0).map((p) => ({ method: p.method, amount: num(p.amount), reference: p.reference.trim() || undefined })),
       });
       onDone();
     } catch (err) {
@@ -127,10 +133,29 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
             ))}
           </ul>
           {errors.lines && <span className="field__error">{errors.lines}</span>}
-          <div className="row3">
-            <TextField id="e_discount" label={tt("خصم الفاتورة")} value={discount} onChange={setDiscount} error={errors.discount} ltr inputMode="decimal" />
-            <TextField id="e_cash" label={tt("مدفوع كاش")} value={cash} onChange={setCash} ltr inputMode="decimal" />
-            <TextField id="e_knet" label={tt("مدفوع كي نت")} value={knet} onChange={setKnet} ltr inputMode="decimal" />
+          <TextField id="e_discount" label={tt("خصم الفاتورة")} value={discount} onChange={setDiscount} error={errors.discount} ltr inputMode="decimal" />
+          <div className="field">
+            <span className="field__label">{tt("المدفوعات")}</span>
+            {pays.length > 0 && (
+              <ul className="epays">
+                {pays.map((p) => (
+                  <li key={p.key} className="epays__row">
+                    <select className="select" aria-label={tt("طريقة الدفع")} value={p.method}
+                      onChange={(e) => setPay(p.key, { method: e.target.value as PaymentMethod, ...(e.target.value === 'cash' ? { reference: '' } : {}) })}>
+                      {CUSTOMER_METHODS.map((m) => <option key={m} value={m}>{methodLabel(m)}</option>)}
+                    </select>
+                    <input className="input input--ltr" inputMode="decimal" aria-label={tt("المبلغ")} value={p.amount}
+                      aria-invalid={!(num(p.amount) >= 0) || undefined} onChange={(e) => setPay(p.key, { amount: e.target.value })} />
+                    <button type="button" className="line__del" onClick={() => setPays((ps) => ps.filter((x) => x.key !== p.key))}>{tt("حذف")}</button>
+                    {isElectronic(p.method) && (
+                      <input className="input input--ltr epays__ref" maxLength={100} autoComplete="off" placeholder={tt("رقم العملية (اختياري)")}
+                        aria-label={tt("رقم العملية (اختياري)")} value={p.reference} onChange={(e) => setPay(p.key, { reference: e.target.value })} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" className="btn btn--secondary btn--sm" onClick={addPay}>{tt("+ إضافة دفعة")}</button>
           </div>
           {errors.payments && <span className="field__error">{errors.payments}</span>}
           <dl className="totals">

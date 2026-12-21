@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Services\License\LicenseGuard;
 use App\Exceptions\BusinessException;
 use App\Models\Branch;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductImei;
 use App\Models\PurchaseInvoice;
@@ -76,7 +77,7 @@ class PurchaseService
                 'paid_amount' => $paid, 'due_amount' => Money::round($total - $paid),
                 'status' => PurchaseInvoice::POSTED, 'notes' => $data['notes'] ?? null,
                 'due_date' => $data['due_date'] ?? null,
-                'payment_method' => $paid > 0 ? ($data['payment_method'] ?? 'cash') : null,
+                'payment_method' => $paid > 0 ? ($data['payment_method'] ?? Payment::CASH) : null,
                 'attachment_path' => $data['attachment_path'] ?? null,
                 'attachment_name' => $data['attachment_name'] ?? null,
             ]);

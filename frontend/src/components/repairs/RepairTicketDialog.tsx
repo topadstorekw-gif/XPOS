@@ -361,11 +361,11 @@ export function RepairTicketDialog({ id, money, meta, cashOpen, onChanged, onClo
             can('repairs.scrap_approve') ? tt("سُجّلت القطعة في سجل التالف.") : tt("سُجّل التالف وبانتظار اعتماد المدير."))} />
       )}
       {act?.kind === 'deposit' && (
-        <RepairAskDialog title={tt("عربون إضافي")} submit={tt("تسجيل العربون")} method={{ cashOpen }} onClose={() => setAct(null)}
+        <RepairAskDialog title={tt("عربون إضافي")} submit={tt("تسجيل العربون")} method={{ cashOpen, reference: true }} onClose={() => setAct(null)}
           fields={[{ key: 'amount', label: tt("المبلغ ({0})", money.currency), type: 'number', required: true }]}
-          onSubmit={async (v, m) => {
+          onSubmit={async (v, m, ref) => {
             if (!(Number(v.amount) > 0)) throw { message: tt("مبلغ غير صحيح") };
-            done(await repairsApi.deposit(t.id, Number(v.amount), m), tt("تم تسجيل العربون."));
+            done(await repairsApi.deposit(t.id, Number(v.amount), m, ref), tt("تم تسجيل العربون."));
           }} />
       )}
       {act?.kind === 'cancel' && (

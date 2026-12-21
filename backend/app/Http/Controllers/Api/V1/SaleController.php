@@ -139,8 +139,8 @@ class SaleController extends Controller
         $data['collections'] = \App\Models\ReceiptAllocation::query()
             ->join('customer_receipts', 'customer_receipts.id', '=', 'receipt_allocations.customer_receipt_id')
             ->where('receipt_allocations.sale_invoice_id', $sale->id)->orderBy('receipt_allocations.id')
-            ->get(['customer_receipts.number', 'customer_receipts.method', 'receipt_allocations.amount', 'customer_receipts.created_at'])
-            ->map(fn ($r) => ['number' => $r->number, 'method' => $r->method, 'amount' => (float) $r->amount, 'created_at' => $r->created_at])->all();
+            ->get(['customer_receipts.number', 'customer_receipts.method', 'customer_receipts.reference', 'receipt_allocations.amount', 'customer_receipts.created_at'])
+            ->map(fn ($r) => ['number' => $r->number, 'method' => $r->method, 'reference' => $r->reference, 'amount' => (float) $r->amount, 'created_at' => $r->created_at])->all();
         if (! $request->user()->hasPermission('products.view_cost')) {
             unset($data['cost_total']);
             $data['items'] = collect($data['items'])->map(fn ($i) => collect($i)->except('unit_cost'))->all();
@@ -150,7 +150,7 @@ class SaleController extends Controller
     }
 
     /**
-     * POST /sales/{sale}/payments  { amount, method: cash|knet, reference? }  (Idempotency-Key)
+     * POST /sales/{sale}/payments  { amount, method: cash|knet|transfer|wamd|link, reference? }  (Idempotency-Key)
      * Pays (part of) this invoice's due: a receipt voucher for the customer allocated to this invoice only.
      * Same branch isolation as viewing it; cashiers only for their own invoices.
      */

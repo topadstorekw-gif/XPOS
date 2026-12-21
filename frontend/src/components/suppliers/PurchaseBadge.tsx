@@ -1,8 +1,9 @@
+import { METHOD_LABELS } from '../../lib/paymentMethods';
 import type { PurchaseRow } from '../../types/suppliers';
 import { tt } from '../../i18n';
 
 export const PAY_STATUS: Record<string, string> = { paid: tt("مدفوعة"), partial: tt("مدفوعة جزئياً"), credit: tt("آجلة") };
-export const PAY_METHOD: Record<string, string> = { cash: tt("كاش"), knet: tt("كي نت"), transfer: tt("تحويل") };
+export const PAY_METHOD: Record<string, string> = METHOD_LABELS;
 
 export function PurchaseBadge({ p }: { p: Pick<PurchaseRow, 'status' | 'payment_status' | 'due_date' | 'due_amount'> }) {
   if (p.status === 'cancelled') return <span className="badge badge--voided">{tt("ملغاة / مرتجعة")}</span>;

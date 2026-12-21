@@ -15,6 +15,8 @@ class AuditLogController extends Controller
         'purchase.returned' => 'مرتجع مشتريات', 'purchase.cancelled' => 'إلغاء فاتورة شراء',
         'product.activated' => 'تشغيل منتج', 'product.deactivated' => 'إيقاف منتج', 'product.updated' => 'تعديل منتج',
         'product.cost_changed' => 'تغيير سعر الشراء', 'inventory.adjusted' => 'تعديل مخزون يدوي', 'imei.status_changed' => 'تغيير حالة IMEI',
+        'stocktake.created' => 'بدء جرد', 'stocktake.submitted' => 'إرسال جرد للاعتماد', 'stocktake.reopened' => 'إعادة فتح جرد',
+        'stocktake.approved' => 'اعتماد جرد وتعديل المخزون', 'stocktake.cancelled' => 'إلغاء جرد',
         'transfer.received' => 'استلام نقل', 'transfer.rejected' => 'رفض نقل',
         'cash.closed' => 'إغلاق وردية', 'cash.reviewed' => 'مراجعة وردية',
         'app_order.accepted' => 'قبول طلب تطبيق', 'app_order.rejected' => 'رفض طلب تطبيق',

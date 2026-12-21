@@ -32,6 +32,10 @@ return [
         'inventory.view'         => ['inventory', 'عرض المخزون', false],
         'inventory.adjust'       => ['inventory', 'تعديل كميات المخزون يدوياً', true],
         'imei.view'              => ['inventory', 'عرض وتتبع IMEI', false],
+        // Stocktake (الجرد): the count is blind — only stocktake.approve sees the system's quantities and differences
+        'stocktake.view'         => ['inventory', 'عرض الجرد', false],
+        'stocktake.count'        => ['inventory', 'إنشاء جرد وعدّ المخزون', false],
+        'stocktake.approve'      => ['inventory', 'اعتماد الجرد وتعديل المخزون', true],
         // Used devices (قسم المستعمل)
         'used.view'              => ['used', 'عرض قسم المستعمل', false],
         'used.create'            => ['used', 'شراء جهاز مستعمل (صرف من الصندوق)', false],
@@ -137,6 +141,7 @@ return [
                 'used.view', 'used.create', 'used.update',
                 'media.view', 'media.upload', 'media.manage',
                 'repairs.view',
+                'stocktake.view', 'stocktake.count',
             ],
         ],
         'cashier' => [
@@ -148,6 +153,7 @@ return [
                 'cash.open_close', 'returns.view', 'orders.manage',
                 'customers.view', 'customers.manage', 'customers.statement', 'receipts.create',
                 'repairs.view', 'repairs.create', 'repairs.deliver',
+                'stocktake.view', 'stocktake.count',
             ],
         ],
         'technician' => [

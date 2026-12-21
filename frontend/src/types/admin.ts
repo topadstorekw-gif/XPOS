@@ -50,6 +50,8 @@ export interface CashierOption { id: number; name: string; role: string | null; 
 export interface PaymentMethodsReport {
   sales_payments: Record<string, number>; collections: Record<string, number>;
   total_cash: number; total_knet: number; deferred_sales: number; deferred_still_due: number; total_collected: number;
+  /** every customer method in display order (absent on an older server) */
+  methods?: { method: string; label: string; sales: number; collections: number; repair_deposits: number; total: number }[];
 }
 export interface ExpenseRow {
   id: number; title: string; category: string; amount: number; expense_date: string; method: string; notes: string | null;

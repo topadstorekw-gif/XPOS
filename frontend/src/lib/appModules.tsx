@@ -68,6 +68,8 @@ const AuditIcon = svg(<><path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V
 const SettingsIcon = svg(<><circle cx="24" cy="24" r="6" /><path d="M24 4v6M24 38v6M4 24h6M38 24h6M9.9 9.9l4.2 4.2M33.9 33.9l4.2 4.2M9.9 38.1l4.2-4.2M33.9 14.1l4.2-4.2" /></>);
 /** device icon for قسم المستعمل (same idea as Icons.smartphone in the app) */
 const UsedIcon = svg(<><rect x="13" y="4" width="22" height="40" rx="4" /><path d="M21 38h6" /><path d="M18 12l4 4 8-8" /></>);
+/** checked list on a clipboard for الجرد (Icons.fact_check_outlined in the app) */
+const StocktakeIcon = svg(<><path d="M17 9H10v33h28V9h-7" /><rect x="17" y="5" width="14" height="8" rx="2" /><path d="M16 22l2.5 2.5L23 20M27 22h6M16 33l2.5 2.5L23 31M27 33h6" /></>);
 /** wrench for قسم الصيانة (Icons.build_outlined in the app) */
 const RepairsIcon = svg(<><path d="M30 6a10 10 0 0 0-9.4 13.4L6 34l8 8 14.6-14.6A10 10 0 0 0 42 18l-6 6-6-2-2-6z" /></>);
 const WarrantyIcon = svg(<><path d="M24 4 40 10v12c0 10-7 17-16 22C15 39 8 32 8 22V10z" /><path d="M24 14v10l6 4" /></>);
@@ -79,6 +81,7 @@ export const APPS: AppTile[] = [
   { to: '/sales', label: tt("المبيعات"), permission: 'sales.view', color: '#007185', icon: SalesIcon, desc: tt("كل الفواتير مع البحث والفلاتر، التعديل والإلغاء بصلاحية، وإرسال الفاتورة بالواتساب.") },
   { to: '/products', label: tt("المنتجات"), permission: 'products.view', color: '#067d62', icon: ProductsIcon, desc: tt("منتجات بأسعار لكل فرع، مخزون لحظي، أجهزة برقم IMEI وصور وتصنيفات.") },
   { to: '/used', label: tt("قسم المستعمل"), permission: 'used.view', color: '#8a3b00', icon: UsedIcon, desc: tt("شراء الأجهزة المستعملة من العملاء بالصور و IMEI، عرضها في نقطة البيع، وبيعها مع ضمان 7 أيام / شهر / شهرين.") },
+  { to: '/stocktakes', label: tt("الجرد"), permission: 'stocktake.view', color: '#0b5563', icon: StocktakeIcon, desc: tt("عدّ المخزون بالماسح والكاميرا، كشف الناقص والزايد والأجهزة المفقودة، ثم اعتماد المدير وتصحيح الكميات.") },
   { to: '/repairs', label: tt("قسم الصيانة"), permission: 'repairs.view', color: '#6b4f00', icon: RepairsIcon, desc: tt("استلام الأجهزة بفحص وصور و IMEI، حجز قطع الغيار، عرض السعر بالواتساب، التالف، الفاتورة والضمان.") },
   { to: '/customers', label: tt("العملاء"), permission: 'customers.view', color: '#5a3e9b', icon: CustomersIcon, desc: tt("ملف العميل: فواتيره وأجهزته ومرتجعاته وكشف حساب وحد ائتمان وسندات قبض.") },
   { to: '/suppliers', label: tt("الموردين"), permission: 'suppliers.view', color: '#8c4b00', icon: SuppliersIcon, desc: tt("حسابات الموردين، الدفعات، كشف الحساب، والأجهزة المشتراة من كل مورد.") },

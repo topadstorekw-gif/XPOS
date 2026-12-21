@@ -2,14 +2,14 @@ import { useState, type FormEvent } from 'react';
 import type { ApiError } from '../../api/client';
 import { suppliersApi } from '../../api/suppliers';
 import { round, type Money } from '../../auth/company';
+import { paymentRef, PAYOUT_METHODS } from '../../lib/paymentMethods';
 import type { PayMethod, SupplierRow } from '../../types/suppliers';
+import { MethodPicker, ReferenceField } from '../pos/MethodPicker';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
-
-const METHODS: [PayMethod, string][] = [['cash', tt("كاش")], ['knet', tt("كي نت")], ['transfer', tt("تحويل بنكي")]];
 
 /** Supplier balance in words: > 0 we owe · < 0 they owe us. */
 export function balanceText(b: number, money: Money): string {
@@ -39,7 +39,7 @@ export function VoucherDialog({ supplier, direction, money, onDone, onClose }: {
     setBusy(true);
     setApiError(null);
     try {
-      const r = await suppliersApi.voucher(supplier.id, { direction, amount: n, method, reference: reference.trim() || undefined, notes: notes.trim() || undefined });
+      const r = await suppliersApi.voucher(supplier.id, { direction, amount: n, method, reference: paymentRef(method, reference), notes: notes.trim() || undefined });
       onDone(tt("تم تسجيل {0} {1} بمبلغ {2}.", direction === 'pay' ? tt("سند الصرف") : tt("سند القبض"), r.voucher.number, money.format(n)));
     } catch (err) {
       setApiError((err as ApiError).message);
@@ -56,12 +56,10 @@ export function VoucherDialog({ supplier, direction, money, onDone, onClose }: {
         <TextField id="v_amount" label={tt("المبلغ")} value={amount} onChange={(v) => { setAmount(v); setError(undefined); }} error={error} required ltr inputMode="decimal" data-autofocus />
         <div className="field">
           <span className="field__label">{tt("طريقة الدفع")}</span>
-          <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
-            {METHODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={method === k} className="seg__btn" onClick={() => setMethod(k)}>{l}</button>)}
-          </div>
+          <MethodPicker methods={PAYOUT_METHODS} value={method} onChange={setMethod} />
           {method === 'cash' && <span className="field__hint">{tt("يُسجَّل على الصندوق المفتوح إن وُجد.")}</span>}
         </div>
-        {method !== 'cash' && <TextField id="v_ref" label={tt("رقم العملية / المرجع")} value={reference} onChange={setReference} optional ltr autoComplete="off" />}
+        <ReferenceField id="v_ref" method={method} value={reference} onChange={setReference} />
         <TextField id="v_notes" label={tt("ملاحظات")} value={notes} onChange={setNotes} optional autoComplete="off" />
         <dl className="totals">
           <dt className="totals__grand">{tt("الرصيد بعد السند")}</dt>

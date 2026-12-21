@@ -6,12 +6,13 @@ import { serialOnly } from '../../lib/deviceCodes';
 export const IMEI_STATUS: Record<string, [string, string]> = {
   in_stock: [tt("في المخزون"), 'badge--paid'], reserved_transfer: [tt("محجوز للنقل"), 'badge--voided'], reserved_app: [tt("محجوز لطلب تطبيق"), 'badge--voided'],
   sold: [tt("مباع"), 'badge--partial'], returned_inspect: [tt("مرتجع تحت الفحص"), 'badge--voided'], defective: [tt("معطوب"), 'badge--unpaid'],
-  returned_supplier: [tt("مرتجع للمورد"), 'badge--unpaid'],
+  returned_supplier: [tt("مرتجع للمورد"), 'badge--unpaid'], lost: [tt("مفقود في الجرد"), 'badge--unpaid'],
 };
 const EVENTS: Record<string, string> = {
   purchased: tt("دخل بالشراء"), sold: tt("بيع"), sale_voided: tt("إلغاء البيع / مرتجع"), sale_edited: tt("تعديل فاتورة البيع"), returned: tt("مرتجع"),
   transfer_out: tt("نقل خارج"), transfer_in: tt("استلام نقل"), transfer_rejected: tt("رفض النقل"), adjusted: tt("تعديل حالة"),
   returned_supplier: tt("أُرجع للمورد"), reserved_app: tt("حُجز لطلب تطبيق"), reservation_accepted: tt("قُبل طلب التطبيق"), reservation_rejected: tt("رُفض طلب التطبيق"),
+  stocktake_lost: tt("سُجّل مفقوداً في الجرد"),
 };
 const W_TYPE: Record<string, string> = { agent: tt("وكيل"), local: tt("محلي"), store: tt("المتجر") };
 export const fmtD = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString('en-GB') : '—');
@@ -53,7 +54,7 @@ export function ImeiSourceCard({ trace, onDetails }: { trace: ImeiTrace; onDetai
               <div><dt>{tt("الفرع")}</dt><dd>{s.went_to.branch ?? '—'}</dd></div>
               <div><dt>{tt("تاريخ البيع")}</dt><dd dir="ltr">{fmtD(s.went_to.date)}</dd></div>
             </dl>
-          ) : <p className="muted">{tt("لم يُبع — موجود في")} {s.current_branch?.name ?? '—'}.</p>}
+          ) : <p className="muted">{s.status === 'lost' ? tt("لم يُبع — مفقود في جرد") : tt("لم يُبع — موجود في")} {s.current_branch?.name ?? '—'}.</p>}
           {s.last_return && <p className="isrc__ret">{tt("آخر مرتجع:")} <span dir="ltr">{fmtD(s.last_return.date)}</span>{s.last_return.reference && <> · <span dir="ltr">{s.last_return.reference}</span></>}{s.last_return.notes && ` — ${s.last_return.notes}`}</p>}
           {s.warranty && (
             <p className={`isrc__war${s.warranty.active ? ' is-on' : ''}`}>

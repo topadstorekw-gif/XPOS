@@ -111,9 +111,13 @@ class ImeiController extends Controller
 
         $old = $productImei->status;
         \Illuminate\Support\Facades\DB::transaction(function () use ($productImei, $data, $service, $request, $old) {
+            // re-read under a lock: a double tap must not move the stock twice
+            if (ProductImei::query()->whereKey($productImei->id)->lockForUpdate()->value('status') !== $old) {
+                throw new BusinessException(__('تغيّرت حالة الجهاز — حدّث الصفحة وحاول من جديد'), 'imei_state_conflict', 409, ['imei' => $productImei->imei]);
+            }
             $inventory = app(\App\Services\InventoryService::class);
             $product = $productImei->product;
-            // Leaving / re-entering sellable stock
+            // Leaving / re-entering sellable stock (a device lost in a stocktake and found again comes back this way)
             if ($old === ProductImei::IN_STOCK && $data['status'] !== ProductImei::IN_STOCK) {
                 $inventory->decrease($productImei->branch_id, $product, 1, 'adjustment', $productImei, $request->user(), $data['notes'], false);
             } elseif ($old !== ProductImei::IN_STOCK && $data['status'] === ProductImei::IN_STOCK) {

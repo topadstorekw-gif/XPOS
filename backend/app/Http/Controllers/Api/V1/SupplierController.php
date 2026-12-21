@@ -208,7 +208,7 @@ class SupplierController extends Controller
         $data = $request->validate([
             'direction' => 'required|in:pay,receive',
             'amount' => 'required|numeric|gt:0',
-            'method' => 'required|in:cash,knet,transfer',
+            'method' => 'required|in:'.implode(',', config('xpos.payout_methods')),
             'reference' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:255',
         ]);

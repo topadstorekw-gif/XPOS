@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * Returns & warranty (RMA).
  *
  * Sales return: full or partial, per line. The returned value first clears the invoice's unpaid part,
- * the rest is refunded cash / KNET (from the active shift) or kept as customer credit.
+ * the rest is refunded cash (from the active shift) / electronically or kept as customer credit.
  * Condition of each returned unit:
  *   resellable → back to sellable stock (IMEI in_stock)
  *   inspection → IMEI "inspection", not sellable until a manager releases it
@@ -45,7 +45,7 @@ class ReturnService
     ) {}
 
     /**
-     * $data = [sale_invoice_id, refund_method: cash|knet|credit, reason, notes?,
+     * $data = [sale_invoice_id, refund_method: cash|knet|transfer|wamd|link|credit, reason, notes?,
      *          items: [{sale_item_id, quantity?, condition: resellable|inspection|defective}]]
      */
     public function saleReturn(array $data, User $user): SaleReturn

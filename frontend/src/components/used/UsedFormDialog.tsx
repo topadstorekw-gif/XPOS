@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { ApiError } from '../../api/client';
 import { usedApi } from '../../api/used';
 import type { Money } from '../../auth/company';
+import { PAYOUT_METHODS, type PayoutMethod } from '../../lib/paymentMethods';
 import type { UsedDevice } from '../../types/used';
+import { MethodPicker } from '../pos/MethodPicker';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -23,7 +25,7 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
   const room = MAX_PHOTOS - photos.length - library.length;
   const [previews, setPreviews] = useState<string[]>([]);
   const [f, setF] = useState({ name: '', cost: '', sale_price: '', imei: '', imei2: '', serial: '', ram: '', source: '', seller_name: '', seller_phone: '', inspection_notes: '' });
-  const [method, setMethod] = useState<'cash' | 'knet'>('cash');
+  const [method, setMethod] = useState<PayoutMethod>('cash');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,7 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
     if (f.imei2.trim() && !f.imei.trim()) errs.imei2 = tt("أدخل IMEI1 أولاً");
     if (f.imei2.trim() && f.imei2.trim().toUpperCase() === f.imei.trim().toUpperCase()) errs.imei2 = tt("IMEI2 مكرر مع IMEI1");
     if (!f.seller_name.trim()) errs.seller_name = tt("اسم العميل الذي اشترينا منه مطلوب");
-    if (method === 'cash' && cashOpen === false) errs.method = tt("افتح الوردية للصرف نقداً، أو اختر كي نت / تحويل");
+    if (method === 'cash' && cashOpen === false) errs.method = tt("افتح الوردية للصرف نقداً، أو اختر طريقة غير نقدية");
     setErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
 
@@ -127,10 +129,7 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
             {field('cost', tt("سعر الشراء — بكم شريناه ({0})", money.currency), { ltr: true, required: true, mode: 'decimal' })}
             {field('sale_price', tt("سعر البيع ({0})", money.currency), { ltr: true, required: true, mode: 'decimal', hint: cost > 0 && price > 0 ? tt("الربح المتوقع {0}", money.format(price - cost)) : undefined })}
           </div>
-          <div className="seg" role="radiogroup" aria-label={tt("طريقة الصرف")}>
-            <button type="button" role="radio" aria-checked={method === 'cash'} className="seg__btn" onClick={() => setMethod('cash')}>{tt("كاش من الدرج")}</button>
-            <button type="button" role="radio" aria-checked={method === 'knet'} className="seg__btn" onClick={() => setMethod('knet')}>{tt("كي نت / تحويل")}</button>
-          </div>
+          <MethodPicker methods={PAYOUT_METHODS} value={method} onChange={setMethod} labels={{ cash: tt("كاش من الدرج") }} label={tt("طريقة الصرف")} />
           {errors.method && <span className="field__error">{errors.method}</span>}
         </section>
 

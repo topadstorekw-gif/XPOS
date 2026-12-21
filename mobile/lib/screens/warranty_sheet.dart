@@ -24,6 +24,7 @@ class WarrantySheet extends StatelessWidget {
     'sold': 'مباع',
     'returned_inspect': 'مرتجع تحت الفحص',
     'defective': 'تالف',
+    'lost': 'مفقود في الجرد',
     'returned_supplier': 'مرتجع للمورد',
     'reserved_repair': 'محجوز لتذكرة صيانة',
   };

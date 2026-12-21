@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use App\Models\SaleInvoice;
 use App\Services\InvoiceDocumentService;
 use App\Services\License\LicenseService;
@@ -32,7 +33,7 @@ class PublicInvoiceController extends Controller
             'total' => (float) $invoice->total,
             'paid' => (float) $invoice->paid_amount,
             'due' => (float) $invoice->due_amount,
-            'payments' => $invoice->payments->where('amount', '>', 0)->map(fn ($p) => ['method' => $p->method, 'amount' => (float) $p->amount])->values(),
+            'payments' => Payment::onInvoice($invoice)->map(fn ($p) => ['method' => $p->method, 'amount' => (float) $p->amount])->values(),
             'currency' => config('xpos.currency'),
         ]);
     }

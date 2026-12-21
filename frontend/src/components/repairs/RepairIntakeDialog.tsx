@@ -3,9 +3,11 @@ import type { ApiError } from '../../api/client';
 import { repairsApi } from '../../api/repairs';
 import type { Money } from '../../auth/company';
 import { can } from '../../auth/RequireAuth';
+import { CUSTOMER_METHODS, paymentRef, type PaymentMethod } from '../../lib/paymentMethods';
 import type { MediaPick } from '../../types/media';
 import type { CheckKey, CheckValue, DeviceType, RepairMeta, RepairTicket } from '../../types/repairs';
 import { MediaButton } from '../media/MediaButton';
+import { MethodPicker, ReferenceField } from '../pos/MethodPicker';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -25,7 +27,8 @@ export function RepairIntakeDialog({ money, meta, cashOpen, onSaved, onClose }: 
   const [type, setType] = useState<DeviceType>('phone');
   const [checks, setChecks] = useState<Partial<Record<CheckKey, CheckValue>>>({});
   const [tech, setTech] = useState('');
-  const [method, setMethod] = useState<'cash' | 'knet'>('cash');
+  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [reference, setReference] = useState('');
   const [photos, setPhotos] = useState<File[]>([]);
   const [library, setLibrary] = useState<MediaPick[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -51,7 +54,7 @@ export function RepairIntakeDialog({ money, meta, cashOpen, onSaved, onClose }: 
     if (!f.device_model.trim()) errs.device_model = tt("موديل الجهاز مطلوب");
     if (!f.issue.trim()) errs.issue = tt("اكتب وصف العطل");
     if (f.deposit && !(deposit >= 0)) errs.deposit = tt("مبلغ غير صحيح");
-    if (deposit > 0 && method === 'cash' && cashOpen === false) errs.deposit = tt("افتح الوردية لاستلام العربون نقداً، أو اختر كي نت");
+    if (deposit > 0 && method === 'cash' && cashOpen === false) errs.deposit = tt("افتح الوردية لاستلام العربون نقداً، أو اختر طريقة غير نقدية");
     setErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
 
@@ -61,6 +64,8 @@ export function RepairIntakeDialog({ money, meta, cashOpen, onSaved, onClose }: 
     Object.entries(checks).forEach(([k, v]) => v && form.append(`checklist[${k}]`, v));
     if (tech) form.append('technician_id', tech);
     if (deposit > 0) form.append('deposit_method', method);
+    const ref = paymentRef(method, reference);
+    if (deposit > 0 && ref) form.append('deposit_reference', ref);
     photos.forEach((p) => form.append('photos[]', p));
     library.forEach((m) => form.append('media_ids[]', String(m.id)));
     setBusy(true);
@@ -187,10 +192,10 @@ export function RepairIntakeDialog({ money, meta, cashOpen, onSaved, onClose }: 
             {field('deposit', tt("العربون المدفوع ({0})", money.currency), { ltr: true, mode: 'decimal', hint: tt("يُخصم تلقائياً من فاتورة الصيانة عند التسليم") })}
           </div>
           {deposit > 0 && (
-            <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
-              <button type="button" role="radio" aria-checked={method === 'cash'} className="seg__btn" onClick={() => setMethod('cash')}>{tt("كاش")}</button>
-              <button type="button" role="radio" aria-checked={method === 'knet'} className="seg__btn" onClick={() => setMethod('knet')}>{tt("كي نت")}</button>
-            </div>
+            <>
+              <MethodPicker methods={CUSTOMER_METHODS} value={method} onChange={setMethod} />
+              <ReferenceField id="r_ref" method={method} value={reference} onChange={setReference} />
+            </>
           )}
         </section>
       </form>

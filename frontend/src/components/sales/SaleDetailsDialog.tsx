@@ -3,9 +3,11 @@ import { newKey, type ApiError } from '../../api/client';
 import { salesApi } from '../../api/sales';
 import type { Money } from '../../auth/company';
 import { round } from '../../auth/company';
-import type { InvoiceFormat, PaymentMethod } from '../../types/pos';
+import { currentPayments, CUSTOMER_METHODS, methodLabel, paymentRef, type PaymentMethod } from '../../lib/paymentMethods';
+import type { InvoiceFormat } from '../../types/pos';
 import type { SaleDetail, SaleRow } from '../../types/sales';
 import { openExternal, printHtml, savePdf } from '../../utils/print';
+import { MethodPicker, ReferenceField } from '../pos/MethodPicker';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -14,7 +16,6 @@ import { tt } from '../../i18n';
 import { deviceCodes } from '../../lib/deviceCodes';
 
 const ORDER_TYPES = { in_store: tt("داخل المحل"), pickup: tt("استلام من الفرع"), delivery: tt("توصيل") } as const;
-const METHODS: Record<string, string> = { cash: tt("كاش"), knet: tt("كي نت") };
 const FORMAT_LABEL: Record<InvoiceFormat, string> = { a4: 'A4', '80mm': '80mm' };
 
 const fmtDate = (s: string) => new Date(s).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -86,6 +87,8 @@ export function SaleDetailsDialog({ row, money, canPay, canWhatsapp, canEdit, ca
   }
 
   const live = sale?.status === 'completed';
+  // after an edit: what the invoice holds now, not every reversed row (a voided one lists the payment and its refund)
+  const shownPays = !sale ? [] : live ? currentPayments(sale.payments) : sale.payments.filter((p) => p.amount !== 0);
   const address = sale?.customer?.address || sale?.delivery_address;
 
   return (
@@ -170,14 +173,18 @@ export function SaleDetailsDialog({ row, money, canPay, canWhatsapp, canEdit, ca
               <div><dt>{tt("المدفوع")}</dt><dd>{money.format(sale.paid_amount)}</dd></div>
               <div className={sale.due_amount > 0 ? 'sdet__due' : undefined}><dt>{tt("المتبقي / المستحق")}</dt><dd>{money.format(sale.due_amount)}</dd></div>
             </dl>
-            {sale.payments.filter((p) => p.amount !== 0).length > 0 && (
+            {shownPays.length > 0 && (
               <p className="sdet__pays">
-                {tt("عند البيع:")} {sale.payments.filter((p) => p.amount !== 0).map((p) => `${METHODS[p.method] ?? p.method} ${money.format(p.amount)}`).join(' · ')}
+                {tt("عند البيع:")} {shownPays.map((p, i) => (
+                  <span key={p.id}>{i > 0 && ' · '}{methodLabel(p.method)} {money.format(p.amount)}{p.amount > 0 && p.reference && <> (<bdi>{p.reference}</bdi>)</>}</span>
+                ))}
               </p>
             )}
             {(sale.collections ?? []).length > 0 && (
               <p className="sdet__pays">
-                {tt("سداد لاحق:")} {sale.collections.map((c) => `${METHODS[c.method] ?? c.method} ${money.format(c.amount)} (${c.number})`).join(' · ')}
+                {tt("سداد لاحق:")} {sale.collections.map((c, i) => (
+                  <span key={i}>{i > 0 && ' · '}{methodLabel(c.method)} {money.format(c.amount)} (<bdi>{c.number}</bdi>{c.reference && <> · <bdi>{c.reference}</bdi></>})</span>
+                ))}
               </p>
             )}
           </section>
@@ -223,8 +230,9 @@ function PayDue({ sale, money, onPaid }: { sale: SaleDetail; money: Money; onPai
     setBusy(true);
     setError(null);
     try {
-      const r = await salesApi.pay(sale.id, { amount: n, method, ...(reference.trim() ? { reference: reference.trim() } : {}) }, key.current);
+      const r = await salesApi.pay(sale.id, { amount: n, method, reference: paymentRef(method, reference) }, key.current);
       key.current = newKey();
+      setReference(''); // the next payment has its own reference
       onPaid(r.sale, r.receipt.number);
     } catch (err) {
       const a = err as ApiError;
@@ -246,19 +254,9 @@ function PayDue({ sale, money, onPaid }: { sale: SaleDetail; money: Money; onPai
         </label>
         <div className="field">
           <span className="field__label">{tt("طريقة الدفع")}</span>
-          <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
-            {(['cash', 'knet'] as PaymentMethod[]).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={method === m} className="seg__btn" onClick={() => change(() => setMethod(m))}>{METHODS[m]}</button>
-            ))}
-          </div>
+          <MethodPicker methods={CUSTOMER_METHODS} value={method} onChange={(m) => change(() => { setMethod(m); setReference(''); })} />
         </div>
-        {method === 'knet' && (
-          <label className="field">
-            <span className="field__label">{tt("رقم العملية (اختياري)")}</span>
-            <input className="input input--ltr" type="text" autoComplete="off" value={reference} maxLength={100}
-              onChange={(e) => change(() => setReference(e.target.value))} />
-          </label>
-        )}
+        <ReferenceField id="due_ref" method={method} value={reference} onChange={(v) => change(() => setReference(v))} />
       </div>
       <Button type="submit" block loading={busy} loadingText={tt("جارٍ التسجيل…")}>{tt("تسجيل الدفعة")}</Button>
     </form>

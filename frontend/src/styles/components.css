@@ -141,6 +141,11 @@
 .seg__btn:hover { background: #f7fafa; }
 .seg__btn[aria-checked="true"] { background: #edfdff; color: #00464f; box-shadow: inset 0 -3px 0 var(--c-link); font-weight: 700; }
 .seg__btn:focus-visible { outline: none; box-shadow: var(--c-focus-ring); position: relative; }
+/* payment methods: 3 per row, and the last row always full (4 = 2 + 2, 5 = 3 + 2) */
+.seg--pay { grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; max-width: 560px; border: 1.5px solid #0f1111; background: var(--c-input-border); }
+.seg--pay .seg__btn { grid-column: span 2; min-height: 44px; padding: 4px 6px; border: 0; line-height: 1.25; }
+.seg--pay .seg__btn:first-child:nth-last-child(4), .seg--pay .seg__btn:first-child:nth-last-child(4) ~ .seg__btn,
+.seg--pay .seg__btn:nth-child(4):nth-last-child(2), .seg--pay .seg__btn:nth-child(5):last-child { grid-column: span 3; }
 
 /* ---------- Dialog ---------- */
 .dialog { position: fixed; inset: 0; z-index: 900; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 17, 17, 0.5); }

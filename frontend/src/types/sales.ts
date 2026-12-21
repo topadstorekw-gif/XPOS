@@ -53,7 +53,7 @@ export interface SaleDetail extends Omit<SaleRow, 'customer' | 'branch'> {
   /** customer phone in international digits for wa.me (null without a phone) */
   whatsapp_phone: string | null;
   /** later payments of the due (receipt vouchers allocated to this invoice) */
-  collections: { number: string; method: PaymentMethod; amount: number; created_at: string }[];
+  collections: { number: string; method: PaymentMethod; amount: number; reference?: string | null; created_at: string }[];
   voided_by?: { id: number; name: string } | null;
   discount: number;
   subtotal: number;
@@ -97,5 +97,5 @@ export interface SaleUpdatePayload {
     product_id: number; quantity?: number; imeis?: string[]; unit_price: number; discount?: number;
     warranty_days?: number | null; warranty_terms?: string | null;
   }[];
-  payments: { method: PaymentMethod; amount: number }[];
+  payments: { method: PaymentMethod; amount: number; reference?: string }[];
 }

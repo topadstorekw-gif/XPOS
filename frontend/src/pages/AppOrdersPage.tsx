@@ -7,6 +7,8 @@ import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
+import { MethodPicker, ReferenceField } from '../components/pos/MethodPicker';
+import { CUSTOMER_METHODS, paymentRef, type PaymentMethod } from '../lib/paymentMethods';
 import type { AppOrderRow } from '../types/ops';
 import { tt } from '../i18n';
 
@@ -71,13 +73,14 @@ export function AppOrdersPage() {
 
 function AcceptDialog({ order, onClose, onDone }: { order: AppOrderRow; onClose: () => void; onDone: (t: string) => void }) {
   const money = useMoney();
-  const [method, setMethod] = useState<'cash' | 'knet' | 'later'>('knet');
+  const [method, setMethod] = useState<PaymentMethod | 'later'>('knet');
+  const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function go() {
     setBusy(true); setErr(null);
     try {
-      const r = await appOrdersApi.accept(order.id, method === 'later' ? [] : [{ method, amount: order.total }]);
+      const r = await appOrdersApi.accept(order.id, method === 'later' ? [] : [{ method, amount: order.total, reference: paymentRef(method, reference) }]);
       onDone(tt("تم قبول {0} وإصدار الفاتورة {1}", order.number, r.invoice?.number ?? ''));
     } catch (e) { setErr((e as ApiError).message); } finally { setBusy(false); }
   }
@@ -85,11 +88,8 @@ function AcceptDialog({ order, onClose, onDone }: { order: AppOrderRow; onClose:
     <Dialog title={tt("قبول {0}", order.number)} onClose={onClose} footer={<Button onClick={go} loading={busy}>{tt("تأكيد القبول")}</Button>}>
       {err && <Alert tone="error">{err}</Alert>}
       <p>{tt("الإجمالي")} <b>{money.format(order.total)}</b>{tt(". القبول يحوّل الحجز إلى فاتورة بيع فعلية.")}</p>
-      <div className="seg" role="radiogroup" aria-label={tt("الدفع")}>
-        {([['knet', tt("كي نت")], ['cash', tt("كاش")], ['later', tt("آجل (يتطلب عميل)")]] as const).map(([k, l]) => (
-          <button key={k} type="button" role="radio" aria-checked={method === k} className="seg__btn" onClick={() => setMethod(k)}>{l}</button>
-        ))}
-      </div>
+      <MethodPicker methods={[...CUSTOMER_METHODS, 'later'] as const} value={method} onChange={setMethod} labels={{ later: tt("آجل (يتطلب عميل)") }} label={tt("الدفع")} />
+      <ReferenceField id="ao_ref" method={method} value={reference} onChange={setReference} />
     </Dialog>
   );
 }

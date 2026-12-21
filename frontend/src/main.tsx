@@ -19,6 +19,7 @@ import './styles/store.css';
 import './styles/controls.css';
 import './styles/media.css';
 import './styles/repairs.css';
+import './styles/stocktake.css';
 
 applyDocumentLang();
 installLatinDigits();

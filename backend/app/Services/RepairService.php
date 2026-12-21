@@ -42,7 +42,7 @@ class RepairService
     // ------------------------------------------------------------------ intake
 
     /** $data: customer_id?, customer_name, customer_phone?, device_type, device_model, imei?, imei2?, serial?, passcode?, issue, checklist?, accessories?,
-     *  technician_id?, labor?, promised_at?, notes?, deposit?, deposit_method?; $photos: stored paths */
+     *  technician_id?, labor?, promised_at?, notes?, deposit?, deposit_method?, deposit_reference?; $photos: stored paths */
     public function create(array $data, array $photos, User $user, int $branchId): RepairTicket
     {
         $this->guard->require('repairs');
@@ -83,7 +83,7 @@ class RepairService
 
             $deposit = Money::round($data['deposit'] ?? 0);
             if ($deposit > 0) {
-                $this->takeDeposit($ticket, $deposit, $data['deposit_method'] ?? Payment::CASH, $user);
+                $this->takeDeposit($ticket, $deposit, $data['deposit_method'] ?? Payment::CASH, $user, $data['deposit_reference'] ?? null);
             }
 
             $this->logger->log('repair.created', $ticket, ['number' => $ticket->number, 'device' => $ticket->device_model, 'deposit' => $deposit]);
@@ -406,7 +406,7 @@ class RepairService
         if ($approve) {
             $this->unreserve($scrap->branch_id, $scrap->product_id, (float) $scrap->quantity);
             $unitCost = $this->inventory->decrease($scrap->branch_id, $scrap->product, (float) $scrap->quantity, 'repair_scrap', $scrap, $user,
-                $ticket->number.' — '.$scrap->reason, false);
+                mb_substr($ticket->number.' — '.$scrap->reason, 0, 255), false);
             $scrap->update(['status' => RepairScrap::APPROVED, 'unit_cost' => Money::round($unitCost), 'decided_by' => $user->id, 'decided_at' => now(), 'decision_notes' => $notes]);
         } else {
             $part = $scrap->part;
@@ -428,13 +428,13 @@ class RepairService
     // ------------------------------------------------------------------ money
 
     /** Extra deposit while the ticket is open (Idempotency-Key on the route). */
-    public function addDeposit(RepairTicket $ticket, float $amount, string $method, User $user): RepairTicket
+    public function addDeposit(RepairTicket $ticket, float $amount, string $method, User $user, ?string $reference = null): RepairTicket
     {
         $this->guard->require('repairs');
 
-        return DB::transaction(function () use ($ticket, $amount, $method, $user) {
+        return DB::transaction(function () use ($ticket, $amount, $method, $user, $reference) {
             $ticket = $this->lockOpen($ticket);
-            $this->takeDeposit($ticket, Money::round($amount), $method, $user);
+            $this->takeDeposit($ticket, Money::round($amount), $method, $user, $reference);
             $this->logger->log('repair.deposit', $ticket, ['number' => $ticket->number, 'amount' => Money::round($amount), 'method' => $method]);
 
             return $ticket->refresh();
@@ -481,7 +481,9 @@ class RepairService
                 }
                 $this->accounts->assertCreditAllowed($customer, $due);
             }
-            $hasCash = collect($payments)->contains(fn ($p) => $p['method'] === Payment::CASH) || $deposit - $applied > 0.0005;
+            // the excess goes back by the method(s) it was taken (cash first): only cash needs the drawer
+            $cashBack = $deposit - $applied > 0.0005 && $ticket->payments()->whereNull('sale_invoice_id')->where('method', Payment::CASH)->exists();
+            $hasCash = $cashBack || collect($payments)->contains(fn ($p) => $p['method'] === Payment::CASH);
             $session = $this->cash->sessionFor($user, $branch->id, $hasCash);
 
             $warrantyDays = isset($data['warranty_days']) && $data['warranty_days'] !== '' && $data['warranty_days'] !== null ? max(min((int) $data['warranty_days'], 3650), 0) : null;
@@ -553,7 +555,7 @@ class RepairService
                 if ($part->status === RepairTicketPart::RESERVED) {
                     $this->unreserve($ticket->branch_id, $part->product_id, (float) $part->quantity);
                 } else {
-                    $this->inventory->increase($ticket->branch_id, $part->product, (float) $part->quantity, (float) $part->unit_cost, 'repair_return', $ticket, $user, $ticket->number.' — '.$reason);
+                    $this->inventory->increase($ticket->branch_id, $part->product, (float) $part->quantity, (float) $part->unit_cost, 'repair_return', $ticket, $user, mb_substr($ticket->number.' — '.$reason, 0, 255));
                 }
                 $part->update(['status' => RepairTicketPart::RELEASED, 'released_at' => now()]);
             }
@@ -612,7 +614,7 @@ class RepairService
         $stock->save();
     }
 
-    protected function takeDeposit(RepairTicket $ticket, float $amount, string $method, User $user): void
+    protected function takeDeposit(RepairTicket $ticket, float $amount, string $method, User $user, ?string $reference = null): void
     {
         if ($amount <= 0) {
             throw new BusinessException(__('المبلغ يجب أن يكون أكبر من صفر'), 'invalid_amount', 422);
@@ -623,7 +625,7 @@ class RepairService
         $session = $this->cash->sessionFor($user, $ticket->branch_id, $method === Payment::CASH);
         $ticket->payments()->create([
             'branch_id' => $ticket->branch_id, 'user_id' => $user->id, 'cash_session_id' => $session?->id, 'customer_id' => $ticket->customer_id,
-            'method' => $method, 'amount' => $amount, 'reference' => null,
+            'method' => $method, 'amount' => $amount, 'reference' => $reference,
         ]);
         $ticket->update(['deposit' => Money::round((float) $ticket->deposit + $amount)]);
     }
@@ -640,7 +642,7 @@ class RepairService
             }
             $ticket->payments()->create([
                 'branch_id' => $ticket->branch_id, 'user_id' => $user->id, 'cash_session_id' => $session?->id, 'customer_id' => $ticket->customer_id,
-                'sale_invoice_id' => $invoiceId, 'method' => $method, 'amount' => -$cut, 'reference' => 'REFUND: '.$reason,
+                'sale_invoice_id' => $invoiceId, 'method' => $method, 'amount' => -$cut, 'reference' => Payment::refundReference($reason),
             ]);
             $left = Money::round($left - $cut);
         }

@@ -68,7 +68,7 @@ class UsedDeviceController extends Controller
             'seller_phone' => 'nullable|string|max:30',
             'customer_id' => 'nullable|exists:customers,id',
             'inspection_notes' => 'nullable|string|max:500',
-            'payment_method' => 'required|in:'.implode(',', config('xpos.payment_methods')),
+            'payment_method' => 'required|in:'.implode(',', config('xpos.payout_methods')),
             'photos' => 'nullable|array|max:6',
             'photos.*' => 'image|mimes:jpg,jpeg,png,webp|max:6144',
             'media_ids' => 'nullable|array|max:6', // pictures from the media library (folder picker)
@@ -133,7 +133,7 @@ class UsedDeviceController extends Controller
         $statuses = match ($state) {
             'available' => [ProductImei::IN_STOCK, ProductImei::RESERVED_TRANSFER, ProductImei::RESERVED_APP],
             'sold' => [ProductImei::SOLD],
-            default => [ProductImei::RETURNED_INSPECT, ProductImei::DEFECTIVE, ProductImei::RETURNED_SUPPLIER],
+            default => [ProductImei::RETURNED_INSPECT, ProductImei::DEFECTIVE, ProductImei::RETURNED_SUPPLIER, ProductImei::LOST],
         };
 
         return $q->whereHas('imei', fn ($i) => $i->whereIn('status', $statuses));

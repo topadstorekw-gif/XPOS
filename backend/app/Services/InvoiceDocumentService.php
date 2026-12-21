@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\BusinessException;
+use App\Models\Payment;
 use App\Models\SaleInvoice;
 use App\Support\CompanySettings;
 use chillerlan\QRCode\Output\QROutputInterface;
@@ -44,13 +45,13 @@ class InvoiceDocumentService
             'footer' => CompanySettings::get('invoice.footer'),
             'width' => (int) (CompanySettings::get('printer.width') ?: 80) === 58 ? 58 : 80,
             'showQr' => (string) CompanySettings::get('invoice.show_qr', '1') !== '0',
-            'payments' => $invoice->payments->where('amount', '>', 0)->values(),
+            'payments' => Payment::onInvoice($invoice),
             'decimals' => $decimals,
             'currency' => $currency,
             'money' => fn ($n) => number_format((float) $n, $decimals),
             'orderTypes' => ['in_store' => __('داخل المحل'), 'pickup' => __('استلام من الفرع'), 'delivery' => __('توصيل')],
             'sources' => ['pos' => __('نقطة البيع'), 'app' => __('التطبيق'), 'repair' => __('قسم الصيانة')],
-            'methods' => ['cash' => __('كاش'), 'knet' => __('كي نت')],
+            'methods' => Payment::labels(),
             'statuses' => ['paid' => __('مدفوعة'), 'partial' => __('مدفوعة جزئياً'), 'unpaid' => __('غير مدفوعة')],
             'publicUrl' => $publicUrl,
             'barcode' => $this->barcode($invoice->number, $format === '80mm' ? 260 : 220, $format === '80mm' ? 46 : 40),

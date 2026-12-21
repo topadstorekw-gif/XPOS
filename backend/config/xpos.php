@@ -29,7 +29,13 @@ return [
     // Allow selling when stock is not enough (non-IMEI products only)
     'allow_negative_stock' => (bool) env('XPOS_ALLOW_NEGATIVE_STOCK', false),
 
-    'payment_methods' => ['cash', 'knet'],
+    /*
+    | Payment methods accepted by the API (labels: App\Models\Payment::labels()). Only "cash" enters the drawer.
+    | "link" records that the customer paid through a payment link, with its reference: no gateway is connected.
+    */
+    'payment_methods' => ['cash', 'knet', 'transfer', 'wamd', 'link'],          // from customers: sales, receipts, repair deposits
+    'payout_methods' => ['cash', 'knet', 'transfer', 'wamd'],                   // paid out: suppliers, purchases, expenses, used devices
+    'refund_methods' => ['cash', 'knet', 'transfer', 'wamd', 'link', 'credit'], // sales returns (credit = kept on the customer's account)
 
     'invoice_public_url' => env('XPOS_INVOICE_PUBLIC_URL', env('APP_URL').'/i'),
     // Repair quote / approval page sent to the customer: /r/{token}

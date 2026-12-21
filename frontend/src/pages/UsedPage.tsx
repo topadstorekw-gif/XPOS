@@ -100,7 +100,8 @@ export function UsedPage() {
         ) : data && (
           <ul className="used__list">
             {data.data.map((d) => {
-              const [label, cls] = BADGE[d.state];
+              // written off in a stocktake: not a customer return
+              const [label, cls] = d.imei?.status === 'lost' ? [tt("مفقود في الجرد"), 'badge--unpaid'] : BADGE[d.state];
               const codes = deviceCodesText(d.imei);
               return (
                 <li key={d.id} className="ucard">

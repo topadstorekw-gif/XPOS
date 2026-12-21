@@ -76,7 +76,7 @@ class PurchaseController extends Controller
             'supplier_reference' => 'nullable|string|max:64',
             'discount' => 'nullable|numeric|min:0',
             'paid_amount' => 'nullable|numeric|min:0',
-            'payment_method' => 'nullable|in:cash,knet,transfer',
+            'payment_method' => 'nullable|in:'.implode(',', config('xpos.payout_methods')),
             'due_date' => 'nullable|date',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:8192',
             'attachment_media_id' => 'nullable|integer', // the supplier invoice from the media library

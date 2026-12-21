@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import type { ApiError } from '../../api/client';
 import { tt } from '../../i18n';
+import { CUSTOMER_METHODS, paymentRef, type PaymentMethod } from '../../lib/paymentMethods';
+import { MethodPicker, ReferenceField } from '../pos/MethodPicker';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -9,14 +11,16 @@ export interface AskField { key: string; label: string; type?: 'text' | 'number'
 
 /**
  * Small in-page form (price / scrap reason / deposit / cancel reason) — used instead of window.prompt,
- * which the iOS app's WebView does not show.
+ * which the iOS app's WebView does not show. method: adds the payment method choice, and with reference: true also
+ * the optional reference of an electronic payment (3rd argument of onSubmit).
  */
 export function RepairAskDialog({ title, fields, method, note, submit, danger, onSubmit, onClose }: {
-  title: string; fields: AskField[]; method?: { cashOpen: boolean | null }; note?: string; submit: string; danger?: boolean;
-  onSubmit: (v: Record<string, string>, method: 'cash' | 'knet') => Promise<void>; onClose: () => void;
+  title: string; fields: AskField[]; method?: { cashOpen: boolean | null; reference?: boolean }; note?: string; submit: string; danger?: boolean;
+  onSubmit: (v: Record<string, string>, method: PaymentMethod, reference?: string) => Promise<void>; onClose: () => void;
 }) {
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.key, f.initial ?? ''])));
-  const [pay, setPay] = useState<'cash' | 'knet'>(method?.cashOpen === false ? 'knet' : 'cash');
+  const [pay, setPay] = useState<PaymentMethod>(method?.cashOpen === false ? 'knet' : 'cash');
+  const [reference, setReference] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,13 +33,13 @@ export function RepairAskDialog({ title, fields, method, note, submit, danger, o
       if (f.required && !x) errs[f.key] = tt("مطلوب");
       else if (f.type === 'number' && x !== '' && (!(Number(x) >= 0) || (f.max !== undefined && Number(x) > f.max))) errs[f.key] = tt("قيمة غير صحيحة");
     }
-    if (method && pay === 'cash' && method.cashOpen === false) errs._ = tt("افتح الوردية لاستلام العربون نقداً، أو اختر كي نت");
+    if (method && pay === 'cash' && method.cashOpen === false) errs._ = tt("افتح الوردية لاستلام العربون نقداً، أو اختر طريقة غير نقدية");
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()])), pay);
+      await onSubmit(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()])), pay, paymentRef(pay, reference));
     } catch (err) {
       setError((err as ApiError).message);
       setBusy(false);
@@ -60,12 +64,8 @@ export function RepairAskDialog({ title, fields, method, note, submit, danger, o
             {errors[f.key] && <span className="field__error">{errors[f.key]}</span>}
           </div>
         ))}
-        {method && (
-          <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
-            <button type="button" role="radio" aria-checked={pay === 'cash'} className="seg__btn" onClick={() => setPay('cash')}>{tt("كاش")}</button>
-            <button type="button" role="radio" aria-checked={pay === 'knet'} className="seg__btn" onClick={() => setPay('knet')}>{tt("كي نت")}</button>
-          </div>
-        )}
+        {method && <MethodPicker methods={CUSTOMER_METHODS} value={pay} onChange={setPay} />}
+        {method?.reference && <ReferenceField id="ra_ref" method={pay} value={reference} onChange={setReference} />}
         {errors._ && <span className="field__error">{errors._}</span>}
       </form>
     </Dialog>

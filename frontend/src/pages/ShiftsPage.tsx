@@ -9,13 +9,28 @@ import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
-import type { ShiftRow, ShiftSummary } from '../types/ops';
+import { methodLabel } from '../lib/paymentMethods';
+import type { ShiftMethodRow, ShiftRow, ShiftSummary } from '../types/ops';
 import { printHtml } from '../utils/print';
 import { a4Report, escHtml } from '../utils/report';
 import { tt } from '../i18n';
 
 const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const plain = (m: Money, n: number) => m.format(n).replace(/[\u2066\u2069]/g, '');
+
+/** The methods added after cash / KNET (KNET keeps its own rows). */
+const newMethods = (b: ShiftSummary['breakdown']) => (b.methods ?? []).filter((m) => m.method !== 'cash' && m.method !== 'knet');
+/** Voids, expenses, suppliers and used devices are stored as one total of every method: take out what the new methods show in their own rows. */
+const without = (b: ShiftSummary['breakdown'], total: number, k: 'voids' | 'expenses' | 'suppliers' | 'used') => newMethods(b).reduce((s, m) => s - m[k], total);
+/** One row per movement of each new method, e.g. "مبيعات ومض". None of them enters the drawer. */
+const methodRows = (b: ShiftSummary['breakdown']): [string, number][] => newMethods(b).flatMap((m: ShiftMethodRow): [string, number][] => {
+  const l = methodLabel(m.method);
+  return [
+    [tt("مبيعات {0}", l), m.sales], [tt("تحصيلات {0}", l), m.receipts], [tt("مرتجعات {0}", l), m.returns], [tt("إلغاء فواتير {0}", l), m.voids],
+    [tt("عربون صيانة {0}", l), m.repair_deposits], [tt("رد عربون صيانة {0}", l), m.repair_refunds],
+    [tt("مصاريف {0}", l), m.expenses], [tt("دفعات موردين {0}", l), m.suppliers], [tt("شراء أجهزة مستعملة {0}", l), m.used],
+  ];
+}).filter(([, v]) => Math.abs(v) > 0.0005);
 
 export function ShiftsPage() {
   const money = useMoney();
@@ -126,18 +141,25 @@ export function ShiftsPage() {
   );
 }
 
-function Breakdown({ s, money }: { s: ShiftSummary; money: Money }) {
+/** Every line of the shift (screen and A4 print read the same ones); 'knet' = outside the drawer. */
+function shiftRows(s: ShiftSummary): [string, number, string?][] {
   const b = s.breakdown;
   const rows: [string, number, string?][] = [
     [tt("الرصيد الافتتاحي"), s.session.opening_cash],
     [tt("مبيعات كاش"), b.sales_cash], [tt("مبيعات كي نت"), b.sales_knet, 'knet'], [tt("مبيعات آجل"), b.sales_credit, 'info'],
     [tt("تحصيلات كاش"), b.receipts_cash], [tt("تحصيلات كي نت"), b.receipts_knet, 'knet'],
     [tt("مرتجعات كاش"), b.returns_cash], [tt("مرتجعات كي نت"), b.returns_knet, 'knet'],
-    [tt("إلغاء فواتير (استرداد)"), b.voids], [tt("مصاريف الوردية"), b.expenses], [tt("دفعات موردين"), b.supplier_payments],
-    [tt("شراء أجهزة مستعملة"), b.used_purchases ?? 0],
+    [tt("إلغاء فواتير (استرداد)"), without(b, b.voids, 'voids')], [tt("مصاريف الوردية"), without(b, b.expenses, 'expenses')], [tt("دفعات موردين"), without(b, b.supplier_payments, 'suppliers')],
+    [tt("شراء أجهزة مستعملة"), without(b, b.used_purchases ?? 0, 'used')],
     [tt("عربون صيانة كاش"), b.repair_deposits ?? 0], [tt("عربون صيانة كي نت"), b.repair_deposits_knet ?? 0, 'knet'],
     [tt("رد عربون صيانة كاش"), b.repair_refunds ?? 0], [tt("رد عربون صيانة كي نت"), b.repair_refunds_knet ?? 0, 'knet'],
+    ...methodRows(b).map(([l, v]): [string, number, string] => [l, v, 'knet']), // same look: outside the drawer
   ];
+  return rows.filter(([, v], i) => i === 0 || Math.abs(v) > 0.0005);
+}
+
+function Breakdown({ s, money }: { s: ShiftSummary; money: Money }) {
+  const b = s.breakdown;
   return (
     <>
       <section className="rcards">
@@ -147,7 +169,7 @@ function Breakdown({ s, money }: { s: ShiftSummary; money: Money }) {
         {!!b.drawer_opens && <div className="rcard"><span>{tt("فتح الدرج بدون بيع")}</span><b>{b.drawer_opens}</b><small>{tt("مسجّل بالسبب في سجل الرقابة")}</small></div>}
       </section>
       <div className="kv">
-        {rows.filter(([, v], i) => i === 0 || Math.abs(v) > 0.0005).map(([l, v, kind]) => (
+        {shiftRows(s).map(([l, v, kind]) => (
           <div key={l} className={kind ? `shift-lines--${kind}` : ''}><span>{l}{kind === 'knet' ? tt(" (لا يدخل الدرج)") : kind === 'info' ? tt(" (ذمم)") : ''}</span><b className={v < 0 ? 'neg' : ''}>{money.format(v)}</b></div>
         ))}
         <div className="kv__grand"><span>{tt("المتوقع كاش")}</span><b>{money.format(s.expected_cash)}</b></div>
@@ -166,10 +188,9 @@ function ShiftDialog({ s, money, onClose, onReviewed }: { s: ShiftSummary; money
     try { await shiftsApi.review(r.id, notes || undefined); onReviewed(); } catch (e) { setErr((e as ApiError).message); } finally { setBusy(false); }
   }
   function print() {
-    const b = s.breakdown;
     printHtml(a4Report(tt("تقرير وردية #{0}", r.id), `${escHtml(r.user?.name ?? '')} · ${escHtml(r.branch?.name ?? '')} · ${fmt(r.opened_at)} ← ${fmt(r.closed_at)}`,
-      `<table><tbody>${([[tt("الافتتاحي"), r.opening_cash], [tt("مبيعات كاش"), b.sales_cash], [tt("مبيعات كي نت"), b.sales_knet], [tt("آجل"), b.sales_credit], [tt("تحصيلات كاش"), b.receipts_cash],
-        [tt("مرتجعات كاش"), b.returns_cash], [tt("مصاريف"), b.expenses], [tt("المتوقع"), s.expected_cash], [tt("المعدود"), r.counted_cash ?? 0], [tt("الفرق"), r.difference ?? 0]] as [string, number][])
+      `<table><tbody>${([...shiftRows(s).map(([l, v, kind]) => [kind === 'knet' ? l + tt(" (لا يدخل الدرج)") : kind === 'info' ? l + tt(" (ذمم)") : l, v]),
+        [tt("المتوقع"), s.expected_cash], [tt("المعدود"), r.counted_cash ?? 0], [tt("الفرق"), r.difference ?? 0]] as [string, number][])
         .map(([l, v]) => `<tr><td>${l}</td><td class="n">${plain(money, v)}</td></tr>`).join('')}</tbody></table>`));
   }
   return (

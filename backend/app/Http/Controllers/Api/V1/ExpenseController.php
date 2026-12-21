@@ -48,7 +48,7 @@ class ExpenseController extends Controller
             'category' => 'required|in:'.implode(',', array_keys(Expense::CATEGORIES)),
             'amount' => 'required|numeric|gt:0',
             'expense_date' => 'required|date',
-            'method' => 'required|in:cash,knet,transfer',
+            'method' => 'required|in:'.implode(',', config('xpos.payout_methods')),
             'notes' => 'nullable|string|max:255',
             'attachment' => 'nullable|file|mimes:jpg,jpeg,png,webp,pdf|max:8192',
             'attachment_media_id' => 'nullable|integer', // receipt from the media library (folder picker)

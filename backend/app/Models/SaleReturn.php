@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SaleReturn extends Model
 {
     public const CONDITIONS = ['resellable', 'inspection', 'defective'];
-    public const REFUNDS = ['cash', 'knet', 'credit'];
 
     protected $fillable = [
         'number', 'branch_id', 'sale_invoice_id', 'customer_id', 'user_id', 'cash_session_id',

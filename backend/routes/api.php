@@ -146,6 +146,23 @@ Route::prefix('v1')->group(function () {
             Route::post('transfers/{transfer}/receive', [V1\StockTransferController::class, 'receive'])->middleware('permission:transfers.process');
             Route::post('transfers/{transfer}/reject', [V1\StockTransferController::class, 'reject'])->middleware('permission:transfers.process');
 
+            // ---------------------------------------------- stocktake (الجرد): blind count, approved by a manager
+            Route::get('stocktakes', [V1\StocktakeController::class, 'index'])->middleware('permission:stocktake.view');
+            Route::get('stocktakes/categories', [V1\StocktakeController::class, 'categories'])->middleware('permission:stocktake.count');
+            Route::post('stocktakes', [V1\StocktakeController::class, 'store'])->middleware(['permission:stocktake.count', 'idempotent', 'throttle:sensitive']);
+            Route::get('stocktakes/{stocktake}', [V1\StocktakeController::class, 'show'])->middleware('permission:stocktake.view');
+            Route::get('stocktakes/{stocktake}/items', [V1\StocktakeController::class, 'items'])->middleware('permission:stocktake.view');
+            Route::get('stocktakes/{stocktake}/devices', [V1\StocktakeController::class, 'devices'])->middleware('permission:stocktake.view');
+            Route::get('stocktakes/{stocktake}/print', [V1\StocktakeController::class, 'print'])->middleware('permission:stocktake.view');
+            // no "sensitive" throttle on scan: a scanner reads more than one code a second
+            Route::post('stocktakes/{stocktake}/scan', [V1\StocktakeController::class, 'scan'])->middleware(['permission:stocktake.count', 'idempotent']);
+            Route::put('stocktakes/{stocktake}/items/{item}', [V1\StocktakeController::class, 'updateItem'])->middleware('permission:stocktake.count');
+            Route::delete('stocktakes/{stocktake}/devices/{device}', [V1\StocktakeController::class, 'destroyDevice'])->middleware('permission:stocktake.count');
+            Route::post('stocktakes/{stocktake}/submit', [V1\StocktakeController::class, 'submit'])->middleware(['permission:stocktake.count', 'idempotent', 'throttle:sensitive']);
+            Route::post('stocktakes/{stocktake}/cancel', [V1\StocktakeController::class, 'cancel'])->middleware('permission:stocktake.count'); // submitted: stocktake.approve too
+            Route::post('stocktakes/{stocktake}/reopen', [V1\StocktakeController::class, 'reopen'])->middleware('permission:stocktake.approve');
+            Route::post('stocktakes/{stocktake}/approve', [V1\StocktakeController::class, 'approve'])->middleware(['permission:stocktake.approve', 'idempotent', 'throttle:sensitive']); // SENSITIVE
+
             // ---------------------------------------------- purchases
             Route::middleware('permission:suppliers.view')->group(function () {
                 Route::get('suppliers', [V1\SupplierController::class, 'index']);

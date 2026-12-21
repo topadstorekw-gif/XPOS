@@ -139,6 +139,7 @@ export function ProductsPage() {
             <span className="visually-hidden">{tt("بحث في المنتجات")}</span>
             <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث باسم المنتج، الباركود أو رقم IMEI")} autoComplete="off" />
           </label>
+          {can('stocktake.view') && <Link to="/stocktakes" className="btn btn--secondary cust__add">{tt("الجرد")}</Link>}
           {canCreate && <button type="button" className="btn btn--primary cust__add" onClick={() => setModal({ kind: 'form' })}>{tt("+ إضافة منتج")}</button>}
         </div>
 

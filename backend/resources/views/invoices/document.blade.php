@@ -111,10 +111,12 @@
   .imei { display: inline-block; margin-top: 3px; padding: 0 6px; border: 1px solid #565959; border-radius: 3px; font-size: 11px; font-weight: 700; color: #0f1111; background: #fff; }
   .imeis { display: flex; flex-wrap: wrap; gap: 4px; }
   .bottom { display: grid; grid-template-columns: 1fr 300px; gap: 16px; margin-top: 14px; align-items: start; }
-  .paybox { border: 1px solid #888c8c; border-radius: 6px; padding: 10px 12px; }
+  .paybox { min-width: 0; border: 1px solid #888c8c; border-radius: 6px; padding: 10px 12px; }
   .paybox h3 { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
-  .paybox .row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dotted #c4c9c9; }
+  .paybox .row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dotted #c4c9c9; }
   .paybox .row:last-child { border-bottom: 0; }
+  .paybox .row > span:first-child { min-width: 0; overflow-wrap: anywhere; } /* a long reference (a pasted payment link) wraps */
+  .paybox .row > span:last-child { white-space: nowrap; }
   .sum { border: 1px solid #888c8c; border-radius: 6px; overflow: hidden; }
   .sum .row { display: flex; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid #e3e6e6; }
   .sum .grand { background: #131921; color: #fff; font-size: 16px; font-weight: 900; border-bottom: 0; }

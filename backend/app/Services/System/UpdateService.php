@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\BackupService;
 use App\Services\License\LicenseGuard;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +18,7 @@ use ZipArchive;
  *
  *   check()  → current version + latest release
  *   apply()  → safety backup, download, sha256 check, copy the new files (keeps .env and storage/)
- *   finish() → runs in a NEW request (new code loaded): migrations + caches
+ *   finish() → runs in a NEW request (new code loaded): migrations + caches + new permissions
  *
  * Data is never deleted: the database is only migrated forward, and a backup is taken first.
  */
@@ -129,6 +130,9 @@ class UpdateService
                 Artisan::call($cmd);
             }
         }
+        // On every update: permission keys the migrations of this or an earlier update missed (they ran with the old
+        // cached config) are created and granted to their default roles; nothing the owner changed is touched
+        (new PermissionSeeder())->run();
         $info = is_file($this->dir('pending')) ? json_decode(file_get_contents($this->dir('pending')), true) : [];
         @unlink($this->dir('pending'));
         $this->resetOpcache();

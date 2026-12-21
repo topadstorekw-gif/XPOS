@@ -44,8 +44,9 @@
 
 /* money summary */
 .rsum { margin: 0; display: flex; flex-direction: column; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); overflow: hidden; }
-.rsum > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--c-border); }
-.rsum > div:first-child { border-top: 0; }
+/* dl only: the returns page has its own .rsum box (ops.css) */
+dl.rsum > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--c-border); }
+dl.rsum > div:first-child { border-top: 0; }
 .rsum dt { color: var(--c-text-2); }
 .rsum dd { margin: 0; font-weight: 700; }
 .rsum__total { background: #f7fafa; }

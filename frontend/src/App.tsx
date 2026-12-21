@@ -14,6 +14,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { WarrantyPage } from './pages/WarrantyPage';
 import { UsedPage } from './pages/UsedPage';
 import { RepairsPage } from './pages/RepairsPage';
+import { StocktakesPage } from './pages/StocktakesPage';
+import { StocktakePage } from './pages/StocktakePage';
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SESSION_EVENT } from './auth/refresh';
@@ -53,6 +55,8 @@ export function App() {
         <Route path="/customers/:id" element={<RequireAuth permission="customers.view"><CustomerProfilePage /></RequireAuth>} />
         <Route path="/products" element={<RequireAuth permission="products.view"><ProductsPage /></RequireAuth>} />
         <Route path="/used" element={<RequireAuth permission="used.view"><UsedPage /></RequireAuth>} />
+        <Route path="/stocktakes" element={<RequireAuth permission="stocktake.view"><StocktakesPage /></RequireAuth>} />
+        <Route path="/stocktakes/:id" element={<RequireAuth permission="stocktake.view"><StocktakePage /></RequireAuth>} />
         <Route path="/repairs" element={<RequireAuth permission="repairs.view"><RepairsPage /></RequireAuth>} />
         <Route path="/warranty" element={<RequireAuth permission="returns.view"><WarrantyPage /></RequireAuth>} />
         <Route path="/suppliers" element={<RequireAuth permission="suppliers.view"><SuppliersPage /></RequireAuth>} />

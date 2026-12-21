@@ -21,6 +21,7 @@ const modules = <AppModule>[
   AppModule(
       'products', 'المنتجات والمخزون', Icons.inventory_2_outlined, Color(0xFF067D62), 'products.view', '/products'),
   AppModule('used', 'قسم المستعمل', Icons.smartphone, Color(0xFF8A3B00), 'used.view', '/used'),
+  AppModule('stocktake', 'الجرد', Icons.fact_check_outlined, Color(0xFF0B5563), 'stocktake.view', '/stocktakes'),
   AppModule('repairs', 'قسم الصيانة', Icons.build_outlined, Color(0xFF6B4F00), 'repairs.view', '/repairs'),
   AppModule('customers', 'العملاء', Icons.groups_outlined, Color(0xFF5A3E9B), 'customers.view', '/customers'),
   AppModule('suppliers', 'الموردين', Icons.local_shipping_outlined, Color(0xFF8C4B00), 'suppliers.view', '/suppliers'),

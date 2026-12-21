@@ -32,7 +32,7 @@ class CustomerReceiptController extends Controller
 
     /**
      * POST /customers/{customer}/receipts  (سند قبض)
-     * { "amount": 50, "method": "cash|knet", "reference": "", "notes": "" }
+     * { "amount": 50, "method": "cash|knet|transfer|wamd|link", "reference": "", "notes": "" }
      */
     public function store(Request $request, Customer $customer, CustomerAccountService $accounts)
     {

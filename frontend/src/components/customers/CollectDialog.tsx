@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import type { ApiError } from '../../api/client';
 import { customersApi } from '../../api/customers';
 import { round, type Money } from '../../auth/company';
-import type { PaymentMethod } from '../../types/pos';
+import { CUSTOMER_METHODS, paymentRef, type PaymentMethod } from '../../lib/paymentMethods';
+import { MethodPicker, ReferenceField } from '../pos/MethodPicker';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -29,7 +30,7 @@ export function CollectDialog({ customerId, name, balance, money, onDone, onClos
     setBusy(true);
     setApiError(null);
     try {
-      const r = await customersApi.collect(customerId, { amount: n, method, reference: reference.trim() || undefined });
+      const r = await customersApi.collect(customerId, { amount: n, method, reference: paymentRef(method, reference) });
       onDone(tt("تم تسجيل سند القبض {0} بمبلغ {1}. الرصيد الحالي {2}.", r.receipt.number, money.format(n), money.format(r.customer_balance)));
     } catch (err) {
       setApiError((err as ApiError).message);
@@ -50,12 +51,9 @@ export function CollectDialog({ customerId, name, balance, money, onDone, onClos
         </div>
         <div className="field">
           <span className="field__label">{tt("طريقة الدفع")}</span>
-          <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
-            <button type="button" role="radio" aria-checked={method === 'cash'} className="seg__btn" onClick={() => setMethod('cash')}>{tt("كاش")}</button>
-            <button type="button" role="radio" aria-checked={method === 'knet'} className="seg__btn" onClick={() => setMethod('knet')}>{tt("كي نت")}</button>
-          </div>
+          <MethodPicker methods={CUSTOMER_METHODS} value={method} onChange={setMethod} />
         </div>
-        {method === 'knet' && <TextField id="rc_ref" label={tt("رقم العملية")} value={reference} onChange={setReference} optional ltr autoComplete="off" />}
+        <ReferenceField id="rc_ref" method={method} value={reference} onChange={setReference} />
         <dl className="totals">
           <dt className="totals__grand">{tt("الرصيد بعد التحصيل")}</dt><dd className="totals__grand">{money.format(Math.max(after, 0))}</dd>
         </dl>

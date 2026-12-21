@@ -345,7 +345,7 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 - المورد الموقوف لا يمكن الشراء منه (`supplier_inactive`).
 
 **سندات الدفع: `POST /suppliers/{id}/payments`**
-- الجسم: `{direction: pay|receive, amount, method: cash|knet|transfer, reference?, notes?}`.
+- الجسم: `{direction: pay|receive, amount, method: cash|knet|transfer|wamd, reference?, notes?}`.
 - `pay` (سند صرف): يوزَّع المبلغ على الفواتير المفتوحة من الأقدم.
 - `receive` (سند قبض): استرداد من المورد إذا كان مدينًا لنا.
 - الدفع النقدي يُسجَّل على الصندوق المفتوح إن وُجد. الصرف يُسجَّل بقيمة سالبة.
@@ -368,6 +368,7 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
   "attachment": "<file jpg|png|webp|pdf ≤ 8MB>"
 }
 ```
+- `payment_method`: `cash` أو `knet` أو `transfer` أو `wamd`.
 - عند الحفظ والاعتماد:
   - يزيد المخزون.
   - تُثبَّت أرقام IMEI وتُربط بالفاتورة والسطر.
@@ -383,11 +384,28 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 
 ## 9. نقطة البيع والمبيعات
 
+### طرق الدفع
+| القيمة | الاسم | من العميل (بيع، تحصيل، عربون صيانة) | صرف (موردين، مشتريات، مصاريف، شراء مستعمل) | رد مرتجع البيع |
+|---|---|---|---|---|
+| `cash` | كاش / Cash | نعم | نعم | نعم |
+| `knet` | كي نت / KNET | نعم | نعم | نعم |
+| `transfer` | تحويل بنكي / Bank transfer | نعم | نعم | نعم |
+| `wamd` | ومض / Wamd | نعم | نعم | نعم |
+| `link` | رابط دفع / Payment link | نعم | لا | نعم |
+| `credit` | رصيد للعميل | لا | لا | نعم |
+
+- القوائم في `config/xpos.php`: `payment_methods` و`payout_methods` و`refund_methods`. أي قيمة أخرى ترجع 422.
+- `link` يسجّل فقط أن العميل دفع عبر رابط دفع مع رقم العملية. النظام لا ينشئ روابط ولا يتصل ببوابة دفع.
+- `reference` (رقم العملية) اختياري، حتى 100 حرف، في دفعات البيع والتحصيل وسندات الموردين وعربون الصيانة. دفعات الفاتورة تُطبع معه على A4، ويظهر مع السداد اللاحق في تفاصيل الفاتورة.
+- عربون الصيانة: `POST /repairs` يقبل `deposit` و`deposit_method` و`deposit_reference`، و`POST /repairs/{id}/deposit` يقبل `{ amount, method, reference? }`.
+- الكاش فقط يدخل درج الصندوق: `expected_cash` والباقي للعميل وشرط الوردية المفتوحة لا تتأثر بالطرق الأخرى.
+- مجموع الطرق الإلكترونية الأكبر من قيمة الفاتورة مرفوض (`overpayment`).
+
 ### الصندوق (الوردية)
 | Method | Endpoint | الصلاحية | الوصف |
 |---|---|---|---|
 | POST | `/cash-sessions/open` | cash.open_close | `{ opening_cash }` |
-| GET | `/cash-sessions/current` | cash.open_close | الصندوق المفتوح مع مجموع كل طريقة دفع و`expected_cash` |
+| GET | `/cash-sessions/current` | cash.open_close | الصندوق المفتوح مع مجموع كل طريقة دفع (`by_method`، `breakdown.methods`) و`expected_cash` |
 | GET | `/cash-sessions?status=` | cash.open_close | الكاشير يرى صناديقه فقط إلا إذا كان عنده `cash.view_all` |
 | GET | `/cash-sessions/{id}` | cash.open_close | |
 | POST | `/cash-sessions/{id}/close` | cash.open_close | `{ counted_cash, notes? }`: يحسب الفرق |
@@ -420,8 +438,8 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | الحالة | ماذا ترسل في `payments` |
 |---|---|
 | كاش بالكامل | `[{"method":"cash","amount": TOTAL}]`. إذا دفع العميل أكثر يرجع النظام `change_due` (الباقي له) |
-| كي نت بالكامل | `[{"method":"knet","amount": TOTAL, "reference":"..."}]` |
-| كاش + كي نت | سطران |
+| طريقة إلكترونية بالكامل | `[{"method":"knet","amount": TOTAL, "reference":"..."}]`، أو `transfer` أو `wamd` أو `link` |
+| دفع مقسّم | سطر لكل طريقة (مثل كاش + كي نت + ومض) |
 | **آجل بالكامل** | `[]` مع `customer_id`. يحتاج صلاحية `sales.credit` |
 | **جزئي** | المدفوع أقل من الإجمالي، والباقي يضاف على حساب العميل. يحتاج `customer_id` |
 
@@ -446,10 +464,10 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | GET | `/sales` | sales.view | فلاتر: `search` (رقم الفاتورة أو اسم/هاتف العميل)، `payment_status` (paid\|unpaid\|partial، للفواتير المكتملة فقط)، `status` (completed\|voided)، `source` (pos\|app)، `user_id` (يُتجاهل للكاشير)، `customer_id`، `from`، `to` (YYYY-MM-DD)، `page`، `per_page`. الكاشير يرى فواتيره فقط |
 | GET | `/sales/counts` | sales.view | نفس الفلاتر. `{ all, paid, unpaid, partial, voided, totals: { total, paid, due } }` لبطاقات التبويب. الأعداد والمجاميع للفواتير المكتملة |
 | GET | `/sales/sellers` | sales.view | الكاشيرية/البائعون الذين لهم فواتير (لفلتر البائع). الكاشير يرى نفسه فقط |
-| GET | `/sales/{id}` | sales.view | التفاصيل كاملة. `unit_cost` و`cost_total` لا يظهران إلا مع `products.view_cost` |
+| GET | `/sales/{id}` | sales.view | التفاصيل كاملة. `payments`: دفعات البيع كما سُجّلت (المبلغ السالب = مسترد عند التعديل أو الإلغاء). `collections`: السداد اللاحق `[{ number, method, reference, amount, created_at }]`. `unit_cost` و`cost_total` لا يظهران إلا مع `products.view_cost` |
 | PUT | `/sales/{id}` | **sales.update🔒** | تعديل بعد الإصدار: نفس جسم الإصدار + `edit_reason`. مرفوض إذا كان على الفاتورة سندات قبض |
 | DELETE | `/sales/{id}` | **sales.void🔒** | انظر الشرح تحت الجدول |
-| GET | `/sales/{id}/print?format=80mm\|a4` | sales.view | HTML جاهز للطباعة: إيصال حراري 80mm أو A4. الكاشير يطبع فواتيره فقط |
+| GET | `/sales/{id}/print?format=80mm\|a4` | sales.view | HTML جاهز للطباعة: إيصال حراري 80mm أو A4. الكاشير يطبع فواتيره فقط. تُطبع الدفعات الحالية فقط: ما استُرد بعد تعديل الفاتورة أو من عربون زائد يُخصم من طريقته |
 | POST | `/sales/{id}/whatsapp` | sales.send_whatsapp | `{ phone?, format?: "80mm"\|"a4" }`: إرسال الفاتورة أو إعادة إرسالها. الرابط في الرسالة يفتح الصيغة المختارة: `/i/{token}?f=80mm` |
 | GET | `/i/{token}?f=80mm\|a4` (web، عام) | — | صفحة الفاتورة للعميل من رابط واتساب. ترجع 423 إذا كان الترخيص موقوفاً |
 | GET | `/whatsapp/messages?status=failed` | sales.send_whatsapp | سجل الرسائل |
@@ -501,7 +519,7 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | GET | `/receipts/{id}` | customers.view | مع توزيع السند على الفواتير |
 
 **سند القبض** `POST /customers/{id}/receipts`:
-- الجسم: `{ amount, method: cash|knet, reference?, notes? }`.
+- الجسم: `{ amount, method: cash|knet|transfer|wamd|link, reference?, notes? }`.
 - يوزّع المبلغ على الفواتير المفتوحة من الأقدم إلى الأحدث.
 - يحدّث `due_amount` في كل فاتورة، ويحدّث رصيد العميل تلقائيًا.
 
@@ -514,10 +532,12 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | GET | `/reports/dashboard` | reports.sales | ملخص اليوم والشهر، والأصناف الناقصة، والنقل المعلّق، والذمم |
 | GET | `/reports/profit` | reports.profit🔒 | لكل فرع وللإجمالي: `gross_sales`، `discounts`، `net_sales`، `cogs`، `gross_profit`، `margin_percent`، `net_profit` |
 | GET | `/reports/capital` | reports.capital🔒 | قيمة المخزون لكل فرع وللشركة: `value_at_cost` (بسعر الشراء)، `value_at_retail` (بسعر البيع المتوقع)، `expected_profit`، `imei_in_transit_cost`، `receivables` |
-| GET | `/reports/payment-methods` | reports.sales | `sales_payments` و`collections` (كاش وكي نت)، `total_cash`، `total_knet`، `deferred_sales`، `deferred_still_due`، `total_collected` |
+| GET | `/reports/payment-methods` | reports.sales | `sales_payments` و`collections` و`repair_deposits` (لكل طريقة دفع)، `methods`، `total_cash`، `total_knet`، `deferred_sales`، `deferred_still_due`، `total_collected` |
 | GET | `/reports/stock-movements?product_id=&type=` | reports.inventory | |
 | GET | `/reports/imeis?status=&product_id=` | reports.inventory | أعداد الأجهزة وتكلفتها حسب الحالة، مع القائمة |
 | GET | `/reports/capital/breakdown?branch_id=&search=` | reports.capital🔒 | رأس المال لكل منتج (`qty`، `unit_cost`، `total`، وأجهزة IMEI بتكلفتها الفعلية) مع `by_category` و`by_brand` و`total` |
+
+> `methods` في تقرير طرق الدفع = `[{ method, label, sales, collections, repair_deposits, total }]` لكل طرق دفع العملاء بالترتيب، ومجموع `total` فيها يساوي `total_collected`.
 
 > `net_profit` في تقرير الأرباح = `gross_profit` − المصاريف المسجلة في الفترة (`expenses`).
 
@@ -526,7 +546,7 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | Method | Endpoint | الصلاحية | الوصف |
 |---|---|---|---|
 | GET | `/expenses?from=&to=&branch_id=&category=` | expenses.view | القائمة مع `summary` (`total`، `by_category`) و`categories` |
-| POST | `/expenses` | expenses.manage🔒 | `{ title, category, amount, expense_date, method: cash\|knet\|transfer, branch_id?, notes? }`. الدفع كاش يُخصم من الوردية المفتوحة |
+| POST | `/expenses` | expenses.manage🔒 | `{ title, category, amount, expense_date, method: cash\|knet\|transfer\|wamd, branch_id?, notes? }`. الدفع كاش يُخصم من الوردية المفتوحة |
 | DELETE | `/expenses/{id}` | expenses.manage🔒 | حذف ناعم ويعكس حركة الصندوق. مرفوض إذا كانت الوردية مقفلة |
 
 التصنيفات: `rent`، `salaries`، `utilities`، `internet`، `maintenance`، `marketing`، `transport`، `supplies`، `other`.
@@ -559,12 +579,12 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | GET | `/returns/lookup?q=` | returns.view | بحث عن فاتورة برقمها أو IMEI |
 | GET | `/returns/invoice/{sale}` | returns.view | بنود الفاتورة مع الكمية المتبقية للإرجاع |
 | GET | `/returns/sales?from=&to=&branch_id=` | returns.view | سجل مرتجعات البيع، و`meta` فيه count و sum و refunded |
-| POST | `/returns/sales` | returns.sales | `{ sale_invoice_id, items:[{sale_item_id, quantity, imei?, condition: resellable\|inspection\|defective}], refund_method: cash\|knet\|credit, reason? }` |
+| POST | `/returns/sales` | returns.sales | `{ sale_invoice_id, items:[{sale_item_id, quantity, imei?, condition: resellable\|inspection\|defective}], refund_method: cash\|knet\|transfer\|wamd\|link\|credit, reason? }` |
 | GET | `/returns/purchases` | returns.view | سجل مرتجعات الشراء |
 | POST | `/returns/purchases` | returns.purchases🔒 | `{ supplier_id, branch_id, purchase_invoice_id?, items:[{product_id, quantity?, imeis?[], unit_cost?}], notes? }` |
 | GET | `/warranty/{imei}` | returns.view | `sold_at`، `until`، `days_left`، `active`، والسجل |
 
-- المرتجع يخصم أولاً من المبلغ المتبقي على الفاتورة، والباقي يُرد للعميل كاش أو كي نت أو رصيد.
+- المرتجع يخصم أولاً من المبلغ المتبقي على الفاتورة، والباقي يُرد للعميل كاش أو بطريقة إلكترونية (`knet`، `transfer`، `wamd`، `link`) أو رصيد.
 - الحالة `resellable` ترجع البضاعة للمخزون. الحالة `inspection` تضع الجهاز للفحص، و`defective` تسجله معطوباً بدون إرجاعه للمخزون.
 - رموز الأخطاء (409):
   - `return_exceeds_sold`: الكمية أكثر من المتبقي.
@@ -578,8 +598,10 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 | Method | Endpoint | الصلاحية | الوصف |
 |---|---|---|---|
 | GET | `/cash-sessions?user_id=&from=&to=&review=pending\|diff` | cash.open_close / cash.view_all | |
-| GET | `/cash-sessions/{id}` | | الملخص مع `breakdown` (بيع كاش، كي نت، آجل، تحصيلات، مرتجعات، مصاريف، دفعات موردين) |
+| GET | `/cash-sessions/{id}` | | الملخص مع `breakdown` (بيع كاش، كي نت، آجل، تحصيلات، مرتجعات، مصاريف، دفعات موردين) و`breakdown.methods` |
 | POST | `/cash-sessions/{id}/review` | cash.review🔒 | `{ notes? }`. يرجع 409 إذا كانت الوردية مفتوحة أو تمت مراجعتها |
+
+`breakdown.methods` = `[{ method, label, sales, receipts, returns, voids, repair_deposits, repair_refunds, expenses, suppliers, used, total }]` لكل طريقة غير الكاش لها حركة في الوردية. المبالغ الخارجة سالبة. المصاريف ودفعات الموردين غير النقدية لا تُربط بالوردية، فتظهر فيها 0.
 
 ## 11.5 طلبات التطبيق
 
@@ -661,3 +683,70 @@ WHATSAPP_AUTO_SEND=true
   - `expenses.attachment_media_id`
 - **كل حقل يأخذ نسخته الخاصة من الملف،** لذلك حذف الملف أو إعادة تسميته في المكتبة لا يؤثر على الحقول التي استخدمته.
 - **إيصال المصروف:** `GET /expenses/{id}/attachment`.
+
+## الجرد (Stocktake)
+عدّ المخزون الفعلي في الفرع، ثم اعتماد المدير الذي يصحّح الكميات. جرد مفتوح واحد فقط لكل فرع، والبيع يستمر أثناء العدّ.
+
+`counting` (قيد العدّ) ← `submitted` (بانتظار الاعتماد) ← `approved` (معتمد). المدير يقدر يعيده للعدّ، والإلغاء `cancelled` ممكن قبل الاعتماد.
+
+| الصلاحية | لمن افتراضياً | المعنى |
+|---|---|---|
+| `stocktake.view` | الكل ما عدا الفني | يرى الجرد وتقدّم العدّ |
+| `stocktake.count` | الكل ما عدا الفني | يبدأ الجرد ويعدّ ويرسله للاعتماد |
+| `stocktake.approve`🔒 | المالك ومدير الشركة ورئيس الفرع | يرى كميات النظام والفروقات، ويعتمد أو يعيد للعدّ |
+
+| الطريقة | المسار | الصلاحية | ملاحظات |
+|---|---|---|---|
+| GET | `/stocktakes?branch_id=&status=` | `stocktake.view` | القائمة، الأحدث أولاً. |
+| GET | `/stocktakes/categories` | `stocktake.count` | التصنيفات لنموذج البدء (`id`، `name`). |
+| POST | `/stocktakes` | `stocktake.count` + `Idempotency-Key` | `{ branch_id?, scope: all\|category\|used\|parts, category_id?, notes? }`. |
+| GET | `/stocktakes/{id}` | `stocktake.view` | |
+| GET | `/stocktakes/{id}/items?filter=all\|counted\|uncounted\|diff&search=` | `stocktake.view` | `diff` يحتاج `stocktake.approve`. |
+| GET | `/stocktakes/{id}/devices?filter=found\|missing\|unexpected&search=` | `stocktake.view` | `missing` يحتاج `stocktake.approve`. |
+| POST | `/stocktakes/{id}/scan` | `stocktake.count` + `Idempotency-Key` | `{ code, quantity?, counted_at? }`. الرمز: IMEI1 أو IMEI2 أو السيريال أو باركود المنتج أو SKU. `quantity` للمنتجات بدون IMEI (الافتراضي 1) وتُجمع على ما سبق. |
+| PUT | `/stocktakes/{id}/items/{item}` | `stocktake.count` | `{ counted_qty, relative?, counted_at? }`. العدد الكامل، أو `null` ليرجع «لم يُعد». منتجات IMEI تقبل فقط `0` (لا يوجد أي جهاز) أو `null`. `relative = true` إذا كان العدد تصحيحاً لعدّ مستمر (زر − أو + أو التراجع عن مسح) وليس عدّاً جديداً للمنتج. |
+| DELETE | `/stocktakes/{id}/devices/{device}` | `stocktake.count` | التراجع عن مسح جهاز. |
+| POST | `/stocktakes/{id}/submit` | `stocktake.count` + `Idempotency-Key` | إرسال للاعتماد، وبعده لا يتغيّر العدّ. |
+| POST | `/stocktakes/{id}/reopen` | `stocktake.approve` | يرجع للعدّ. |
+| POST | `/stocktakes/{id}/approve` | `stocktake.approve` + `Idempotency-Key` | `{ uncounted_as_zero?, notes? }`. يصحّح المخزون كله أو لا شيء. |
+| POST | `/stocktakes/{id}/cancel` | `stocktake.count` | `{ reason }`. الجرد المُرسل يحتاج `stocktake.approve`. |
+| GET | `/stocktakes/{id}/print` | `stocktake.view` | HTML بمقاس A4: ورقة عدّ، أو تقرير الفروقات لمن يعتمد. |
+
+**العدّ أعمى:** بدون `stocktake.approve` لا يرجع أي من الجواب أو الطباعة كميات النظام (`expected_qty`، `system_qty`) ولا الفروقات ولا الأجهزة الناقصة ولا `totals`، ويكون `blind = true`. التكاليف (`unit_cost`، `cost`، `value`، `missing_cost`، `extra_cost`، `net_cost`) تحتاج أيضاً `products.view_cost`.
+
+جواب المسح:
+```json
+{
+  "kind": "device|product|unexpected|already", "message": "تم عدّ الجهاز",
+  "item": { "id": 7, "product": { "id": 3, "name": "..." }, "tracks_imei": true, "counted_qty": 2, "scanned_devices": 2 },
+  "device": { "id": 41, "code": "351000000000011", "state": "found", "reason": null, "reason_label": null },
+  "progress": { "items": 120, "counted_items": 38, "devices_scanned": 61, "unexpected": 1 }
+}
+```
+`PUT items` و`DELETE devices` يرجعان `{ item, progress }`.
+
+**العدّ المُرسل متأخراً (`counted_at`):** إذا انقطع الاتصال وأُرسل المسح لاحقاً، أرسل معه وقت العدّ الفعلي (ISO 8601) بساعة الخادم: `server_time` في جواب `GET /stocktakes/{id}` يعطي الفرق عن ساعة الجهاز. ثبّت القيمة لحظة المسح ولا تغيّرها عند إعادة الإرسال، لأن نفس `Idempotency-Key` مع محتوى مختلف يُرفض بـ 422. بدون `counted_at` يُعتبر العدّ الآن.
+
+**كيف تُحسب الفروقات:**
+- **منتج بدون IMEI:** `system_qty` هي كمية الفرع لحظة العدّ، و`difference = counted_qty − system_qty`. الاعتماد يطبّق **الفرق** على الكمية الحالية، فالبيع بعد العدّ لا يخرّب النتيجة.
+- **أساس المقارنة:** أول مسحة أو عدد كامل جديد يقرأ `system_qty`. المسحات التالية و`relative = true` تُبقيه كما هو. العدّ الذي وصل متأخراً (أكثر من 5 ثوانٍ) يُقارن بكمية الفرع وقت `counted_at`.
+- **`moved = true`:** المنتج بيع أو استُلم بين مسحة وأخرى، أو بين العدّ ووصوله للخادم، والأفضل إعادة عدّه (`PUT` بالعدد الكامل بدون `relative` يبدأ عدّه من جديد). يظهر مع `filter=diff` حتى لو كان فرقه صفراً، إلى أن يُغلق الجرد.
+- **منتج IMEI:** الناقص هو كل جهاز كان في الفرع عند بدء الجرد ولم يُمسح وما زال `in_stock` في نفس الفرع. الجهاز المحجوز لطلب تطبيق يظهر في القائمة بسبب `reserved` ولا يتغيّر.
+- **ما لم يُعد:** لا يتغيّر، إلا مع `uncounted_as_zero = true`.
+- **`totals`:** `missing_qty` و`extra_qty` موجبان، و`net_cost = extra_cost − missing_cost` (السالب خسارة).
+
+**عند الاعتماد:**
+- كل فرق يسجّل حركة مخزون من نوع `stocktake`.
+- الجهاز الناقص يصير `lost` مع الحدث `stocktake_lost` في سجل تتبعه. لا يُباع ولا يُنقل ولا يدخل في رأس المال. إذا وُجد لاحقاً: `PATCH /imeis/{id}/status` مع `in_stock` يرجعه للمخزون.
+- **الجهاز غير المتوقع** (`unknown` غير مسجل، `sold` مباع، `other_branch` في فرع آخر، `status` تالف أو تحت الفحص أو مفقود) يظهر في القائمة فقط ولا يغيّر المخزون. يُصحَّح بفاتورة شراء أو مرتجع أو نقل.
+
+| الحالة | الكود | متى |
+|---|---|---|
+| 409 | `stocktake_open` | يوجد جرد مفتوح في الفرع. `context` فيه `id` و`number` |
+| 409 | `stocktake_not_counting` / `stocktake_not_submitted` | الخطوة لا تناسب حالة الجرد |
+| 409 | `stocktake_processed` | معتمد أو ملغى من قبل، ولا يُطبَّق مرتين |
+| 409 | `stocktake_below_zero` | النقص أكبر من الكمية الحالية. `context.products` فيه المنتجات التي تحتاج إعادة عدّ، ولم يتغيّر أي شيء |
+| 409 | `stocktake_has_scans` / `stocktake_not_scanned` | تعديل يدوي لمنتج له أجهزة ممسوحة، أو تراجع عن جهاز غير ممسوح |
+| 422 | `stocktake_out_of_scope` / `stocktake_scan_device` | المنتج خارج نطاق الجرد، أو منتج IMEI يُعد بمسح أجهزته |
+
+**الصلاحيات بعد التحديث:** `POST /system/update/finish` يضيف مفاتيح الصلاحيات الجديدة ويمنحها لأدوارها الافتراضية، ولا يغيّر ما عدّله المالك على المفاتيح الموجودة.

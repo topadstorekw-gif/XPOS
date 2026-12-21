@@ -87,7 +87,7 @@ class ReturnController extends Controller
         app(LicenseGuard::class)->require('sales');
         $data = $request->validate([
             'sale_invoice_id' => 'required|integer|exists:sale_invoices,id',
-            'refund_method' => 'required|in:cash,knet,credit',
+            'refund_method' => 'required|in:'.implode(',', config('xpos.refund_methods')),
             'reason' => 'required|string|max:255',
             'notes' => 'nullable|string|max:1000',
             'items' => 'required|array|min:1',

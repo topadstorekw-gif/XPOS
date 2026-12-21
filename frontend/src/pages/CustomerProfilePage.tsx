@@ -207,6 +207,7 @@ function InvoicesSection({ customer, money }: { customer: CustomerRecord; money:
 const DEVICE_STATUS: Record<string, [string, string]> = {
   sold: [tt("مباع"), 'badge--paid'], returned: [tt("مرتجع"), 'badge--voided'], defective: [tt("معطوب"), 'badge--unpaid'], in_stock: [tt("في المخزون"), 'badge--partial'],
   returned_inspect: [tt("مرتجع تحت الفحص"), 'badge--voided'], returned_supplier: [tt("مرتجع للمورد"), 'badge--unpaid'],
+  lost: [tt("مفقود في الجرد"), 'badge--unpaid'],
 };
 
 function ProductsSection({ id, money }: { id: number; money: Money }) {
@@ -293,7 +294,7 @@ function ReturnsSection({ id, money }: { id: number; money: Money }) {
           </ul>
           <dl className="ret__money">
             <div><dt>{tt("قيمة المرتجع")}</dt><dd>{money.format(r.total)}</dd></div>
-            <div><dt>{tt("مسترد نقداً / كي نت")}</dt><dd>{money.format(r.refunded)}</dd></div>
+            <div><dt>{tt("المسترد للعميل")}</dt><dd>{money.format(r.refunded)}</dd></div>
             <div><dt>{tt("مخصوم من الرصيد")}</dt><dd>{money.format(r.debt_cleared)}</dd></div>
           </dl>
           {r.reason && <p className="muted">{tt("السبب:")} {r.reason}{r.by && tt(" — بواسطة {0}", r.by)}</p>}

@@ -110,7 +110,7 @@ class ImeiService
     {
         $this->guard->require('imei');
         $kind = [
-            'purchased' => 'source', 'opening' => 'source', 'created' => 'source', 'adjusted' => 'adjustment',
+            'purchased' => 'source', 'opening' => 'source', 'created' => 'source', 'adjusted' => 'adjustment', 'stocktake_lost' => 'adjustment',
             'transfer_out' => 'transfer', 'transfer_in' => 'transfer', 'transfer_rejected' => 'transfer',
             'sold' => 'sale', 'sale_voided' => 'return', 'sale_edited' => 'sale', 'returned' => 'return',
             'returned_supplier' => 'supplier_return', 'reserved_app' => 'reservation', 'reservation_accepted' => 'reservation', 'reservation_rejected' => 'reservation', 'reservation_released' => 'reservation',

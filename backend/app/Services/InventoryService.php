@@ -111,6 +111,38 @@ class InventoryService
         });
     }
 
+    /**
+     * Approved stocktake: applies the counted DIFFERENCE to the current quantity (sales made after the count stay right).
+     * The average cost does not change. A shortage never takes the stock below zero: refused, not clamped.
+     * $adjustment also writes the stock_adjustments row (quantity products; a lost IMEI device has its own history).
+     */
+    public function stocktake(int $branchId, Product $product, float $difference, Model $reference, User $user, string $notes, bool $adjustment = true): BranchStock
+    {
+        $this->guard->require('inventory');
+        $stock = $this->lockStock($branchId, $product->id);
+        $old = (float) $stock->quantity;
+        $new = round($old + $difference, 3);
+        if ($difference < 0 && $new < 0) {
+            throw new BusinessException(
+                __('الفرق أكبر من الكمية الحالية للمنتج: :name (الحالي :current، الفرق :difference) — أعد عدّه', ['name' => $product->name, 'current' => $old, 'difference' => $difference]),
+                'stocktake_below_zero', 409, ['product_id' => $product->id, 'name' => $product->name, 'current' => $old, 'difference' => $difference]
+            );
+        }
+
+        $stock->quantity = $new;
+        $stock->save();
+
+        if ($adjustment) {
+            StockAdjustment::create([
+                'branch_id' => $branchId, 'product_id' => $product->id, 'user_id' => $user->id,
+                'old_quantity' => $old, 'new_quantity' => $new, 'difference' => $difference, 'reason' => $notes,
+            ]);
+        }
+        $this->record($branchId, $product->id, 'stocktake', $difference, $new, (float) $stock->avg_cost, $reference, $user, $notes);
+
+        return $stock;
+    }
+
     protected function record(int $branchId, int $productId, string $type, float $qty, float $balance, float $unitCost, ?Model $reference, ?User $user, ?string $notes): void
     {
         StockMovement::create([

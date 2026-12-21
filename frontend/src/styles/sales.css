@@ -122,6 +122,11 @@
 .eline__name { font-weight: 700; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .eline__fields { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--space-2); align-items: end; }
 .eline__fields .field { margin: 0; }
+/* payments of the edited invoice: method | amount | delete, then the reference */
+.epays { list-style: none; margin: 0; padding: 0; border: 1.5px solid #0f1111; border-radius: var(--radius-sm); }
+.epays__row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 6px var(--space-2); align-items: center; padding: var(--space-2); }
+.epays__row + .epays__row { border-top: 1px solid var(--c-border); }
+.epays__ref { grid-column: 1 / -1; }
 
 /* ---------- Sale details ---------- */
 .sdet { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -148,7 +153,7 @@
 .sdet__sum dd { margin: 0; font-weight: 700; white-space: nowrap; }
 .sdet__total dd, .sdet__total dt { font-size: 1.1rem; font-weight: 800; color: var(--c-text, #0f1111); }
 .sdet__due dd, .sdet__h .sdet__due { color: var(--c-danger); font-weight: 800; }
-.sdet__pays { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.sdet__pays { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .sdet__pay { border-color: #e47911; background: #fffaf2; }
 .sdet__pay-row { display: grid; gap: var(--space-3); }
 .sdet__manage { display: flex; gap: var(--space-2); justify-content: flex-end; }

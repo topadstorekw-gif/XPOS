@@ -8,18 +8,20 @@ import { can } from '../auth/RequireAuth';
 import { AppHeader } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { MethodPicker } from '../components/pos/MethodPicker';
 import { WarrantyLookup } from '../components/warranty/WarrantyLookup';
+import { METHOD_LABELS, REFUND_METHODS } from '../lib/paymentMethods';
 import type { CatalogProduct, Ref } from '../types/products';
 import type { Condition, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow, SaleReturnRow, WarrantyCard } from '../types/ops';
 import { tt, listSep } from '../i18n';
 
 type Tab = 'sale' | 'history' | 'purchase' | 'warranty';
 export const CONDITION: Record<Condition, string> = { resellable: tt("صالح لإعادة البيع"), inspection: tt("تحت الفحص / صيانة"), defective: tt("تالف") };
-const REFUND: Record<RefundMethod, string> = { cash: tt("كاش من الوردية"), knet: tt("كي نت"), credit: tt("رصيد للعميل") };
+const REFUND: Record<RefundMethod, string> = { ...METHOD_LABELS, cash: tt("كاش من الوردية") };
 const SERVICE: Record<string, string> = { maintenance: tt("في الصيانة / الفحص"), defective: tt("تالف"), replacement: tt("أُرجع للمورد للاستبدال") };
 const IMEI_STATUS: Record<string, string> = {
   in_stock: tt("متوفر بالمخزون"), sold: tt("مباع"), reserved_transfer: tt("محجوز للنقل"), reserved_app: tt("محجوز لطلب تطبيق"), returned_inspect: tt("مرتجع تحت الفحص"),
-  defective: tt("تالف"), returned_supplier: tt("مرتجع للمورد"),
+  defective: tt("تالف"), returned_supplier: tt("مرتجع للمورد"), lost: tt("مفقود في الجرد"),
 };
 const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 
@@ -165,11 +167,7 @@ function SaleReturnTab({ money }: { money: Money }) {
                 <div className="kv__grand"><span>{tt("المبلغ المسترد")}</span><b>{money.format(refund)}</b></div>
               </div>
               {refund > 0.0005 && (
-                <div className="seg" role="radiogroup" aria-label={tt("طريقة الاسترداد")}>
-                  {(Object.keys(REFUND) as RefundMethod[]).filter((m) => m !== 'credit' || inv.customer).map((m) => (
-                    <button key={m} type="button" role="radio" aria-checked={method === m} className="seg__btn" onClick={() => setMethod(m)}>{REFUND[m]}</button>
-                  ))}
-                </div>
+                <MethodPicker methods={REFUND_METHODS.filter((m) => m !== 'credit' || inv.customer)} value={method} onChange={setMethod} labels={REFUND} label={tt("طريقة الاسترداد")} />
               )}
               <div className="field">
                 <label className="field__label" htmlFor="rt_reason">{tt("سبب الإرجاع")}<span className="field__req">*</span></label>
@@ -212,7 +210,7 @@ function HistoryTab({ money }: { money: Money }) {
         <section className="rcards">
           <div className="rcard"><span>{tt("عدد المرتجعات")}</span><b>{res.extra.count}</b></div>
           <div className="rcard"><span>{tt("قيمة المرتجعات")}</span><b>{money.format(res.extra.sum)}</b></div>
-          <div className="rcard"><span>{tt("المسترد نقداً / كي نت")}</span><b>{money.format(Math.abs(res.extra.refunded))}</b></div>
+          <div className="rcard"><span>{tt("المسترد للعملاء")}</span><b>{money.format(Math.abs(res.extra.refunded))}</b></div>
         </section>
       )}
       <div className="tscroll"><table className="stable stable--always">

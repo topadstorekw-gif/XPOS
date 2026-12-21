@@ -1,7 +1,8 @@
 /** Returns & warranty, shifts, app orders, notifications, audit, settings, backups */
+import type { RefundMethod } from '../lib/paymentMethods';
 
 export type Condition = 'resellable' | 'inspection' | 'defective';
-export type RefundMethod = 'cash' | 'knet' | 'credit';
+export type { RefundMethod };
 
 export interface ReturnLookupRow {
   id: number; number: string; total: number; returned_total: number; due_amount: number; created_at: string;
@@ -56,6 +57,13 @@ export interface ShiftRow {
   user?: { id: number; name: string } | null; branch?: { id: number; name: string } | null; reviewer?: { id: number; name: string } | null;
 }
 
+/** Movements of one non-cash method in a shift, signed as stored (money out is negative) — never part of the drawer */
+export interface ShiftMethodRow {
+  method: string; label: string;
+  sales: number; receipts: number; returns: number; voids: number; repair_deposits: number; repair_refunds: number;
+  expenses: number; suppliers: number; used: number; total: number;
+}
+
 export interface ShiftSummary {
   session: ShiftRow;
   by_method: Record<string, { total: number; count: number }>;
@@ -69,6 +77,8 @@ export interface ShiftSummary {
     repair_deposits?: number; repair_deposits_knet?: number; repair_refunds?: number; repair_refunds_knet?: number;
     /** No-Sale drawer opens in this shift (each with a reason) */
     drawer_opens?: number;
+    /** every non-cash method with a movement in the shift (KNET included) */
+    methods?: ShiftMethodRow[];
   };
   expected_cash: number;
 }

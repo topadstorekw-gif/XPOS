@@ -3,7 +3,10 @@ import { newKey, type ApiError } from '../../api/client';
 import { repairsApi } from '../../api/repairs';
 import { round, type Money } from '../../auth/company';
 import { can } from '../../auth/RequireAuth';
+import { CUSTOMER_METHODS, methodLabel, type PaymentMethod } from '../../lib/paymentMethods';
 import type { RepairTicket } from '../../types/repairs';
+import { MethodPicker, ReferenceField } from '../pos/MethodPicker';
+import { SplitPayments, splitTotals, type SplitValue } from '../pos/SplitPayments';
 import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -11,7 +14,7 @@ import { DEFAULT_TERMS, WARRANTY_CHOICES } from './labels';
 import { tt } from '../../i18n';
 
 /**
- * التسليم والتحصيل: one final repair invoice = consumed parts + labor − discount, the deposit first, then cash / KNET;
+ * التسليم والتحصيل: one final repair invoice = consumed parts + labor − discount, the deposit first, then one method or a split;
  * the rest on the customer's account (permission). Optional warranty (none / 7 / 14 days / 1 / 3 months / custom) + terms.
  */
 export function RepairDeliverDialog({ money, ticket, cashOpen, onDone, onClose }: {
@@ -19,8 +22,8 @@ export function RepairDeliverDialog({ money, ticket, cashOpen, onDone, onClose }
 }) {
   const t = ticket.totals;
   const due = round(Math.max(t.total - t.deposit, 0), money.decimals);
-  const [cash, setCash] = useState(String(due || ''));
-  const [knet, setKnet] = useState('');
+  const [mode, setMode] = useState<PaymentMethod | 'split'>('cash');
+  const [pay, setPay] = useState<SplitValue>({ cash: { amount: String(due || ''), reference: '' } });
   const [choice, setChoice] = useState<number | null>(30);
   const [custom, setCustom] = useState('');
   const [terms, setTerms] = useState(DEFAULT_TERMS);
@@ -28,19 +31,26 @@ export function RepairDeliverDialog({ money, ticket, cashOpen, onDone, onClose }
   const [busy, setBusy] = useState(false);
   const key = useMemo(() => newKey(), []); // one delivery = one key (a retry never issues a second invoice)
 
-  const paid = round(Number(cash || 0) + Number(knet || 0), money.decimals);
-  const change = round(Math.max(paid - due, 0), money.decimals);
-  const left = round(Math.max(due - paid, 0), money.decimals);
+  const { valid, cash, over, change, left, payments } = splitTotals(pay, due, money.decimals);
+  const one = mode === 'split' ? undefined : pay[mode] ?? { amount: '', reference: '' };
   const days = choice === -1 ? Number(custom || 0) : choice;
+
+  /** one method takes the whole due; a split starts empty, or from the part already entered */
+  function pick(m: PaymentMethod | 'split') {
+    setMode(m);
+    setError(null);
+    if (m !== 'split') setPay({ [m]: { amount: String(due || ''), reference: '' } });
+    else if (mode !== 'split' && !(left > 0)) setPay({});
+  }
 
   async function submit() {
     setError(null);
-    if (Number(cash || 0) > 0 && cashOpen === false) { setError(tt("افتح الوردية للتحصيل نقداً، أو اختر كي نت")); return; }
+    if (!valid) { setError(tt("قيمة غير صحيحة")); return; }
+    if (cash > 0 && cashOpen === false) { setError(tt("افتح الوردية للتحصيل نقداً، أو اختر طريقة غير نقدية")); return; }
     if (left > 0 && !ticket.customer_id) { setError(tt("المتبقي آجل يحتاج عميلاً مسجلاً؛ حصّل المبلغ كاملاً")); return; }
     if (left > 0 && !can('sales.credit')) { setError(tt("ليس لديك صلاحية البيع الآجل")); return; }
     if (choice === -1 && !(days && days > 0)) { setError(tt("أدخل عدد أيام الضمان")); return; }
-    if (Number(knet || 0) > due + 0.0005) { setError(tt("مبلغ كي نت أكبر من المستحق")); return; }
-    const payments = ([['cash', Number(cash || 0)], ['knet', Number(knet || 0)]] as const).filter(([, a]) => a > 0).map(([method, amount]) => ({ method, amount }));
+    if (over) { setError(tt("المبالغ غير النقدية أكبر من المطلوب ({0})", money.format(due))); return; }
     setBusy(true);
     try {
       onDone(await repairsApi.deliver(ticket.id, { payments, warranty_days: days && days > 0 ? days : null, warranty_terms: days ? terms.trim() : undefined }, key));
@@ -67,16 +77,18 @@ export function RepairDeliverDialog({ money, ticket, cashOpen, onDone, onClose }
         {t.deposit > t.total && <Alert tone="warning">{tt("العربون أكبر من الفاتورة: يُرد الفرق {0} للعميل", money.format(t.deposit - t.total))}</Alert>}
 
         {due > 0 && (
-          <div className="uform__grid">
-            <div className="field">
-              <label className="field__label" htmlFor="rd_cash">{tt("كاش")}</label>
-              <input id="rd_cash" className="input input--ltr" inputMode="decimal" value={cash} onChange={(e) => setCash(e.target.value)} />
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="rd_knet">{tt("كي نت")}</label>
-              <input id="rd_knet" className="input input--ltr" inputMode="decimal" value={knet} onChange={(e) => setKnet(e.target.value)} />
-            </div>
-          </div>
+          <>
+            <MethodPicker methods={[...CUSTOMER_METHODS, 'split'] as const} value={mode} onChange={pick} labels={{ split: tt("دفع مقسّم") }} />
+            {mode === 'split' || !one ? <SplitPayments id="rd" money={money} total={due} value={pay} onChange={setPay} /> : (
+              <div className="uform__grid">
+                <div className="field">
+                  <label className="field__label" htmlFor="rd_amount">{methodLabel(mode)}</label>
+                  <input id="rd_amount" className="input input--ltr" inputMode="decimal" value={one.amount} onChange={(e) => setPay({ [mode]: { ...one, amount: e.target.value } })} />
+                </div>
+                <ReferenceField id="rd_ref" method={mode} value={one.reference} onChange={(reference) => setPay({ [mode]: { ...one, reference } })} />
+              </div>
+            )}
+          </>
         )}
         {change > 0 && <p className="rsum__note">{tt("الباقي للعميل")} <b>{money.format(change)}</b></p>}
         {left > 0 && <p className="rsum__note rsum__note--due">{tt("المتبقي آجل على حساب العميل")} <b>{money.format(left)}</b></p>}

@@ -6,9 +6,11 @@ import { round, useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
 import { AppHeader } from '../components/layout/AppHeader';
+import { MethodPicker } from '../components/pos/MethodPicker';
 import { SupplierFormDialog } from '../components/suppliers/SupplierFormDialog';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
+import { PAYOUT_METHODS } from '../lib/paymentMethods';
 import type { CatalogProduct } from '../types/products';
 import type { PayMethod, PurchasePayStatus, SupplierRow } from '../types/suppliers';
 import { duplicates, parseCodes } from '../utils/barcode';
@@ -291,11 +293,7 @@ export function PurchaseFormPage() {
                   {errors.paid && <span className="field__error">{errors.paid}</span>}</div>
               )}
               {paidAmount > 0 && (
-                <div className="seg" role="radiogroup" aria-label={tt("طريقة الدفع")}>
-                  {([['cash', tt("كاش")], ['knet', tt("كي نت")], ['transfer', tt("تحويل")]] as [PayMethod, string][]).map(([k, l]) => (
-                    <button key={k} type="button" role="radio" aria-checked={method === k} className="seg__btn" onClick={() => setMethod(k)}>{l}</button>
-                  ))}
-                </div>
+                <MethodPicker methods={PAYOUT_METHODS} value={method} onChange={setMethod} />
               )}
               <div className="field"><label className="field__label" htmlFor="pf_due">{tt("تاريخ الاستحقاق")}{pay !== 'paid' && <span className="field__req">*</span>}</label>
                 <input id="pf_due" type="date" className="input" value={dueDate} onChange={(e) => setDueDate(e.target.value)} aria-invalid={!!errors.due} />

@@ -86,6 +86,15 @@ class CashSessionService
 
         $invoices = \App\Models\SaleInvoice::query()->where('cash_session_id', $session->id)->where('status', \App\Models\SaleInvoice::COMPLETED);
         $cashIn = (float) ($byMethod['cash']['total'] ?? 0);
+        // every non-cash method with a movement in this shift (signed as stored: money out is negative), never part of the drawer
+        $electronic = array_map(fn ($m) => [
+            'method' => $m, 'label' => Payment::label($m),
+            'sales' => $pick('sales', $m), 'receipts' => $pick('receipts', $m),
+            'returns' => $pick('returns', $m), 'voids' => $pick('voids', $m),
+            'repair_deposits' => $pick('repairs', $m), 'repair_refunds' => $pick('repair_refunds', $m),
+            'expenses' => $pick('expenses', $m), 'suppliers' => $pick('suppliers', $m), 'used' => $pick('used', $m),
+            'total' => $byMethod[$m]['total'],
+        ], Payment::ordered($byMethod->keys()->reject(fn ($m) => $m === Payment::CASH)));
 
         return [
             'session' => $session->loadMissing('user:id,name', 'branch:id,code,name', 'reviewer:id,name'),
@@ -110,6 +119,7 @@ class CashSessionService
                 'repair_deposits_knet' => $pick('repairs', 'knet'),
                 'repair_refunds' => $pick('repair_refunds', 'cash'),
                 'repair_refunds_knet' => $pick('repair_refunds', 'knet'),
+                'methods' => $electronic,
                 'drawer_opens' => \App\Models\DrawerOpen::query()->where('cash_session_id', $session->id)->count(),
             ],
             'expected_cash' => Money::round((float) $session->opening_cash + $cashIn),

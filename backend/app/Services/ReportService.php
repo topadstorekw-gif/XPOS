@@ -403,7 +403,7 @@ class ReportService
         ];
     }
 
-    /** Totals by payment method (cash, knet), deferred, and collections. */
+    /** Totals by payment method (customer methods), deferred, and collections. */
     public function paymentMethods(?string $from, ?string $to, ?int $branchId, ?int $userId = null): array
     {
         $this->guard->require('reports');
@@ -430,17 +430,25 @@ class ReportService
 
         $methods = config('xpos.payment_methods');
         $fmt = fn ($c) => collect($methods)->mapWithKeys(fn ($m) => [$m => Money::round($c[$m] ?? 0)]);
+        // every customer method, even without a movement; a method found in the data but no longer accepted follows them
+        $stored = $atCounter->keys()->merge($collections->keys())->merge($deposits->keys());
+        $rows = collect(Payment::ordered($stored->merge($methods)))->map(function ($m) use ($atCounter, $collections, $deposits) {
+            $row = ['sales' => Money::round($atCounter[$m] ?? 0), 'collections' => Money::round($collections[$m] ?? 0), 'repair_deposits' => Money::round($deposits[$m] ?? 0)];
+
+            return ['method' => $m, 'label' => Payment::label($m)] + $row + ['total' => Money::round(array_sum($row))];
+        });
 
         return [
             'from' => $start->toDateString(), 'to' => $end->toDateString(),
             'sales_payments' => $fmt($atCounter),
             'collections' => $fmt($collections),
             'repair_deposits' => $fmt($deposits),
+            'methods' => $rows,
             'total_cash' => Money::round(($atCounter['cash'] ?? 0) + ($collections['cash'] ?? 0) + ($deposits['cash'] ?? 0)),
             'total_knet' => Money::round(($atCounter['knet'] ?? 0) + ($collections['knet'] ?? 0) + ($deposits['knet'] ?? 0)),
             'deferred_sales' => Money::round($deferred->deferred ?? 0),
             'deferred_still_due' => Money::round($deferred->still_due ?? 0),
-            'total_collected' => Money::round($atCounter->sum() + $collections->sum() + $deposits->sum()),
+            'total_collected' => Money::round($rows->sum('total')),
         ];
     }
 

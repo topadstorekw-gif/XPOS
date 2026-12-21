@@ -1,3 +1,5 @@
+import type { PaymentMethod } from '../lib/paymentMethods';
+
 /** GET /products (branch-scoped: price + quantity are for the current branch). */
 export interface Product {
   id: number;
@@ -33,7 +35,7 @@ export interface Customer {
 }
 
 export type OrderType = 'in_store' | 'pickup' | 'delivery';
-export type PaymentMethod = 'cash' | 'knet';
+export type { PaymentMethod };
 
 export interface CartLine {
   product: Product;

@@ -1,3 +1,5 @@
+import type { PayoutMethod } from '../lib/paymentMethods';
+
 /** قسم المستعمل — GET /used-devices */
 export type UsedState = 'available' | 'sold' | 'returned';
 
@@ -18,7 +20,7 @@ export interface UsedDevice {
   /** null without products.view_cost */
   cost: number | null;
   sale_price: number;
-  payment_method: 'cash' | 'knet';
+  payment_method: PayoutMethod;
   user: string | null;
   branch: string | null;
   sale: {

@@ -107,6 +107,7 @@
 .rbars__track { height: 14px; border: 1px solid var(--c-border-strong); border-radius: 3px; background: #f0f2f2; overflow: hidden; }
 .rbars__track span { display: block; height: 100%; background: #146eb4; }
 .rbars__track--cash span { background: #067d62; } .rbars__track--knet span { background: #146eb4; } .rbars__track--credit span { background: #c45500; }
+.rbars__track--transfer span { background: #6b4fbb; } .rbars__track--wamd span { background: #b0306a; } .rbars__track--link span { background: #5f6b6d; }
 .stable--always { display: table; }
 .stable tfoot td { font-weight: 800; background: #f7fafa; border-top: 2px solid var(--c-border-strong); }
 .echips { display: flex; flex-wrap: wrap; gap: 6px; }

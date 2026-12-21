@@ -15,13 +15,14 @@ import { isoDate, printHtml } from '../utils/print';
 import { a4Report, escHtml } from '../utils/report';
 import { MediaButton } from '../components/media/MediaButton';
 import { AttachmentViewer } from '../components/media/AttachmentViewer';
+import { MethodPicker } from '../components/pos/MethodPicker';
+import { methodLabel, PAYOUT_METHODS, type PayoutMethod } from '../lib/paymentMethods';
 import type { MediaPick } from '../types/media';
 import { tt } from '../i18n';
 import { RepairsReport } from '../components/repairs/RepairsReport';
 
 type Tab = 'capital' | 'profit' | 'repairs';
 const plain = (money: Money, n: number) => money.format(n).replace(/[\u2066\u2069]/g, '');
-const METHOD: Record<string, string> = { cash: tt("كاش"), knet: tt("كي نت"), transfer: tt("تحويل") };
 
 export function ReportsPage() {
   const money = useMoney();
@@ -167,7 +168,12 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
   };
   const t = profit?.totals;
   const deferred = pm ? pm.deferred_sales : 0;
-  const pmTotal = pm ? pm.total_cash + pm.total_knet + deferred : 0;
+  // cash and KNET always, the other methods once they were used
+  const methods = pm ? (pm.methods ?? [{ method: 'cash', total: pm.total_cash }, { method: 'knet', total: pm.total_knet }])
+    .filter((m) => m.method === 'cash' || m.method === 'knet' || Math.abs(m.total) > 0.0005).map((m) => ({ key: m.method, label: methodLabel(m.method), total: m.total })) : [];
+  const pmRows = [...methods, { key: 'credit', label: tt("آجل"), total: deferred }];
+  const pmTotal = pmRows.reduce((s, r) => s + r.total, 0);
+  const share = (v: number) => (pmTotal > 0 ? Math.max((v / pmTotal) * 100, 0) : 0);
 
   async function remove(e: ExpenseRow) {
     try { await reportsApi.deleteExpense(e.id); setNotice(tt("تم حذف المصروف «{0}»", e.title)); setTick((x) => x + 1); } catch (err) { setError((err as ApiError).message); }
@@ -177,10 +183,10 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
     if (!t) return;
     const cards = tt("<div class=\"cards\"><div class=\"card\"><span>إجمالي المبيعات</span><b>{0}</b></div><div class=\"card\"><span>إجمالي التكلفة</span><b>{1}</b></div><div class=\"card\"><span>مجموع الأرباح</span><b>{2}</b></div><div class=\"card\"><span>المصاريف</span><b>{3}</b></div><div class=\"card\"><span>صافي الربح</span><b>{4}</b></div></div>", plain(money, t.net_sales), plain(money, t.cogs), plain(money, t.gross_profit), plain(money, t.expenses), plain(money, t.net_profit));
     const sales = tt("<h2>المبيعات</h2><table><tbody><tr><td>صافي المبيعات</td><td class=\"n\">{0}</td></tr><tr><td>الخصومات</td><td class=\"n\">{1}</td></tr><tr><td>تكلفة البضاعة المباعة</td><td class=\"n\">{2}</td></tr><tr><td>عدد الفواتير</td><td class=\"n\">{3}</td></tr><tr><td>هامش الربح</td><td class=\"n\">{4}%</td></tr></tbody></table>", plain(money, t.net_sales), plain(money, t.discounts), plain(money, t.cogs), t.invoices, t.margin_percent);
-    const methods = pm ? tt("<h2>طرق الدفع</h2><table><tbody><tr><td>كاش</td><td class=\"n\">{0}</td></tr><tr><td>كي نت</td><td class=\"n\">{1}</td></tr><tr><td>آجل</td><td class=\"n\">{2}</td></tr></tbody></table>", plain(money, pm.total_cash), plain(money, pm.total_knet), plain(money, deferred)) : '';
+    const byMethod = pm ? `<h2>${tt("طرق الدفع")}</h2><table><tbody>${pmRows.map((r) => `<tr><td>${escHtml(r.label)}</td><td class="n">${plain(money, r.total)}</td></tr>`).join('')}</tbody></table>` : '';
     const prods = sold && sold.products.length ? tt("<h2>المنتجات المباعة</h2><table><thead><tr><th>المنتج</th><th class=\"n\">الكمية</th><th class=\"n\">إجمالي البيع</th><th class=\"n\">الربح</th></tr></thead><tbody>{0}</tbody><tfoot><tr><td>الإجمالي</td><td class=\"n\">{1}</td><td class=\"n\">{2}</td><td class=\"n\">{3}</td></tr></tfoot></table>", sold.products.map((r) => `<tr><td>${escHtml(r.product.name)}</td><td class="n">${r.quantity}</td><td class="n">${plain(money, r.sales)}</td><td class="n">${plain(money, r.profit)}</td></tr>`).join(''), sold.totals.quantity, plain(money, sold.totals.sales), plain(money, sold.totals.profit)) : '';
-    const ex = exp ? tt("<h2>قائمة المصاريف</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>الطريقة</th><th class=\"n\">المبلغ</th></tr></thead><tbody>{0}</tbody><tfoot><tr><td colspan=\"4\">الإجمالي</td><td class=\"n\">{1}</td></tr></tfoot></table>", exp.data.map((e) => `<tr><td class="n">${e.expense_date}</td><td>${escHtml(e.title)}</td><td>${escHtml(exp.summary.categories[e.category] ?? e.category)}</td><td>${METHOD[e.method] ?? e.method}</td><td class="n">${plain(money, e.amount)}</td></tr>`).join(''), plain(money, exp.summary.total)) : '';
-    printHtml(a4Report(tt("تقرير الأرباح والمصاريف"), tt("{0} · {1} · من {2} إلى {3}", branchName, who, from, to), cards + sales + methods + prods + ex));
+    const ex = exp ? tt("<h2>قائمة المصاريف</h2><table><thead><tr><th>التاريخ</th><th>البيان</th><th>التصنيف</th><th>الطريقة</th><th class=\"n\">المبلغ</th></tr></thead><tbody>{0}</tbody><tfoot><tr><td colspan=\"4\">الإجمالي</td><td class=\"n\">{1}</td></tr></tfoot></table>", exp.data.map((e) => `<tr><td class="n">${e.expense_date}</td><td>${escHtml(e.title)}</td><td>${escHtml(exp.summary.categories[e.category] ?? e.category)}</td><td>${escHtml(methodLabel(e.method))}</td><td class="n">${plain(money, e.amount)}</td></tr>`).join(''), plain(money, exp.summary.total)) : '';
+    printHtml(a4Report(tt("تقرير الأرباح والمصاريف"), tt("{0} · {1} · من {2} إلى {3}", branchName, who, from, to), cards + sales + byMethod + prods + ex));
   }
 
   return (
@@ -270,14 +276,14 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
             <>
               <h3 className="pbox__title">{tt("مقارنة طرق الدفع")}</h3>
               <ul className="rbars">
-                {([[tt("كاش"), pm.total_cash, 'cash'], [tt("كي نت"), pm.total_knet, 'knet'], [tt("آجل"), deferred, 'credit']] as const).map(([l, v, k]) => (
-                  <li key={k}>
-                    <div className="rbars__head"><b>{l}</b><span>{pmTotal ? ((v / pmTotal) * 100).toFixed(0) : 0}%</span><b>{money.format(v)}</b></div>
-                    <div className={`rbars__track rbars__track--${k}`}><span style={{ width: `${pmTotal ? (v / pmTotal) * 100 : 0}%` }} /></div>
+                {pmRows.map((r) => (
+                  <li key={r.key}>
+                    <div className="rbars__head"><b>{r.label}</b><span>{share(r.total).toFixed(0)}%</span><b>{money.format(r.total)}</b></div>
+                    <div className={`rbars__track rbars__track--${r.key}`}><span style={{ width: `${share(r.total)}%` }} /></div>
                   </li>
                 ))}
               </ul>
-              <small className="muted">{tt("الكاش والكي نت يشملان تحصيلات الذمم. المتبقي آجل حالياً:")} {money.format(pm.deferred_still_due)}</small>
+              <small className="muted">{tt("المبالغ تشمل تحصيلات الذمم. المتبقي آجل حالياً:")} {money.format(pm.deferred_still_due)}</small>
             </>
           )}
         </section>
@@ -295,7 +301,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
               <ul className="elist">
                 {exp.data.map((e) => (
                   <li key={e.id} className="eitem">
-                    <div><b>{e.title}</b><small>{exp.summary.categories[e.category] ?? e.category} · {METHOD[e.method] ?? e.method} · {e.branch?.name}{e.user ? ` · ${e.user.name}` : ''} · <span dir="ltr">{e.expense_date}</span></small>{e.notes && <small>{e.notes}</small>}</div>
+                    <div><b>{e.title}</b><small>{exp.summary.categories[e.category] ?? e.category} · {methodLabel(e.method)} · {e.branch?.name}{e.user ? ` · ${e.user.name}` : ''} · <span dir="ltr">{e.expense_date}</span></small>{e.notes && <small>{e.notes}</small>}</div>
                     <b className="due">{money.format(e.amount)}</b>
                     {e.has_attachment && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReceipt(e)} aria-label={tt("إيصال {0}", e.title)}>{tt("📎 الإيصال")}</button>}
                     {can('expenses.manage') && <button type="button" className="btn btn--secondary btn--sm" onClick={() => remove(e)} aria-label={tt("حذف {0}", e.title)}>{tt("حذف")}</button>}
@@ -366,7 +372,7 @@ function ExpenseDialog({ categories, branchId, onClose, onSaved }: { categories:
             {errors.branch_id && <span className="field__error">{errors.branch_id}</span>}</div>
         </div>
         <div className="field"><span className="field__label">{tt("طريقة الدفع")}</span>
-          <div className="seg" role="radiogroup">{Object.entries(METHOD).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={f.method === k} className="seg__btn" onClick={() => set('method')(k)}>{l}</button>)}</div></div>
+          <MethodPicker methods={PAYOUT_METHODS} value={f.method as PayoutMethod} onChange={set('method')} /></div>
         <TextField id="e_notes" label={tt("ملاحظات")} value={f.notes} onChange={set('notes')} optional />
         <div className="field"><span className="field__label">{tt("صورة الإيصال / الفاتورة")} <span className="field__opt">{tt("(اختياري)")}</span></span>
           <div className="mfield">

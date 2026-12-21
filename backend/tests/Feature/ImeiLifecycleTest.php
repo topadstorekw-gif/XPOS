@@ -126,7 +126,7 @@ class ImeiLifecycleTest extends TestCase
 
     public function test_statuses_and_lineage(): void
     {
-        $this->getJson('/api/v1/imeis/statuses')->assertOk()->assertJsonCount(7, 'data')
+        $this->getJson('/api/v1/imeis/statuses')->assertOk()->assertJsonCount(8, 'data')
             ->assertJsonPath('data.0.key', 'in_stock');
 
         $t = $this->postJson('/api/v1/transfers', ['from_branch_id' => $this->main->id, 'to_branch_id' => $this->mall->id,

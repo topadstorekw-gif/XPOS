@@ -1,4 +1,5 @@
 import { request, requestEnvelope, requestHtml } from './client';
+import type { PaymentMethod } from '../lib/paymentMethods';
 import type { Page } from '../types/sales';
 import type { RepairCounts, RepairMeta, RepairQuote, RepairReport, RepairRow, RepairStatus, RepairTicket, ScrapRow, ScrapStatus } from '../types/repairs';
 
@@ -23,7 +24,7 @@ export const repairsApi = {
   update: (id: number, body: Record<string, unknown> | FormData) => request<RepairTicket>(`/repairs/${id}`, body instanceof FormData ? { method: 'POST', body } : { method: 'PUT', body }),
   status: (id: number, status: RepairStatus, note?: string) => request<RepairTicket>(`/repairs/${id}/status`, { method: 'POST', body: { status, note } }),
   quote: (id: number, lang?: 'ar' | 'en') => request<RepairQuote>(`/repairs/${id}/quote`, { method: 'POST', body: { lang } }),
-  deposit: (id: number, amount: number, method: 'cash' | 'knet') => request<RepairTicket>(`/repairs/${id}/deposit`, { method: 'POST', body: { amount, method } }),
+  deposit: (id: number, amount: number, method: PaymentMethod, reference?: string) => request<RepairTicket>(`/repairs/${id}/deposit`, { method: 'POST', body: { amount, method, reference } }),
   addPart: (id: number, body: { product_id: number; quantity: number; unit_price?: number; override_token?: string }) =>
     request<RepairTicket>(`/repairs/${id}/parts`, { method: 'POST', body }),
   updatePart: (id: number, partId: number, unit_price: number, override_token?: string) =>
@@ -35,7 +36,7 @@ export const repairsApi = {
     return { data: e.data, meta: e.meta as Page<ScrapRow>['meta'] };
   },
   decideScrap: (scrapId: number, approve: boolean, notes?: string) => request<{ id: number; status: ScrapStatus }>(`/repairs/scraps/${scrapId}/decide`, { method: 'POST', body: { approve, notes } }),
-  deliver: (id: number, body: { payments: { method: 'cash' | 'knet'; amount: number }[]; warranty_days: number | null; warranty_terms?: string; notes?: string }, idempotencyKey: string) =>
+  deliver: (id: number, body: { payments: { method: PaymentMethod; amount: number; reference?: string }[]; warranty_days: number | null; warranty_terms?: string; notes?: string }, idempotencyKey: string) =>
     request<RepairTicket>(`/repairs/${id}/deliver`, { method: 'POST', body, idempotencyKey }),
   cancel: (id: number, reason: string, refund_deposit: boolean) => request<RepairTicket>(`/repairs/${id}/cancel`, { method: 'POST', body: { reason, refund_deposit } }),
   print: (id: number) => requestHtml(`/repairs/${id}/print`),

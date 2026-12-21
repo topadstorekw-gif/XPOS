@@ -1,5 +1,6 @@
 import { request, requestBlob, requestEnvelope } from './client';
 import { qs } from './admin';
+import type { PaymentMethod } from '../lib/paymentMethods';
 import type { Page } from '../types/sales';
 import type {
   MediaPublish,
@@ -40,7 +41,7 @@ export const shiftsApi = {
 export const appOrdersApi = {
   list: (f: { status?: string; search?: string }, p = 1) =>
     page<AppOrderRow, { counts: Record<'pending' | 'accepted' | 'rejected', number> }>('/app-orders' + qs({ ...f, page: p, per_page: 20 })),
-  accept: (id: number, payments: { method: 'cash' | 'knet'; amount: number }[]) => request<AppOrderRow>(`/app-orders/${id}/accept`, { method: 'POST', body: { payments } }),
+  accept: (id: number, payments: { method: PaymentMethod; amount: number; reference?: string }[]) => request<AppOrderRow>(`/app-orders/${id}/accept`, { method: 'POST', body: { payments } }),
   reject: (id: number, reason: string) => request<AppOrderRow>(`/app-orders/${id}/reject`, { method: 'POST', body: { reason } }),
 };
 

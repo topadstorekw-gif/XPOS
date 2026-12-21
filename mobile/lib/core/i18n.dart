@@ -64,6 +64,8 @@ const enTexts = <String, String>{
   'المبيعات': 'Sales',
   'المنتجات والمخزون': 'Products and stock',
   'قسم المستعمل': 'Used devices',
+  'الجرد': 'Stocktake',
+  'مفقود في الجرد': 'Lost in stocktake',
   'قسم الصيانة': 'Repairs',
   'قطع الغيار': 'Spare parts',
   'العملاء': 'Customers',
