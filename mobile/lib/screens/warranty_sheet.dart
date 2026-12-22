@@ -12,8 +12,7 @@ class WarrantySheet extends StatelessWidget {
   static Future<void> show(BuildContext context, String imei) => showModalBottomSheet(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(14))),
+        constraints: const BoxConstraints(maxWidth: 560),
         builder: (_) => WarrantySheet(imei),
       );
 
@@ -32,7 +31,7 @@ class WarrantySheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
           child: FutureBuilder(
             future: Api.get('/warranty/${Uri.encodeComponent(imei)}'),
             builder: (context, snap) {
@@ -44,7 +43,7 @@ class WarrantySheet extends StatelessWidget {
                   height: 160,
                   child: Center(
                     child: Text('$imei\n${snap.error}',
-                        textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 );
               }
@@ -63,9 +62,8 @@ class WarrantySheet extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: active ? const Color(0xFFF0FFF4) : const Color(0xFFFFF4F4),
-                    border: Border.all(color: active ? XTheme.ok : XTheme.danger, width: 2),
-                    borderRadius: BorderRadius.circular(8),
+                    color: active ? context.x.successBg : context.x.dangerBg,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     w['has'] != true
@@ -74,24 +72,23 @@ class WarrantySheet extends StatelessWidget {
                             ? tr('الكفالة سارية · باقي {0} يوم', [w['days_left']])
                             : tr('الكفالة منتهية أو غير مفعّلة'),
                     textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: active ? XTheme.ok : XTheme.danger),
+                    style: XTheme.display(17, color: active ? context.x.success : context.x.danger),
                   ),
                 ),
                 const SizedBox(height: 12),
                 for (final (k, v) in rows)
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFD5D9D9)))),
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: context.x.border, width: 1.5))),
                     child: Row(children: [
-                      SizedBox(width: 110, child: Text(k, style: const TextStyle(color: Color(0xFF565959)))),
-                      Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w700))),
+                      SizedBox(width: 110, child: Text(k, style: TextStyle(color: context.x.text2))),
+                      Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w600))),
                     ]),
                   ),
                 if ((d['returns'] as List?)?.isNotEmpty ?? false) ...[
                   const SizedBox(height: 10),
                   Text(tr('مرتجعات سابقة: {0}', [(d['returns'] as List).length]),
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                 ],
               ]);
             },

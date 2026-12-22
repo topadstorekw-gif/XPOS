@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 interface Line {
   key: string; product_id: number; name: string;
@@ -155,7 +156,7 @@ export function EditSaleDialog({ sale, money, onDone, onClose }: { sale: SaleRow
                 ))}
               </ul>
             )}
-            <button type="button" className="btn btn--secondary btn--sm" onClick={addPay}>{tt("+ إضافة دفعة")}</button>
+            <button type="button" className="btn btn--secondary btn--sm" onClick={addPay}><Icon name="plus" size={18} />{tt("إضافة دفعة")}</button>
           </div>
           {errors.payments && <span className="field__error">{errors.payments}</span>}
           <dl className="totals">

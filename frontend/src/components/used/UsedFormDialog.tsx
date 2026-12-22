@@ -11,6 +11,7 @@ import { Dialog } from '../ui/Dialog';
 import { MediaButton } from '../media/MediaButton';
 import type { MediaPick } from '../../types/media';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 const SOURCES = [tt("عميل (زبون)"), tt("محل آخر"), tt("أونلاين"), tt("تبديل جهاز")];
 const MAX_PHOTOS = 6;
@@ -92,10 +93,10 @@ export function UsedFormDialog({ money, cashOpen, onSaved, onClose }: { money: M
           <h3>{tt("صور الجهاز")}</h3>
           <div className="uform__photos">
             {library.map((m, i) => (
-              <figure key={`m${m.id}`}><img src={m.url ?? ''} alt={tt("صورة {0}", i + 1)} /><button type="button" aria-label={tt("حذف الصورة")} onClick={() => setLibrary((l) => l.filter((x) => x.id !== m.id))}>✕</button></figure>
+              <figure key={`m${m.id}`}><img src={m.url ?? ''} alt={tt("صورة {0}", i + 1)} /><button type="button" aria-label={tt("حذف الصورة")} onClick={() => setLibrary((l) => l.filter((x) => x.id !== m.id))}><Icon name="x" size={18} /></button></figure>
             ))}
             {previews.map((u, i) => (
-              <figure key={u}><img src={u} alt={tt("صورة {0}", library.length + i + 1)} /><button type="button" aria-label={tt("حذف الصورة")} onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}>✕</button></figure>
+              <figure key={u}><img src={u} alt={tt("صورة {0}", library.length + i + 1)} /><button type="button" aria-label={tt("حذف الصورة")} onClick={() => setPhotos((p) => p.filter((_, j) => j !== i))}><Icon name="x" size={18} /></button></figure>
             ))}
             {room > 0 && (
               <label className="uform__add" aria-label={tt("إضافة صورة من الجهاز")}>＋

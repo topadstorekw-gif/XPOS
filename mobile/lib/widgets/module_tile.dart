@@ -1,63 +1,59 @@
 import 'package:flutter/material.dart';
 
+import '../core/i18n.dart';
 import '../core/modules.dart';
 import '../core/theme.dart';
-import '../core/i18n.dart';
 
-/// Icon tile with a solid border and a coloured icon square.
+/// The drawn picture of a module (assets/icons). The management family has a lighter plate for dark pages.
+class ModuleIcon extends StatelessWidget {
+  final String icon;
+  final double size;
+  const ModuleIcon(this.icon, {super.key, this.size = 46});
+
+  static const _admin = {'reports', 'users', 'audit', 'settings', 'license', 'bell'};
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+      'assets/icons/$icon${context.isDark && _admin.contains(icon) ? '-dark' : ''}.png',
+      width: size,
+      height: size,
+      excludeFromSemantics: true);
+}
+
+/// Picture + name (two lines at most).
 class ModuleTile extends StatelessWidget {
   final AppModule module;
   final int? badge;
-  final bool large;
+  final double iconSize;
   final VoidCallback? onTap;
 
-  const ModuleTile({super.key, required this.module, this.badge, this.large = false, this.onTap});
+  const ModuleTile({super.key, required this.module, this.badge, this.iconSize = 62, this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    final iconBox = large ? 64.0 : 54.0;
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: XTheme.side(XTheme.strong, 2)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Stack(children: [
-          // Icon + name centred both ways; long names take 2 lines without growing the tile.
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    width: iconBox,
-                    height: iconBox,
-                    decoration: BoxDecoration(
-                      color: module.color,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: XTheme.ink, width: 2),
-                    ),
-                    child: Icon(module.icon, color: Colors.white, size: iconBox * .58),
-                  ),
-                  SizedBox(height: large ? 12 : 10),
-                  Text(
-                    tr(module.label),
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: large ? 16 : 14, height: 1.25),
-                  ),
-                ],
+  Widget build(BuildContext context) => Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Stack(clipBehavior: Clip.none, children: [
+                ModuleIcon(module.icon, size: iconSize),
+                if (badge != null && badge! > 0) PositionedDirectional(top: -5, end: -7, child: CountBadge(badge!)),
+              ]),
+              const SizedBox(height: 7),
+              Text(
+                tr(module.label),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, height: 1.3),
               ),
-            ),
+            ]),
           ),
-          if (badge != null && badge! > 0) PositionedDirectional(top: 6, start: 6, child: CountBadge(badge!)),
-        ]),
-      ),
-    );
-  }
+        ),
+      );
 }
 
 class CountBadge extends StatelessWidget {
@@ -65,66 +61,78 @@ class CountBadge extends StatelessWidget {
   const CountBadge(this.count, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          color: XTheme.danger,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white, width: 1.5),
-        ),
-        child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+        constraints: const BoxConstraints(minWidth: 21),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: XColors.orange, borderRadius: BorderRadius.circular(20)),
+        child: Text(count > 99 ? '99+' : '$count',
+            style: const TextStyle(color: XColors.onOrange, fontSize: 12, fontWeight: FontWeight.w700, height: 1.35)),
       );
 }
 
-/// Column count that fits [width] and leaves the fewest empty slots in the last row
-/// (ties go to more columns). Same rule as the web launcher (balancedGrid.ts).
-int balancedColumns(double width, int count, double minTile, double maxTile, double gap) {
-  if (count <= 0 || width <= 0) return 1;
-  final maxCols = ((width + gap) / (minTile + gap)).floor().clamp(1, count);
-  final minCols = ((width + gap) / (maxTile + gap)).ceil().clamp(1, maxCols);
-  var best = maxCols;
-  var bestEmpty = 1 << 30;
-  for (var c = maxCols; c >= minCols; c--) {
-    final rem = count % c;
-    final empty = rem == 0 ? 0 : c - rem;
-    if (empty < bestEmpty) {
-      best = c;
-      bestEmpty = empty;
-    }
-  }
-  return best;
-}
-
-/// Balanced grid: equal-height tiles, columns picked for the visible module count,
-/// and a short last row is centred instead of leaving a hole on one side.
-class ModuleGrid extends StatelessWidget {
+/// The modules of this user, one card per group: 4 in a row on phones; two cards beside each other on tablets.
+class ModuleGroups extends StatelessWidget {
   final List<AppModule> items;
   final Map<String, int> badges;
-  final bool large;
   final void Function(AppModule)? onOpen;
 
-  const ModuleGrid({super.key, required this.items, this.badges = const {}, this.large = false, this.onOpen});
-
-  static const gap = 10.0;
+  const ModuleGroups({super.key, required this.items, this.badges = const {}, this.onOpen});
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, c) {
-          final cols = balancedColumns(c.maxWidth, items.length, large ? 150 : 104, large ? 220 : 168, gap);
-          final w = (c.maxWidth - gap * (cols - 1)) / cols;
-          final h = large ? 150.0 : 128.0;
-          return Wrap(
-            alignment: WrapAlignment.center,
-            spacing: gap,
-            runSpacing: gap,
-            children: [
-              for (final m in items)
-                SizedBox(
-                  width: w,
-                  height: h,
-                  child: ModuleTile(module: m, badge: badges[m.id], large: large, onTap: () => onOpen?.call(m)),
-                ),
-            ],
-          );
-        },
-      );
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final wide = c.maxWidth >= 720;
+        final w = wide ? (c.maxWidth - 14) / 2 : c.maxWidth;
+        final groups = [
+          for (final g in ModuleGroup.values)
+            if (items.any((m) => m.group == g)) _group(context, g, w - 19)
+        ];
+        if (!wide) {
+          return Column(children: [
+            for (final g in groups) Padding(padding: const EdgeInsets.only(bottom: 14), child: g),
+          ]);
+        }
+        return Column(children: [
+          for (var i = 0; i < groups.length; i += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: groups[i]),
+                  const SizedBox(width: 14),
+                  Expanded(child: i + 1 < groups.length ? groups[i + 1] : const SizedBox()),
+                ]),
+              ),
+            ),
+        ]);
+      });
+
+  Widget _group(BuildContext context, ModuleGroup g, double inner) {
+    final tile = (inner / 4).clamp(0.0, 116.0);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+      decoration: BoxDecoration(
+        color: context.x.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: context.x.border, width: 1.5),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          child: Text(tr(g.label), style: XTheme.display(17, color: context.x.text)),
+        ),
+        Wrap(runSpacing: 8, children: [
+          for (final m in items.where((m) => m.group == g))
+            SizedBox(
+              width: tile,
+              child: ModuleTile(
+                  module: m,
+                  badge: badges[m.id],
+                  iconSize: (tile * .72).clamp(50.0, 68.0),
+                  onTap: () => onOpen?.call(m)),
+            ),
+        ]),
+      ]),
+    );
+  }
 }

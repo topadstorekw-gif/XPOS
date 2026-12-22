@@ -103,6 +103,7 @@ $bindings = [
     'app/Services/AppOrderService.php' => ['sales', ['create', 'accept', 'reject']],
     'app/Http/Controllers/Api/V1/AppOrderController.php' => ['sales', ['index', 'store', 'accept', 'reject']],
     'app/Services/NotificationService.php' => ['reports', ['feed']],
+    'app/Services/HomeService.php' => ['reports', ['summary']],
     'app/Http/Controllers/Api/V1/AuditLogController.php' => ['settings', ['index', 'actions']],
     'app/Http/Controllers/Api/V1/SettingsController.php' => ['settings', ['show', 'update']],
     'app/Services/BackupService.php' => ['settings', ['create', 'path', 'restore']],

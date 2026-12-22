@@ -7,6 +7,7 @@ import { Alert } from '../ui/Alert';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 interface Line { product: CatalogProduct; qty: string; available: { id: number; imei: string }[]; picked: string[] }
 
@@ -97,7 +98,7 @@ export function TransferDialog({ branches, fromId, onDone, onClose }: { branches
               <li key={l.product.id} className="pline">
                 <div className="pline__head">
                   <div><b>{l.product.name}</b><small>{tt("المتوفر في المرسل:")} {l.product.quantity}</small></div>
-                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x !== l))}>{tt("✕ حذف")}</button>
+                  <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x !== l))}><Icon name="trash" size={18} />{tt("حذف")}</button>
                 </div>
                 {l.product.tracks_imei ? (
                   <fieldset className="pset">

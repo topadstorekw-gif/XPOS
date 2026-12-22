@@ -97,7 +97,7 @@ async function main() {
 
   await pd.goto(WEB + '/apps');
   await pd.waitForSelector('a.tile');
-  const pages = [{ id: 'apps', title: 'شاشة التطبيقات', route: '/apps' }].concat(
+  const pages = [{ id: 'apps', title: 'الرئيسية', route: '/apps' }].concat(
     await pd.$$eval('a.tile', (as) => as.map((a) => ({ route: new URL(a.href).pathname, title: a.textContent.trim() }))
       .map((t) => ({ ...t, id: t.route.replace(/^\//, '') })).filter((t) => t.id !== 'license-admin')),
   );

@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { WarrantyLookup } from '../components/warranty/WarrantyLookup';
 import { tt } from '../i18n';
 
@@ -7,9 +6,9 @@ import { tt } from '../i18n';
 export function WarrantyPage() {
   return (
     <div className="app">
-      <AppHeader title={tt("استعلام الضمان")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("استعلام الضمان")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
-        <WarrantyLookup />
+        <WarrantyLookup hint />
       </main>
     </div>
   );

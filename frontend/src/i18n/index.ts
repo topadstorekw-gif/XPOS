@@ -10,6 +10,7 @@
  * date format switches at once. scripts/i18n.mjs lists every key (ar.json) and fails on a key
  * missing from en.json.
  */
+import { tellApp } from '../lib/native';
 import en from './en.json';
 
 export type Lang = 'ar' | 'en';
@@ -54,6 +55,7 @@ export function tt(key: string, ...args: (string | number | null | undefined)[])
 /** Switch language: saved in localStorage + cookie + the URL, then a reload so everything follows. */
 export function setLang(l: Lang): void {
   persist(l);
+  tellApp('lang', l);
   const u = new URL(window.location.href);
   if (l === 'ar') u.searchParams.delete('lang'); else u.searchParams.set('lang', l);
   window.location.replace(u.toString());

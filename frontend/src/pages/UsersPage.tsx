@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { branchesApi, usersApi } from '../api/admin';
 import { can } from '../auth/RequireAuth';
@@ -7,13 +6,14 @@ import { getSession } from '../auth/session';
 import { PermissionMatrix } from '../components/admin/PermissionMatrix';
 import { StatusBadge, Toggle } from '../components/admin/Toggle';
 import { UserFormDialog } from '../components/admin/UserFormDialog';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import type { BranchRow, PermissionDef, RoleRow, UserDetail, UserRow } from '../types/admin';
 import type { Page } from '../types/sales';
 import { tt, listSep } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const fmtDT = (s: string | null) => (s ? new Date(s).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : tt("لم يدخل بعد"));
 
@@ -71,7 +71,7 @@ export function UsersPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("المستخدمون والصلاحيات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("المستخدمون والصلاحيات")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         {canManage && (
           <nav className="ptabs" role="tablist">
@@ -93,7 +93,7 @@ export function UsersPage() {
               <select className="input ufilter" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={tt("الحالة")}>
                 <option value="">{tt("الكل")}</option><option value="active">{tt("مفعّل")}</option><option value="inactive">{tt("معطّل")}</option>
               </select>
-              {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}>{tt("+ مستخدم جديد")}</button>}
+              {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}><Icon name="plus" size={18} />{tt("مستخدم جديد")}</button>}
             </div>
             {!data ? <p className="preview__loading">{tt("جارٍ التحميل…")}</p> : !data.data.length ? <p className="slist__empty">{tt("لا يوجد مستخدمون.")}</p> : (
               <>

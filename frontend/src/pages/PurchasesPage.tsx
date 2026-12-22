@@ -4,13 +4,14 @@ import type { ApiError } from '../api/client';
 import { purchasesApi } from '../api/suppliers';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { PurchaseBadge } from '../components/suppliers/PurchaseBadge';
 import { PurchaseDetailDialog } from '../components/suppliers/PurchaseDetailDialog';
 import { Alert } from '../components/ui/Alert';
 import type { Page } from '../types/sales';
 import type { PurchaseRow } from '../types/suppliers';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const TABS: [string, string][] = [['', tt("الكل")], ['paid', tt("مدفوعة")], ['partial', tt("جزئي")], ['credit', tt("آجلة")], ['cancelled', tt("ملغاة")]];
 
@@ -42,7 +43,7 @@ export function PurchasesPage() {
   const rows = data?.data ?? [];
   return (
     <div className="app">
-      <AppHeader title={tt("المشتريات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("المشتريات")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <div className="cust__top">
           <label className="cust__search">
@@ -50,7 +51,7 @@ export function PurchasesPage() {
             <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث برقم الفاتورة، رقم فاتورة المورد أو IMEI")} autoComplete="off" />
           </label>
           {can('suppliers.view') && <Link className="btn btn--secondary cust__add" to="/suppliers">{tt("الموردين")}</Link>}
-          {can('purchases.create') && <Link className="btn btn--primary cust__add" to="/purchases/new">{tt("+ فاتورة مشتريات")}</Link>}
+          {can('purchases.create') && <Link className="btn btn--primary cust__add" to="/purchases/new"><Icon name="plus" size={18} />{tt("فاتورة مشتريات")}</Link>}
         </div>
         {created && <Alert tone="success">{tt("تم حفظ واعتماد الفاتورة")} {created}{tt(": أُضيف المخزون وحُدّث متوسط التكلفة ورصيد المورد.")}</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
@@ -70,7 +71,7 @@ export function PurchasesPage() {
                 <tbody>
                   {rows.map((p) => (
                     <tr key={p.id} className={`is-click${p.status === 'cancelled' ? ' is-voided' : ''}`} onClick={() => setOpen(p.id)}>
-                      <td className="mono" dir="ltr">{p.number}{p.has_attachment && <small>📎</small>}</td>
+                      <td className="mono" dir="ltr">{p.number}{p.has_attachment && <small><Icon name="attach" size={15} /></small>}</td>
                       <td>{p.supplier ? <Link to={`/suppliers/${p.supplier.id}`} onClick={(e) => e.stopPropagation()}>{p.supplier.name}</Link> : '—'}</td>
                       <td className="mono" dir="ltr">{p.invoice_date}</td>
                       <td className="mono" dir="ltr">{p.due_date ?? '—'}</td>

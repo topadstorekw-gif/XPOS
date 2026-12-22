@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { appOrdersApi } from '../api/ops';
 import { useMoney } from '../auth/company';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
@@ -28,12 +27,12 @@ export function AppOrdersPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("طلبات التطبيق")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("طلبات التطبيق")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <nav className="stabs" role="tablist">
           {(Object.keys(LABEL) as Status[]).map((s) => (
             <button key={s} type="button" role="tab" className="stab" aria-selected={status === s} onClick={() => setStatus(s)}>
-              {LABEL[s]} <span className="pill">{res?.extra.counts[s] ?? 0}</span>
+              {LABEL[s]} <span className="stab__count">{res?.extra.counts[s] ?? 0}</span>
             </button>
           ))}
         </nav>

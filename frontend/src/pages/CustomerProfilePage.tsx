@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { customersApi } from '../api/customers';
 import { useMoney, type Money } from '../auth/company';
@@ -7,7 +7,7 @@ import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
 import { CollectDialog } from '../components/customers/CollectDialog';
 import { CustomerFormDialog } from '../components/customers/CustomerFormDialog';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { InvoicePreviewDialog } from '../components/sales/InvoicePreviewDialog';
 import { SOURCE_LABELS, StatusBadge } from '../components/sales/StatusBadge';
 import { WhatsappDialog } from '../components/sales/WhatsappDialog';
@@ -53,7 +53,7 @@ export function CustomerProfilePage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("ملف العميل")} back={<Link to="/customers" className="appbar__back" aria-label={tt("رجوع للعملاء")}>→</Link>} />
+      <AppHeader title={tt("ملف العميل")} back={<BackLink to="/customers" label={tt("رجوع للعملاء")} />} />
       <main className="sales">
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}

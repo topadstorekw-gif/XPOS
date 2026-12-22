@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { licenseAdminApi } from '../api/admin';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
@@ -12,6 +11,7 @@ import type { LicenseAudit, LicenseOverview, LicenseRow, LicenseStatus } from '.
 import type { Page } from '../types/sales';
 import { isoDate } from '../utils/print';
 import { tt, arrow } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const STATUS: Record<LicenseStatus, [string, string]> = { active: [tt("نشط"), 'badge--paid'], expired: [tt("منتهي"), 'badge--partial'], suspended: [tt("موقوف"), 'badge--unpaid'] };
 const PLAN: Record<string, string> = { subscription: tt("اشتراك"), lifetime: tt("دفعة واحدة") };
@@ -48,7 +48,7 @@ export function LicenseAdminPage() {
   const inst = ov?.installation;
   return (
     <div className="app">
-      <AppHeader title={tt("لوحة التراخيص والتحكم المركزي")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("لوحة التراخيص والتحكم المركزي")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         {notice && <Alert tone="success">{notice}</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
@@ -81,7 +81,7 @@ export function LicenseAdminPage() {
             <div className="cust__top">
               <label className="cust__search"><span className="visually-hidden">{tt("بحث")}</span>
                 <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث باسم العميل، المفتاح أو النطاق")} /></label>
-              <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}>{tt("+ ترخيص جديد")}</button>
+              <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}><Icon name="plus" size={18} />{tt("ترخيص جديد")}</button>
             </div>
             {!data ? <p className="preview__loading">{tt("جارٍ التحميل…")}</p> : !data.data.length ? <p className="slist__empty">{tt("لا توجد تراخيص.")}</p> : (
               <ul className="lgrid">
@@ -106,7 +106,7 @@ export function LicenseAdminPage() {
                     <div className="sact">
                       {l.status === 'active'
                         ? <button type="button" className="btn btn--danger btn--sm" onClick={() => setKill(l)}>{tt("⏻ إيقاف فوري")}</button>
-                        : <button type="button" className="btn btn--primary btn--sm" onClick={() => run(licenseAdminApi.setStatus(l.id, true), tt("تمت استعادة تشغيل ترخيص {0}", l.customer_name))}>{tt("▶ استعادة التشغيل")}</button>}
+                        : <button type="button" className="btn btn--primary btn--sm" onClick={() => run(licenseAdminApi.setStatus(l.id, true), tt("تمت استعادة تشغيل ترخيص {0}", l.customer_name))}><Icon name="refresh" size={18} />{tt("استعادة التشغيل")}</button>}
                       <button type="button" className="btn btn--secondary btn--sm" onClick={() => setRenew(l)}>{tt("تجديد")}</button>
                       <button type="button" className="btn btn--secondary btn--sm" onClick={() => setEdit(l)}>{tt("تعديل")}</button>
                       <button type="button" className="btn btn--secondary btn--sm" onClick={() => setRegen(l)}>{tt("إعادة توليد المفتاح")}</button>

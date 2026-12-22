@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { branchesApi } from '../api/admin';
 import type { ApiError } from '../api/client';
 import { posApi } from '../api/pos';
@@ -7,7 +6,7 @@ import { usedApi } from '../api/used';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { ImeiLabelButton } from '../components/products/ImeiLabelButton';
 import { Alert } from '../components/ui/Alert';
 import { UsedEditDialog } from '../components/used/UsedEditDialog';
@@ -16,6 +15,8 @@ import { deviceCodesText } from '../lib/deviceCodes';
 import type { Page } from '../types/sales';
 import type { UsedCounts, UsedDevice, UsedState } from '../types/used';
 import { tt } from '../i18n';
+import { AppIcon } from '../components/ui/AppIcon';
+import { Icon } from '../components/ui/Icon';
 
 const STATES: [UsedState | '', string][] = [['', tt("الكل")], ['available', tt("متاح للبيع")], ['sold', tt("مباع")], ['returned', tt("مرتجع")]];
 const BADGE: Record<UsedState, [string, string]> = { available: [tt("متاح للبيع"), 'badge--avail'], sold: [tt("مباع"), 'badge--sold'], returned: [tt("مرتجع"), 'badge--ret'] };
@@ -70,7 +71,7 @@ export function UsedPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("قسم المستعمل")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("قسم المستعمل")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales used">
         <div className="used__bar">
           <input className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} dir="auto"
@@ -81,7 +82,7 @@ export function UsedPage() {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           )}
-          {can('used.create') && <button type="button" className="btn btn--primary" onClick={openAdd}>{tt("＋ إضافة شراء مستعمل")}</button>}
+          {can('used.create') && <button type="button" className="btn btn--primary" onClick={openAdd}><Icon name="plus" size={18} />{tt("إضافة شراء مستعمل")}</button>}
         </div>
         <div className="chips" role="tablist" aria-label={tt("الحالة")}>
           {STATES.map(([k, l]) => (
@@ -105,7 +106,7 @@ export function UsedPage() {
               const codes = deviceCodesText(d.imei);
               return (
                 <li key={d.id} className="ucard">
-                  <span className="ucard__img">{d.image_url ? <img src={d.image_url} alt={d.name} loading="lazy" /> : '📱'}</span>
+                  <span className="ucard__img">{d.image_url ? <img src={d.image_url} alt={d.name} loading="lazy" /> : <AppIcon id="used" size={56} />}</span>
                   <div className="ucard__body">
                     <div className="ucard__top"><b dir="auto">{d.name}</b><span className={`badge ${cls}`}>{label}</span></div>
                     {showBranch && d.branch && <div className="ucard__meta ucard__branch">{tt("الفرع: {0}", d.branch)}</div>}

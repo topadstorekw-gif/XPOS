@@ -33,48 +33,49 @@ class _LockScreen extends StatelessWidget {
   };
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: XTheme.navy.withValues(alpha: .96),
-        child: SafeArea(
-          child: Center(
+  Widget build(BuildContext context) {
+    final x = context.x;
+    return Material(
+      color: x.chrome,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
             child: Container(
-              margin: const EdgeInsets.all(20),
-              padding: const EdgeInsets.all(20),
-              constraints: const BoxConstraints(maxWidth: 420),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: XTheme.danger, width: 3),
-              ),
+              padding: const EdgeInsets.all(22),
+              constraints: const BoxConstraints(maxWidth: 440),
+              decoration: BoxDecoration(color: x.surface, borderRadius: BorderRadius.circular(20)),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.lock, size: 56, color: XTheme.danger),
-                const SizedBox(height: 10),
-                Text(tr('النظام متوقف مؤقتاً'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Text(tr(_reasons[reason] ?? 'الترخيص غير فعّال'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 12),
                 Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0FFF4),
-                    border: Border.all(color: XTheme.ok, width: 1.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(color: x.dangerBg, borderRadius: BorderRadius.circular(24)),
+                  child: Icon(Icons.lock_outline_rounded, size: 40, color: x.danger),
+                ),
+                const SizedBox(height: 14),
+                Text(tr('النظام متوقف مؤقتاً'), style: XTheme.display(21, color: x.text)),
+                const SizedBox(height: 4),
+                Text(tr(_reasons[reason] ?? 'الترخيص غير فعّال'),
+                    textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: x.danger)),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: x.successBg, borderRadius: BorderRadius.circular(14)),
                   child: Row(children: [
-                    const Icon(Icons.verified, color: XTheme.ok),
-                    const SizedBox(width: 8),
+                    Icon(Icons.verified_outlined, color: x.success),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(tr('بياناتك محفوظة بالكامل ولم يُحذف شيء. تواصل مع مزود النظام لإعادة التفعيل.'),
-                          style: const TextStyle(fontSize: 13)),
+                          style: TextStyle(fontSize: 14, color: x.success)),
                     ),
                   ]),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: onRecheck,
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(Icons.refresh_rounded),
                     label: Text(tr('إعادة فحص الترخيص')),
                   ),
                 ),
@@ -82,5 +83,7 @@ class _LockScreen extends StatelessWidget {
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

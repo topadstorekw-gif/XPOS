@@ -4,7 +4,7 @@ import { newKey, type ApiError } from '../api/client';
 import { stocktakesApi } from '../api/stocktakes';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { RepairAskDialog } from '../components/repairs/RepairAskDialog';
 import { CountPanel } from '../components/stocktake/CountPanel';
 import { fmtDT, fmtQty, scopeLabel, STOCKTAKE_STATUS } from '../components/stocktake/labels';
@@ -121,11 +121,11 @@ function OneStocktake({ id }: { id: number }) {
     try { printHtml(await stocktakesApi.print(id)); } catch (e) { setFailed((e as ApiError).message); } finally { setPrinting(false); }
   }
 
-  const back = <Link to="/stocktakes" className="appbar__back" aria-label={tt("رجوع لقائمة الجرد")}>→</Link>;
+  const back = <BackLink to="/stocktakes" label={tt("رجوع لقائمة الجرد")} />;
   if (!data) {
     return (
       <div className="app">
-        <AppHeader title={tt("الجرد")} back={back} />
+        <AppHeader tabs={false} title={tt("الجرد")} back={back} />
         <main className="sales stk">
           {error ? (
             <div className="stk__error">
@@ -149,7 +149,7 @@ function OneStocktake({ id }: { id: number }) {
 
   return (
     <div className="app">
-      <AppHeader title={tt("الجرد")} back={back} />
+      <AppHeader tabs={false} title={tt("الجرد")} back={back} />
       <main className="sales stk">
         <section className="stk__head" aria-label={tt("الجرد {0}", data.number)}>
           <div className="stk__top"><h1><bdi>{data.number}</bdi> · {scopeLabel(data)}</h1><span className={`badge ${cls}`}>{label}</span></div>

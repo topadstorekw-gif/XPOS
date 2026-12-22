@@ -6,6 +6,8 @@ export interface Money {
   currency: string;
   decimals: number;
   format: (n: number) => string;
+  /** the amount without the currency (it is written beside it) */
+  amount: (n: number) => string;
 }
 
 let cache: Promise<Money> | null = null;
@@ -13,7 +15,7 @@ let cache: Promise<Money> | null = null;
 function build(currency: string, decimals: number): Money {
   const nf = new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   // LRI … PDI isolates the amount so it never reorders inside Arabic text
-  return { currency, decimals, format: (n) => `\u2066${nf.format(n)} ${currency}\u2069` };
+  return { currency, decimals, format: (n) => `\u2066${nf.format(n)} ${currency}\u2069`, amount: (n) => nf.format(n) };
 }
 
 const fallback = build('KWD', 3);

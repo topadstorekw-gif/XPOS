@@ -4,6 +4,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../core/imei.dart';
 import '../core/theme.dart';
 import '../core/i18n.dart';
+import '../widgets/bar_button.dart';
 
 /// What the scan is for. IMEI modes accept only a valid 15-digit IMEI.
 enum ScanMode {
@@ -58,11 +59,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          title: Text(tr(widget.mode.title), style: const TextStyle(fontSize: 16)),
+        appBar: XBar(
+          title: tr(widget.mode.title),
           actions: [
-            IconButton(icon: const Icon(Icons.flash_on), onPressed: _controller.toggleTorch, tooltip: tr('الفلاش')),
-            IconButton(icon: const Icon(Icons.cameraswitch), onPressed: _controller.switchCamera, tooltip: tr('الكاميرا')),
+            BarButton(icon: Icons.flash_on_rounded, onPressed: _controller.toggleTorch, tooltip: tr('الفلاش')),
+            BarButton(icon: Icons.cameraswitch_outlined, onPressed: _controller.switchCamera, tooltip: tr('الكاميرا')),
           ],
         ),
         body: Column(children: [
@@ -81,22 +82,22 @@ class _ScannerScreenState extends State<ScannerScreen> {
                 width: 280,
                 height: 170,
                 decoration: BoxDecoration(
-                  border: Border.all(color: XTheme.orange, width: 3),
-                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: XColors.orange, width: 3),
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
             ]),
           ),
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(12),
+            color: context.x.surface,
+            padding: const EdgeInsets.all(14),
             child: SafeArea(
               top: false,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(_error!, style: const TextStyle(color: XTheme.danger, fontWeight: FontWeight.w700)),
+                    child: Text(_error!, style: TextStyle(color: context.x.danger, fontWeight: FontWeight.w600)),
                   ),
                 Row(children: [
                   Expanded(

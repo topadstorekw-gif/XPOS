@@ -9,6 +9,7 @@ import 'core/theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
+import 'widgets/logo.dart';
 import 'core/i18n.dart';
 
 void main() {
@@ -20,7 +21,8 @@ class XposApp extends StatefulWidget {
   /// Tests start directly with a session (no keychain, no network).
   final Session? initialSession;
   final bool skipStartup;
-  const XposApp({super.key, this.initialSession, this.skipStartup = false});
+  final Map<String, dynamic>? initialHome;
+  const XposApp({super.key, this.initialSession, this.initialHome, this.skipStartup = false});
 
   @override
   State<XposApp> createState() => _XposAppState();
@@ -47,7 +49,7 @@ class _XposAppState extends State<XposApp> with WidgetsBindingObserver {
 
   /// License first (423 = lock screen), then the saved session refreshed from GET /auth/me.
   Future<void> _start() async {
-    await I18n.load();
+    await Future.wait([I18n.load(), ThemeChoice.load()]);
     await Api.checkLicense();
     await MediaCache.sync(force: true); // a new release or new home images: drop the old cached ones first
     var s = await SessionStore.load();
@@ -102,28 +104,51 @@ class _XposAppState extends State<XposApp> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<String>(
-      valueListenable: I18n.current,
-      builder: (context, lang, _) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([I18n.current, ThemeChoice.current]),
+      builder: (context, _) => MaterialApp(
         navigatorKey: _nav,
         title: 'XPOS',
         debugShowCheckedModeBanner: false,
         theme: XTheme.light(),
+        darkTheme: XTheme.dark(),
+        themeMode: ThemeChoice.mode,
         locale: I18n.locale,
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => Directionality(
           textDirection: I18n.direction,
-          child: LicenseGate(onRecheck: () async => Api.checkLicense(), child: child!),
+          // large phone text is followed up to a size every screen still fits
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: LicenseGate(onRecheck: () async => Api.checkLicense(), child: child!),
+          ),
         ),
         home: !_ready
-            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+            ? const _Splash()
             : _session == null
                 ? LoginScreen(onLogin: _login)
                 : HomeScreen(
                     key: ValueKey(_session!.token),
                     session: _session!,
+                    initialHome: widget.initialHome,
                     onLogout: _logout,
                     onSessionEnded: _sessionEnded),
       ));
+}
+
+/// Same green as the iOS launch screen, until the saved session is read.
+class _Splash extends StatelessWidget {
+  const _Splash();
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        backgroundColor: Color(0xFF0B3F37),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            XLogo(size: 56),
+            SizedBox(height: 28),
+            SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
+          ]),
+        ),
+      );
 }

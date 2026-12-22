@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { notificationsApi } from '../../api/ops';
 import type { NotificationFeed } from '../../types/ops';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 const SEEN = 'xpos.notifications.seen';
 const TYPE: Record<string, string> = {
@@ -46,9 +47,7 @@ export function NotificationBell() {
   return (
     <div className="bell" ref={box}>
       <button type="button" className="appbar__btn bell__btn" aria-label={tt("الإشعارات{0}", unread ? tt(" ({0} جديد)", unread) : '')} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) load(); }}>
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10 20a2 2 0 0 0 4 0" />
-        </svg>
+        <Icon name="bell" size={22} />
         {unread > 0 && <span className="bell__count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (

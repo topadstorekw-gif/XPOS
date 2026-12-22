@@ -6,7 +6,7 @@ import { MediaPicker } from './MediaPicker';
 import { tt } from '../../i18n';
 
 /** «📁 من المجلدات» next to a field's own «من الجهاز» upload: opens the media picker, returns the chosen file(s). */
-export function MediaButton({ accept, multiple, max, onPick, label = tt("📁 من المجلدات"), className = 'btn btn--secondary btn--sm', disabled }: {
+export function MediaButton({ accept, multiple, max, onPick, label = tt("من المجلدات"), className = 'btn btn--secondary btn--sm', disabled }: {
   accept: 'image' | 'any'; multiple?: boolean; max?: number; onPick: (files: MediaPick[]) => void; label?: string; className?: string; disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);

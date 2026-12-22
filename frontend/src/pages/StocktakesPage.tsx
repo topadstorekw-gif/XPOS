@@ -5,7 +5,7 @@ import { stocktakesApi } from '../api/stocktakes';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { fmtDT, fmtQty, scopeLabel, STOCKTAKE_STATUS } from '../components/stocktake/labels';
 import { ListState } from '../components/stocktake/ListState';
 import { ProgressBar } from '../components/stocktake/ProgressBar';
@@ -13,6 +13,7 @@ import { StartDialog } from '../components/stocktake/StartDialog';
 import { usePaged } from '../components/stocktake/usePaged';
 import type { Stocktake, StocktakeStatus } from '../types/stocktake';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const TABS: [StocktakeStatus | '', string][] = [['', tt("الكل")], ...(Object.entries(STOCKTAKE_STATUS) as [StocktakeStatus, [string, string]][]).map(([k, [l]]) => [k, l] as [StocktakeStatus, string])];
 
@@ -34,7 +35,7 @@ export function StocktakesPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("الجرد")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("الجرد")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales stk">
         <div className="stk__bar">
           <p className="muted">{tt("عُدّ ما هو موجود فعلاً في الفرع، ثم يراجع المدير النتيجة ويعتمدها.")}</p>
@@ -44,7 +45,7 @@ export function StocktakesPage() {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           )}
-          {can('stocktake.count') && <button type="button" className="btn btn--primary btn--lg" onClick={() => setStarting(true)}>{tt("＋ جرد جديد")}</button>}
+          {can('stocktake.count') && <button type="button" className="btn btn--primary btn--lg" onClick={() => setStarting(true)}><Icon name="plus" size={18} />{tt("جرد جديد")}</button>}
         </div>
         <div className="chips" role="tablist" aria-label={tt("الحالة")}>
           {TABS.map(([k, l]) => (

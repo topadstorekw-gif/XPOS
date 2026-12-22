@@ -4,12 +4,13 @@ import type { ApiError } from '../api/client';
 import { suppliersApi } from '../api/suppliers';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { SupplierFormDialog } from '../components/suppliers/SupplierFormDialog';
 import { Alert } from '../components/ui/Alert';
 import type { Page } from '../types/sales';
 import type { BalanceFilter, ImeiMatch, SupplierRow, SupplierStatus, SupplierSummary } from '../types/suppliers';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const STATUS: [SupplierStatus, string, keyof SupplierSummary][] = [['', tt("الكل"), 'total'], ['active', tt("شغال"), 'active'], ['inactive', tt("موقوف"), 'inactive']];
 const BALANCE: [BalanceFilter, string, keyof SupplierSummary | null][] = [
@@ -91,7 +92,7 @@ export function SuppliersPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("الموردين")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("الموردين")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <div className="cust__top">
           <label className="cust__search">
@@ -99,8 +100,8 @@ export function SuppliersPage() {
             <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)}
               placeholder={tt("ابحث باسم المورد، الجوال/الهاتف أو رقم IMEI / Serial")} autoComplete="off" />
           </label>
-          {can('purchases.create') && <Link className="btn btn--secondary cust__add" to="/purchases/new">{tt("+ فاتورة مشتريات")}</Link>}
-          {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setAdding(true)}>{tt("+ مورد جديد")}</button>}
+          {can('purchases.create') && <Link className="btn btn--secondary cust__add" to="/purchases/new"><Icon name="plus" size={18} />{tt("فاتورة مشتريات")}</Link>}
+          {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setAdding(true)}><Icon name="plus" size={18} />{tt("مورد جديد")}</button>}
         </div>
 
         <section className="kpis" aria-label={tt("ملخص الموردين")}>
@@ -109,7 +110,7 @@ export function SuppliersPage() {
           <div className="kpi kpi--recv"><span>{tt("مطلوب منهم (لنا)")}</span><b>{summary ? money.format(summary.total_receivable) : '—'}</b></div>
         </section>
 
-        <div className="pfilters sfilters">
+        <div className="sfilters2">
           <div className="field">
             <span className="field__label">{tt("الحالة")}</span>
             <div className="seg" role="radiogroup" aria-label={tt("حالة المورد")}>

@@ -11,6 +11,7 @@ import '../core/session.dart';
 import '../core/theme.dart';
 import 'scanner_screen.dart';
 import '../core/i18n.dart';
+import '../widgets/bar_button.dart';
 
 /// A module page of the system (same pages, data and permissions as the web app),
 /// opened with the app's session. The camera button types the scanned code into the page.
@@ -57,12 +58,11 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     super.initState();
     final target = widget.path ?? widget.module.route ?? '/apps';
     // a new URL each time, so the WebView never serves an old copy of the web app after a system update
-    // lang= : the page opens (and stays) in the app's language
+    // lang= and theme= : the page opens in the app's language and look
     final fresh =
-        '$target${target.contains('?') ? '&' : '?'}app=${DateTime.now().millisecondsSinceEpoch}&lang=${I18n.lang}';
+        '$target${target.contains('?') ? '&' : '?'}app=${DateTime.now().millisecondsSinceEpoch}&lang=${I18n.lang}&theme=${ThemeChoice.current.value}';
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.white)
       // window.XposNative.postMessage(JSON) from the web app: printing (WKWebView has no window.print)
       ..addJavaScriptChannel('XposNative', onMessageReceived: (m) => _onNative(m.message))
       ..setNavigationDelegate(NavigationDelegate(
@@ -107,6 +107,13 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
     });
   }
 
+  /// Behind the page while it loads or bounces: the colour of the current look.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _web.setBackgroundColor(context.x.bg);
+  }
+
   static const _print = MethodChannel('xpos/print');
 
   /// window.XposNative.postMessage(JSON) from the web app. "print": the iOS print sheet
@@ -120,6 +127,9 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
       return;
     }
     final type = m['type'];
+    // the look or the language was changed on a page (Settings): the app follows
+    if (type == 'theme') return ThemeChoice.set('${m['value']}');
+    if (type == 'lang') return I18n.set('${m['value']}');
     if ((type != 'print' && type != 'share') || m['html'] is! String) return;
     try {
       await _print.invokeMethod(type == 'share' ? 'sharePdf' : 'printHtml', {
@@ -173,16 +183,17 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: Text(tr(widget.module.label), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        appBar: XBar(
+          title: tr(widget.module.label),
           actions: [
-            IconButton(tooltip: tr('مسح باركود / IMEI'), icon: const Icon(Icons.qr_code_scanner), onPressed: _scan),
-            IconButton(tooltip: tr('تحديث'), icon: const Icon(Icons.refresh), onPressed: () => _web.reload()),
+            BarButton(tooltip: tr('مسح باركود / IMEI'), icon: Icons.qr_code_scanner_rounded, onPressed: _scan),
+            BarButton(tooltip: tr('تحديث'), icon: Icons.refresh_rounded, onPressed: () => _web.reload()),
           ],
           bottom: _progress < 100
               ? PreferredSize(
                   preferredSize: const Size.fromHeight(3),
-                  child: LinearProgressIndicator(value: _progress / 100, minHeight: 3, color: XTheme.orange),
+                  child: LinearProgressIndicator(
+                      value: _progress / 100, minHeight: 3, color: XColors.orange, backgroundColor: context.x.chromeLine),
                 )
               : null,
         ),
@@ -191,9 +202,8 @@ class _WebModuleScreenState extends State<WebModuleScreen> {
           child: Stack(children: [
             Positioned.fill(child: WebViewWidget(controller: _web)),
             if (!_shown)
-              const Positioned.fill(
-                child:
-                    ColoredBox(color: XTheme.bg, child: Center(child: CircularProgressIndicator(color: XTheme.orange))),
+              Positioned.fill(
+                child: ColoredBox(color: context.x.bg, child: const Center(child: CircularProgressIndicator())),
               ),
           ]),
         ),

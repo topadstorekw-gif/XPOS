@@ -1,5 +1,6 @@
 import { tt } from '../../i18n';
 import type { RejectedScan, ScanQueue } from './scanQueue';
+import { Icon } from '../ui/Icon';
 
 /** Scans the server refused (out of scope, device number expected…): kept on screen so none is missed while scanning fast. */
 export function RejectedScans({ rows, queue }: { rows: RejectedScan[]; queue: ScanQueue }) {
@@ -10,7 +11,7 @@ export function RejectedScans({ rows, queue }: { rows: RejectedScan[]; queue: Sc
       <ul>
         {rows.map((r) => (
           <li key={r.key}><span><bdi className="mono">{r.code}</bdi> — {r.message}</span>
-            <button type="button" className="link-btn" aria-label={tt("إخفاء {0}", r.code)} onClick={() => queue.dismiss(r.key)}>✕</button></li>
+            <button type="button" className="link-btn" aria-label={tt("إخفاء {0}", r.code)} onClick={() => queue.dismiss(r.key)}><Icon name="x" size={18} /></button></li>
         ))}
       </ul>
     </section>

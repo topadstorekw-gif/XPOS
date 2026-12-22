@@ -1,41 +1,51 @@
-import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { authApi } from '../../api/auth';
-import { clearSession, getSession } from '../../auth/session';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { Icon } from '../ui/Icon';
+import { Logo } from '../ui/Logo';
+import { GlobalSearch } from './GlobalSearch';
 import { NotificationBell } from './NotificationBell';
-import { LangSwitch } from './LangSwitch';
+import { TabBar } from './TabBar';
+import { UserMenu } from './UserMenu';
 import { tt } from '../../i18n';
 
-/** Dark top bar (Amazon-style nav) for signed-in screens. */
-export function AppHeader({ title, back }: { title?: string; back?: ReactNode }) {
-  const navigate = useNavigate();
-  const session = getSession();
+/** Arrow back to the parent screen (points the reading way in both languages). */
+export function BackLink({ to, label }: { to: string; label: string }) {
+  return <Link to={to} className="appbar__btn appbar__back" aria-label={label}><Icon name="right" size={22} flip /></Link>;
+}
 
-  async function logout() {
-    try { await authApi.logout(); } catch { /* token may already be invalid */ }
-    clearSession();
-    navigate('/login', { replace: true });
-  }
+interface Props {
+  title?: string;
+  back?: ReactNode;
+  /** home: the search shows as a field in the bar */
+  home?: boolean;
+  /** phone tab bar; off on screens with their own bar at the bottom */
+  tabs?: boolean;
+}
 
+/** Deep-green top bar of the signed-in screens. */
+export function AppHeader({ title, back, home, tabs = true }: Props) {
+  const [search, setSearch] = useState(false);
   return (
-    <header className="appbar">
-      <div className="appbar__start">
-        {back}
-        <Link to="/apps" className="appbar__brand" aria-label={tt("XPOS — الرئيسية")}>
-          <span className="appbar__logo" aria-hidden="true">X</span>
-          <span className="appbar__name">XPOS</span>
-        </Link>
-        {title && <span className="appbar__title">{title}</span>}
-      </div>
-      <div className="appbar__end">
-        <LangSwitch />
-        <NotificationBell />
-        <div className="appbar__user">
-          <span className="appbar__user-name">{session?.user.name}</span>
-          <span className="appbar__user-meta">{session?.branch?.name ?? (session?.all_branches ? tt("كل الأفرع") : '')} · {session?.role.name}</span>
+    <>
+      <header className={`appbar${home ? ' appbar--home' : ''}`}>
+        <div className="appbar__start">
+          {back}
+          <Link to="/apps" className={`appbar__brand${title ? ' appbar__brand--small' : ''}`} aria-label={tt("XPOS — الرئيسية")}><Logo /></Link>
+          {title && <span className="appbar__title">{title}</span>}
         </div>
-        <button type="button" className="appbar__btn" onClick={logout}>{tt("خروج")}</button>
-      </div>
-    </header>
+        {home && (
+          <button type="button" className="appbar__find" onClick={() => setSearch(true)}>
+            <Icon name="search" />{tt("ابحث عن فاتورة أو منتج أو IMEI أو عميل")}
+          </button>
+        )}
+        <div className="appbar__end">
+          <button type="button" className={`appbar__btn${home ? ' appbar__btn--narrow' : ' appbar__btn--sub'}`} aria-label={tt("بحث في النظام")} onClick={() => setSearch(true)}><Icon name="search" size={21} /></button>
+          <NotificationBell />
+          <UserMenu />
+        </div>
+      </header>
+      {tabs && <TabBar />}
+      {search && <GlobalSearch onClose={() => setSearch(false)} />}
+    </>
   );
 }

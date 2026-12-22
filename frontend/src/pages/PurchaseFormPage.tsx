@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { requestEnvelope, type ApiError } from '../api/client';
 import { purchasesApi, suppliersApi } from '../api/suppliers';
 import { round, useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { MethodPicker } from '../components/pos/MethodPicker';
 import { SupplierFormDialog } from '../components/suppliers/SupplierFormDialog';
 import { Alert } from '../components/ui/Alert';
@@ -18,6 +18,7 @@ import { isoDate } from '../utils/print';
 import { MediaButton } from '../components/media/MediaButton';
 import type { MediaPick } from '../types/media';
 import { tt, listSep } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 interface Line { key: number; product: CatalogProduct; qty: string; cost: string; imeis: string; dual: boolean; imeis2: string }
 
@@ -162,7 +163,7 @@ export function PurchaseFormPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("فاتورة مشتريات جديدة")} back={<Link to="/purchases" className="appbar__back" aria-label={tt("رجوع للمشتريات")}>→</Link>} />
+      <AppHeader tabs={false} title={tt("فاتورة مشتريات جديدة")} back={<BackLink to="/purchases" label={tt("رجوع للمشتريات")} />} />
       <main className="sales">
         <form className="pform" onSubmit={submit} noValidate>
           {apiError && <Alert tone="error">{apiError}</Alert>}
@@ -177,7 +178,7 @@ export function PurchaseFormPage() {
                     <option value="">{tt("— اختر المورد —")}</option>
                     {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}{s.phone ? ` · ${s.phone}` : ''}</option>)}
                   </select>
-                  {can('suppliers.manage') && <button type="button" className="btn btn--secondary" onClick={() => setAddingSupplier(true)}>{tt("+ جديد")}</button>}
+                  {can('suppliers.manage') && <button type="button" className="btn btn--secondary" onClick={() => setAddingSupplier(true)}><Icon name="plus" size={18} />{tt("جديد")}</button>}
                 </div>
                 {errors.supplier && <span className="field__error">{errors.supplier}</span>}
               </div>
@@ -225,7 +226,7 @@ export function PurchaseFormPage() {
                     <li key={l.key} className="pline">
                       <div className="pline__head">
                         <div><b>{l.product.name}</b>{l.product.barcode && <small className="mono" dir="ltr">{l.product.barcode}</small>}</div>
-                        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={tt("حذف {0}", l.product.name)}>{tt("✕ حذف")}</button>
+                        <button type="button" className="btn btn--secondary btn--sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={tt("حذف {0}", l.product.name)}><Icon name="trash" size={18} />{tt("حذف")}</button>
                       </div>
                       <div className="pline__grid">
                         <div className="field">
@@ -310,15 +311,15 @@ export function PurchaseFormPage() {
               <div className="mfield">
                 <label className="attach">
                   <input type="file" accept="image/*,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setLibFile(null); }} />
-                  <span className="btn btn--secondary">{file || libFile ? tt("تغيير — من الجهاز") : tt("⬆ من الجهاز")}</span>
+                  <span className="btn btn--secondary"><Icon name="upload" size={18} />{file || libFile ? tt("تغيير — من الجهاز") : tt("من الجهاز")}</span>
                 </label>
                 <MediaButton accept="any" className="btn btn--secondary" onPick={(l) => { setLibFile(l[0] ?? null); setFile(null); }} />
               </div>
               <span className="muted">{file ? file.name : libFile ? libFile.name : tt("JPG / PNG / PDF حتى 8MB")}</span>
               {preview && <img className="attach__img" src={preview} alt={tt("معاينة فاتورة المورد")} />}
               {libFile?.kind === 'image' && libFile.url && <img className="attach__img" src={libFile.url} alt={tt("معاينة فاتورة المورد")} />}
-              {file && !preview && <p className="attach__pdfname">📄 {file.name}</p>}
-              {libFile?.kind === 'pdf' && <p className="attach__pdfname">📄 {libFile.name}</p>}
+              {file && !preview && <p className="attach__pdfname"><Icon name="file" size={18} /> {file.name}</p>}
+              {libFile?.kind === 'pdf' && <p className="attach__pdfname"><Icon name="file" size={18} /> {libFile.name}</p>}
               {(file || libFile) && <button type="button" className="link-btn" onClick={() => { setFile(null); setLibFile(null); }}>{tt("إزالة الملف")}</button>}
 
               <dl className="totals">

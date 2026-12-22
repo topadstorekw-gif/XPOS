@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { shiftsApi } from '../api/ops';
 import { useMoney, type Money } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
@@ -71,7 +70,7 @@ export function ShiftsPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("الورديات والصندوق")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("الورديات والصندوق")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         {can('cash.open_close') && current === null && (

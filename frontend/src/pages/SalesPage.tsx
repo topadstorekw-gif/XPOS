@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { salesApi } from '../api/sales';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { EditSaleDialog } from '../components/sales/EditSaleDialog';
 import { InvoicePreviewDialog } from '../components/sales/InvoicePreviewDialog';
 import { SaleDetailsDialog } from '../components/sales/SaleDetailsDialog';
@@ -17,6 +17,7 @@ import type { InvoiceFormat } from '../types/pos';
 import type { Page, SaleCounts, SaleFilters, SaleRow, SaleTab } from '../types/sales';
 import { isoDate } from '../utils/print';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const EMPTY: SaleFilters = { search: '', user_id: '', source: '', from: '', to: '' };
 const TABS: { key: SaleTab; label: string; count: keyof SaleCounts }[] = [
@@ -52,8 +53,11 @@ export function SalesPage() {
   const canPay = can('receipts.create');
 
   const [tab, setTab] = useState<SaleTab>('all');
-  const [filters, setFilters] = useState<SaleFilters>(EMPTY);
-  const [searchInput, setSearchInput] = useState('');
+  const urlSearch = new URLSearchParams(useLocation().search).get('search')?.trim() ?? ''; // opened from the header search
+  const [filters, setFilters] = useState<SaleFilters>({ ...EMPTY, search: urlSearch });
+  const [showFilters, setShowFilters] = useState(false); // phones only: the filters stay folded under the search
+  const [searchInput, setSearchInput] = useState(urlSearch);
+  useEffect(() => { if (urlSearch) setSearchInput(urlSearch); }, [urlSearch]);
   const [quick, setQuick] = useState<Quick>('');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Page<SaleRow> | null>(null);
@@ -111,7 +115,7 @@ export function SalesPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("المبيعات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("المبيعات")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <div className="stabs" role="tablist" aria-label={tt("حالة الدفع")}>
           {TABS.map((t) => (
@@ -122,12 +126,15 @@ export function SalesPage() {
           ))}
         </div>
 
-        <section className="sfilters" aria-label={tt("بحث وفلاتر")}>
+        <section className={`sfilters${showFilters ? ' is-open' : ''}`} aria-label={tt("بحث وفلاتر")}>
+          <div className="sfilters__row">
           <label className="sfilters__search">
             <span className="visually-hidden">{tt("بحث")}</span>
             <input className="input" type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)}
               placeholder={tt("رقم الفاتورة، العميل أو هاتفه، باركود المنتج، أو آخر أرقام IMEI / السيريال")} autoComplete="off" />
           </label>
+          <button type="button" className="btn btn--secondary sfilters__toggle" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}><Icon name="filter" size={20} />{tt("فلترة")}</button>
+          </div>
           {!isCashier && (
             <label className="field">
               <span className="field__label">{tt("الكاشير / البائع")}</span>

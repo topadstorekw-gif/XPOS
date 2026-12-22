@@ -1,3 +1,4 @@
+import type { AppIconId } from '../lib/appIcons';
 /** Returns & warranty, shifts, app orders, notifications, audit, settings, backups */
 import type { RefundMethod } from '../lib/paymentMethods';
 
@@ -95,6 +96,17 @@ export interface AppOrderRow {
 export interface NotificationItem {
   key: string; type: 'low_stock' | 'supplier_due' | 'transfers' | 'app_orders' | 'shifts';
   severity: 'danger' | 'warning' | 'info'; title: string; body: string; link: string; at: string | null;
+}
+/** GET /home: today = null without reports.sales, shift = null without cash.open_close */
+export interface HomeSummary {
+  date: string;
+  today: {
+    net_sales: number; returns: number; invoices: number; yesterday_same_time: number; hour: number;
+    hours: { hour: number; today: number; yesterday: number }[];
+    methods: { method: string; label: string; total: number }[];
+  } | null;
+  shift: { open: boolean; opened_at: string | null } | null;
+  attention: { key: string; icon: AppIconId; count: number; severity: 'danger' | 'warning' | 'info'; title: string; body: string | null; link: string }[];
 }
 export interface NotificationFeed {
   total: number; counts: Record<NotificationItem['type'], number>; items: NotificationItem[];

@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { returnsApi } from '../api/ops';
 import { productsApi } from '../api/products';
 import { useMoney, type Money } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { MethodPicker } from '../components/pos/MethodPicker';
@@ -14,6 +13,7 @@ import { METHOD_LABELS, REFUND_METHODS } from '../lib/paymentMethods';
 import type { CatalogProduct, Ref } from '../types/products';
 import type { Condition, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow, SaleReturnRow, WarrantyCard } from '../types/ops';
 import { tt, listSep } from '../i18n';
+import { PageHint } from '../components/ui/PageHint';
 
 type Tab = 'sale' | 'history' | 'purchase' | 'warranty';
 export const CONDITION: Record<Condition, string> = { resellable: tt("صالح لإعادة البيع"), inspection: tt("تحت الفحص / صيانة"), defective: tt("تالف") };
@@ -35,7 +35,7 @@ export function ReturnsPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("المرتجعات والكفالة")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("المرتجعات والكفالة")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <nav className="ptabs" role="tablist">
           {tabs.map(([k, l]) => <button key={k} type="button" role="tab" className="ptab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
@@ -111,6 +111,7 @@ function SaleReturnTab({ money }: { money: Money }) {
         <button type="submit" className="btn btn--primary">{tt("بحث")}</button>
       </form>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      {!hits && !data && !msg && <PageHint icon="returns">{tt("ابحث عن الفاتورة، ثم حدد الأصناف الراجعة وطريقة رد المبلغ.")}</PageHint>}
       {hits && !data && (hits.length ? (
         <ul className="rlist">
           {hits.map((h) => (

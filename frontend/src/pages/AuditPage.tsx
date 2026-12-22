@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { auditApi } from '../api/ops';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import type { AuditRow } from '../types/ops';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const fmt = (s: string) => new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'medium' });
-const show = (v: unknown) => (v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v, null, 1) : String(v));
+const text = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+/** before / after: one «field: value» line per changed field */
+const show = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v)
+  ? Object.entries(v).map(([k, x]) => <span key={k}><i>{k}:</i> {text(x)}</span>)
+  : text(v));
 
 /** Read-only immutable audit trail of sensitive operations. */
 export function AuditPage() {
@@ -22,7 +26,7 @@ export function AuditPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("سجل الرقابة")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("سجل الرقابة")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <p className="muted">{tt("سجل غير قابل للتعديل أو الحذف: كل عملية حساسة مع القيمة قبل وبعد، المستخدم، الفرع والوقت.")}</p>
         <div className="rbar">
@@ -39,7 +43,7 @@ export function AuditPage() {
             <tr key={r.id}>
               <td>{fmt(r.created_at)}</td><td><b>{actions[r.action] ?? r.action}</b><small className="mono" dir="ltr">{r.subject_type?.split('\\').pop()} #{r.subject_id}</small></td>
               <td>{r.user?.name ?? tt("النظام")}</td><td>{r.branch?.name ?? '—'}</td>
-              <td className="audit__val">{show(r.properties?.before)}</td><td className="audit__val">{show(r.properties?.after)}</td>
+              <td className="audit__val" dir="ltr">{show(r.properties?.before)}</td><td className="audit__val" dir="ltr">{show(r.properties?.after)}</td>
               <td><button type="button" className="btn btn--secondary btn--sm" onClick={() => setOpen(r)}>{tt("عرض")}</button></td>
             </tr>
           ))}</tbody>
@@ -51,7 +55,7 @@ export function AuditPage() {
         {open && (
           <div className="dialog" onMouseDown={(e) => e.target === e.currentTarget && setOpen(null)}>
             <div className="dialog__box dialog__box--wide" role="dialog" aria-modal="true">
-              <div className="dialog__head"><h2 className="dialog__title">{actions[open.action] ?? open.action}</h2><button type="button" className="dialog__close" onClick={() => setOpen(null)} aria-label={tt("إغلاق")}>✕</button></div>
+              <div className="dialog__head"><h2 className="dialog__title">{actions[open.action] ?? open.action}</h2><button type="button" className="dialog__close" onClick={() => setOpen(null)} aria-label={tt("إغلاق")}><Icon name="x" size={18} /></button></div>
               <div className="dialog__body"><pre className="audit__pre" dir="ltr">{JSON.stringify(open.properties, null, 2)}</pre>
                 <p className="muted">{fmt(open.created_at)} · {open.user?.name} · IP {open.ip_address}</p></div>
             </div>

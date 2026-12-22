@@ -105,7 +105,7 @@ export function RepairsReport({ money, branchId, branchName, branchSel }: { mone
         <div className="rcard"><span>{tt("التذاكر المسلّمة")}</span><b>{t ? t.tickets : '—'}</b><small>{t ? tt("متوسط التذكرة {0}", money.format(t.avg_ticket)) : ''}</small></div>
         <div className="rcard"><span>{tt("إيراد الصيانة")}</span><b>{t ? money.format(t.revenue) : '—'}</b><small>{t ? tt("أجور {0} · قطع {1}", money.format(t.labor), money.format(t.parts_sales)) : ''}</small></div>
         <div className="rcard"><span>{tt("تكلفة القطع والتالف")}</span><b>{t ? money.format(t.cost) : '—'}</b><small>{t && t.discounts > 0 ? tt("خصومات {0}", money.format(t.discounts)) : ''}</small></div>
-        <div className="rcard rcard--profit"><span>{tt("صافي ربح الصيانة")}</span><b>{t ? money.format(t.profit) : '—'}</b><small>{tt("(الأجور + القطع − الخصم) − (التكلفة + التالف)")}</small></div>
+        <div className={`rcard rcard--profit${t && t.profit < 0 ? ' is-neg' : ''}`}><span>{tt("صافي ربح الصيانة")}</span><b>{t ? money.format(t.profit) : '—'}</b><small>{tt("(الأجور + القطع − الخصم) − (التكلفة + التالف)")}</small></div>
         <div className={`rcard rcard--net${net < 0 ? ' is-neg' : ''}`}><span>{tt("الصيانة + بيع القطع")}</span><b>{data ? money.format(net) : '—'}</b><small>{data ? tt("بيع قطع مباشر: ربح {0}", money.format(data.parts_sales.profit)) : ''}</small></div>
       </section>
 

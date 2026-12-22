@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { posApi, posBranchId } from '../api/pos';
 import { round, useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
-import { CartPanel, PART_TERMS } from '../components/pos/CartPanel';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
+import { CartPanel, PART_TERMS, type PayMode } from '../components/pos/CartPanel';
 import { CashOpenDialog } from '../components/pos/CashOpenDialog';
 import { CustomerDialog } from '../components/pos/CustomerDialog';
 import { DiscountDialog } from '../components/pos/DiscountDialog';
@@ -23,7 +22,10 @@ import { SaleDetailsDialog } from '../components/sales/SaleDetailsDialog';
 import { VoidDialog } from '../components/sales/VoidDialog';
 import type { SaleDetail } from '../types/sales';
 import { Alert } from '../components/ui/Alert';
+import { AppIcon } from '../components/ui/AppIcon';
 import { Button } from '../components/ui/Button';
+import { Icon } from '../components/ui/Icon';
+import { isElectronic, paymentRef } from '../lib/paymentMethods';
 import type { CartLine, CashSessionSummary, CheckoutPayload, CheckoutResult, Customer, HeldOrder, HeldOrderDto, HoldPayload, LookupResult, OrderType, OverrideLine, PosSection, Product } from '../types/pos';
 import { tt } from '../i18n';
 
@@ -76,7 +78,6 @@ type Notice = { tone: 'success' | 'warning' | 'error'; text: string } | null;
 
 const svgProps = { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
 const CartIcon = <svg {...svgProps}><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.6 11.4a1.5 1.5 0 0 0 1.5 1.1h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7H6" /></svg>;
-const GridIcon = <svg {...svgProps}><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></svg>;
 const ChevronIcon = <svg {...svgProps} width={18} height={18}><path d="M15 6l-6 6 6 6" /></svg>;
 /** Arabic count of pieces: قطعة واحدة / قطعتان / 3 قطع / 11 قطعة */
 const pieces = (n: number) => (n <= 0 ? tt("السلة فارغة") : !Number.isInteger(n) ? tt("{0} قطعة", formatQty(n)) : n === 1 ? tt("قطعة واحدة") : n === 2 ? tt("قطعتان") : n <= 10 ? tt("{0} قطع", n) : tt("{0} قطعة", n));
@@ -102,6 +103,9 @@ export function PosPage() {
   const [pending, setPending] = useState<HeldOrder[]>(loadPending);
   const holds = useMemo(() => [...pending, ...serverHolds], [pending, serverHolds]);
   const [receipt, setReceipt] = useState<CheckoutResult | null>(null);
+  const [method, setMethod] = useState<PayMode>('cash');
+  const [reference, setReference] = useState('');
+  const [paying, setPaying] = useState(false);
 
   // ui
   const [dialog, setDialog] = useState<DialogName>(null);
@@ -254,6 +258,7 @@ export function PosPage() {
 
   function reset() {
     setLines([]); setCustomer(null); setOrderType('in_store'); setDeliveryAddress(''); setDiscount(0); setAddressError(undefined);
+    setMethod('cash'); setReference('');
   }
 
   function restore(h: HeldOrder) {
@@ -331,7 +336,26 @@ export function PosPage() {
       document.getElementById('delivery_address')?.focus();
       return;
     }
-    setDialog('pay');
+    // cash needs the received amount, a split its amounts; one electronic method for the whole total is collected right here
+    if (method === 'split' || !isElectronic(method)) return setDialog('pay');
+    void collect(method);
+  }
+
+  function paid(r: CheckoutResult) {
+    reset(); setDialog(null); setReceipt(r); setReload((n) => n + 1);
+  }
+
+  async function collect(m: Exclude<PayMode, 'split'>) {
+    if (paying) return;
+    setPaying(true);
+    setNotice(null);
+    try {
+      paid(await checkout([{ method: m, amount: total, reference: paymentRef(m, reference) }]));
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as ApiError).message });
+    } finally {
+      setPaying(false);
+    }
   }
 
   async function checkout(payments: CheckoutPayload['payments']) {
@@ -415,24 +439,29 @@ export function PosPage() {
 
   return (
     <div className="app app--pos">
-      <AppHeader title={tt("نقطة البيع")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader tabs={false} title={tt("نقطة البيع")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
 
       <div className={`pos pos--${view}`}>
         {/* Part 1: products */}
         <section className="pos__products" aria-label={tt("المنتجات")}>
           <div className="pos__toolbar">
-            <input className="input" type="search" placeholder={tt("ابحث بالاسم أو امسح الباركود / آخر أرقام IMEI ثم Enter")} value={search}
-              onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(search); } }}
-              aria-label={tt("بحث عن منتج أو مسح باركود / IMEI")} enterKeyHint="search" />
+            <div className="pos__find">
+              <Icon name="scan" size={24} stroke={2.2} />
+              <input className="input" type="search" placeholder={tt("امسح الباركود، أو اكتب الاسم أو آخر أرقام IMEI")} value={search}
+                onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); scan(search); } }}
+                aria-label={tt("بحث عن منتج أو مسح باركود / IMEI")} enterKeyHint="search" />
+            </div>
             <div className="pos__tools">
-              {can('sales.view') && <button type="button" className="btn btn--secondary btn--sm" onClick={openLast}>{tt("↺ آخر فاتورة")}</button>}
-              {can('cash.open_close') && cash && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setDialog('drawer')}>{tt("فتح الدرج")}</button>}
+              {can('sales.view') && <button type="button" className="btn btn--secondary" onClick={openLast}><Icon name="receipt" size={19} />{tt("آخر فاتورة")}</button>}
+              {can('cash.open_close') && cash && <button type="button" className="btn btn--secondary" onClick={() => setDialog('drawer')}><Icon name="drawer" size={19} />{tt("فتح الدرج")}</button>}
+              {can('sales.hold') && <button type="button" className="btn btn--secondary" onClick={() => { refreshHolds(); setDialog('holds'); }} disabled={holds.length === 0}>
+                <Icon name="pause" size={19} />{tt("المعلّقة")}{holds.length > 0 && <span className="pos__n">{holds.length}</span>}</button>}
             </div>
             {(hasUsed || hasParts || section !== 'all') && (
               <div className="pos__filter chips" role="radiogroup" aria-label={tt("القسم")}>
                 <button type="button" role="radio" aria-checked={section === 'all'} className={`chip${section === 'all' ? ' is-on' : ''}`} onClick={() => setSection('all')}>{tt("الكل")}</button>
-                {(hasUsed || section === 'used') && <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}>{tt("📱 قسم المستعمل")}</button>}
-                {(hasParts || section === 'parts') && <button type="button" role="radio" aria-checked={section === 'parts'} className={`chip${section === 'parts' ? ' is-on' : ''}`} onClick={() => setSection('parts')}>{tt("🔧 قطع الغيار")}</button>}
+                {(hasUsed || section === 'used') && <button type="button" role="radio" aria-checked={section === 'used'} className={`chip${section === 'used' ? ' is-on' : ''}`} onClick={() => setSection('used')}><AppIcon id="used" size={24} />{tt("قسم المستعمل")}</button>}
+                {(hasParts || section === 'parts') && <button type="button" role="radio" aria-checked={section === 'parts'} className={`chip${section === 'parts' ? ' is-on' : ''}`} onClick={() => setSection('parts')}><AppIcon id="repairs" size={24} />{tt("قطع الغيار")}</button>}
               </div>
             )}
           </div>
@@ -461,36 +490,31 @@ export function PosPage() {
         <div className="pos__cart">
           {notice && <div className="pos__notice"><Alert tone={notice.tone}>{notice.text}</Alert></div>}
           <CartPanel
-            money={money} lines={lines} customer={customer} orderType={orderType} deliveryAddress={deliveryAddress}
+            money={money} pieces={count > 0 ? pieces(count) : null} count={formatQty(count)} lines={lines} customer={customer} orderType={orderType} deliveryAddress={deliveryAddress}
             addressError={addressError} subtotal={subtotal} discount={appliedDiscount} total={total}
-            holdsCount={holds.length} canDiscount={can('sales.discount')}
+            canDiscount={can('sales.discount')}
             onCustomer={() => setDialog('customer')} onClearCustomer={() => setCustomer(null)}
             onOrderType={(t) => { setOrderType(t); setAddressError(undefined); }}
             onAddress={(v) => { setDeliveryAddress(v); setAddressError(undefined); }}
             onQty={setQty} onRemove={removeLine}
             onImei={(id) => setDialog({ imei: id })} onRemoveImei={removeImei}
             onPrice={(id) => setDialog({ price: id })} onWarranty={setLineWarranty} onTerms={setLineTerms} onTier={setLinePrice}
-            onHold={hold} onHolds={() => { refreshHolds(); setDialog('holds'); }} onDiscount={() => setDialog('discount')} onPay={openPay}
+            onBack={() => setView('products')} onHold={hold} onDiscount={() => setDialog('discount')} onPay={openPay}
+            method={method} onMethod={(m) => { setMethod(m); setReference(''); }} reference={reference} onReference={setReference} paying={paying}
           />
         </div>
       </div>
 
-      {/* Phones: floating cart bar (products) / back to products (cart) */}
-      <nav className="pos__bar" aria-label={tt("عرض")}>
-        {view === 'products' ? (
+      {/* Phones: cart bar under the product grid (the cart has its own way back) */}
+      {view === 'products' && (
+        <nav className="pos__bar" aria-label={tt("عرض")}>
           <button type="button" className="pos__bar-btn" onClick={() => setView('cart')} aria-label={tt("عرض السلة، {0}، {1}", pieces(count), money.format(total))}>
             <span className="pos__bar-ic" aria-hidden="true">{CartIcon}{count > 0 && <span className="pos__bar-badge">{formatQty(count)}</span>}</span>
             <span className="pos__bar-tx"><b>{tt("عرض السلة")}</b><span>{pieces(count)}</span></span>
             <span className="pos__bar-go"><bdi>{money.format(total)}</bdi>{ChevronIcon}</span>
           </button>
-        ) : (
-          <button type="button" className="pos__bar-btn" onClick={() => setView('products')}>
-            <span className="pos__bar-ic" aria-hidden="true">{GridIcon}</span>
-            <span className="pos__bar-tx"><b>{tt("المنتجات")}</b><span>{tt("إضافة منتجات أخرى")}</span></span>
-            <span className="pos__bar-go pos__bar-go--ghost"><bdi>{pieces(count)}</bdi>{ChevronIcon}</span>
-          </button>
-        )}
-      </nav>
+        </nav>
+      )}
 
       {dialog === 'customer' && (
         <CustomerDialog canCreate={can('customers.manage')} onPick={(c) => { setCustomer(c); setDialog(null); }} onClose={() => setDialog(null)} />
@@ -528,9 +552,9 @@ export function PosPage() {
           onAdd={(im) => addImei(imeiProduct.id, im)} onClose={() => setDialog(null)} />
       )}
       {dialog === 'pay' && (
-        <PaymentDialog money={money} total={total} customer={customer} canCredit={can('sales.credit')} cashOpen={!!cash}
+        <PaymentDialog money={money} total={total} initial={method} customer={customer} canCredit={can('sales.credit')} cashOpen={!!cash}
           onOpenCash={() => setDialog('cash')} onSubmit={checkout} onClose={() => setDialog(null)}
-          onPaid={(r) => { reset(); setDialog(null); setReceipt(r); setReload((n) => n + 1); }} />
+          onPaid={paid} />
       )}
       {receipt && (
         <ReceiptDialog money={money} result={receipt} canWhatsapp={can('sales.send_whatsapp')}

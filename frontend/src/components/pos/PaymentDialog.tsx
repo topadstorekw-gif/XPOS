@@ -17,6 +17,8 @@ const MODES: [Mode, string][] = [...CUSTOMER_METHODS.map((m): [Mode, string] => 
 interface Props {
   money: Money;
   total: number;
+  /** the method already chosen under the cart */
+  initial?: Mode;
   customer: Customer | null;
   canCredit: boolean;
   cashOpen: boolean;
@@ -29,8 +31,8 @@ interface Props {
 const num = (v: string) => (v.trim() === '' ? 0 : Number(v));
 
 /** One method for the whole total, or a split over several (a remainder goes on the customer's account, server-validated). */
-export function PaymentDialog({ money, total, customer, canCredit, cashOpen, onOpenCash, onSubmit, onPaid, onClose }: Props) {
-  const [mode, setMode] = useState<Mode>('cash');
+export function PaymentDialog({ money, total, initial = 'cash', customer, canCredit, cashOpen, onOpenCash, onSubmit, onPaid, onClose }: Props) {
+  const [mode, setMode] = useState<Mode>(initial);
   const [received, setReceived] = useState(total.toFixed(money.decimals));
   const [reference, setReference] = useState('');
   const [split, setSplit] = useState<SplitValue>({});

@@ -4,7 +4,7 @@ import type { ApiError } from '../api/client';
 import { suppliersApi } from '../api/suppliers';
 import { useMoney, type Money } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { IMEI_STATUS } from '../components/products/ImeiTrace';
 import { PurchaseBadge } from '../components/suppliers/PurchaseBadge';
 import { PurchaseDetailDialog } from '../components/suppliers/PurchaseDetailDialog';
@@ -16,6 +16,7 @@ import type { PurchaseRow, SupplierDevice, SupplierProductRow, SupplierProfile, 
 import { isoDate } from '../utils/print';
 import { waLink } from '../utils/phone';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 type Section = 'statement' | 'invoices' | 'products';
 const fmtDT = (s: string) => new Date(s.replace(' ', 'T')).toLocaleString('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -38,7 +39,7 @@ export function SupplierProfilePage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("ملف المورد")} back={<Link to="/suppliers" className="appbar__back" aria-label={tt("رجوع للموردين")}>→</Link>} />
+      <AppHeader title={tt("ملف المورد")} back={<BackLink to="/suppliers" label={tt("رجوع للموردين")} />} />
       <main className="sales">
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}
@@ -53,7 +54,7 @@ export function SupplierProfilePage() {
                 <div className="pcard2__acts">
                   {s.phone && <a className="btn btn--secondary btn--sm" href={`tel:${s.phone}`}>{tt("اتصال")}</a>}
                   {s.phone && <a className="btn btn--secondary btn--sm sact__wa" href={waLink(s.phone)} target="_blank" rel="noreferrer">{tt("واتساب")}</a>}
-                  {can('purchases.create') && s.is_active && <Link className="btn btn--secondary btn--sm" to={`/purchases/new?supplier=${s.id}`}>{tt("+ فاتورة مشتريات")}</Link>}
+                  {can('purchases.create') && s.is_active && <Link className="btn btn--secondary btn--sm" to={`/purchases/new?supplier=${s.id}`}><Icon name="plus" size={18} />{tt("فاتورة مشتريات")}</Link>}
                   {can('suppliers.manage') && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal('edit')}>{tt("تعديل البيانات")}</button>}
                 </div>
               </div>
@@ -176,7 +177,7 @@ function InvoicesSection({ id, money, onOpen }: { id: number; money: Money; onOp
         <tbody>
           {data.data.map((p) => (
             <tr key={p.id} className={`is-click${p.status === 'cancelled' ? ' is-voided' : ''}`} onClick={() => onOpen(p.id)}>
-              <td className="mono" dir="ltr">{p.number}{p.has_attachment && <small>{tt("📎 مرفق")}</small>}</td>
+              <td className="mono" dir="ltr">{p.number}{p.has_attachment && <small><Icon name="attach" size={18} />{tt("مرفق")}</small>}</td>
               <td className="mono" dir="ltr">{p.invoice_date}</td>
               <td className="mono" dir="ltr">{p.due_date ?? '—'}</td>
               <td>{p.branch?.name ?? '—'}</td>

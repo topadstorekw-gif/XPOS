@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { branchesApi } from '../api/admin';
 import { can } from '../auth/RequireAuth';
@@ -7,10 +6,11 @@ import { BranchFormDialog } from '../components/admin/BranchFormDialog';
 import { StatusBadge, Toggle } from '../components/admin/Toggle';
 import { TransferDialog } from '../components/admin/TransferDialog';
 import { TransfersPanel } from '../components/admin/TransfersPanel';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import type { BranchRow } from '../types/admin';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 export function BranchesPage() {
   const canManage = can('branches.manage');
@@ -33,12 +33,12 @@ export function BranchesPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("إدارة الفروع")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("إدارة الفروع")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <div className="cust__top">
           <h1 className="page__title">{tt("الفروع")} <small>{rows?.length ?? ''}</small></h1>
-          {canTransfer && rows && rows.length > 1 && <button type="button" className="btn btn--secondary cust__add" onClick={() => setTransfer('any')}>{tt("⇄ نقل مخزون")}</button>}
-          {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}>{tt("+ فرع جديد")}</button>}
+          {canTransfer && rows && rows.length > 1 && <button type="button" className="btn btn--secondary cust__add" onClick={() => setTransfer('any')}><Icon name="move" size={18} />{tt("نقل مخزون")}</button>}
+          {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setEdit('new')}><Icon name="plus" size={18} />{tt("فرع جديد")}</button>}
         </div>
         {notice && <Alert tone="success">{notice}</Alert>}
         {error && <Alert tone="error">{error}</Alert>}
@@ -67,7 +67,7 @@ export function BranchesPage() {
                   <div><dt>{tt("ورديات مفتوحة")}</dt><dd>{b.open_shifts}</dd></div>
                 </dl>
                 <div className="sact">
-                  {canTransfer && b.is_active && rows.length > 1 && <button type="button" className="btn btn--primary btn--sm" onClick={() => setTransfer(b.id)}>{tt("⇄ نقل من هذا الفرع")}</button>}
+                  {canTransfer && b.is_active && rows.length > 1 && <button type="button" className="btn btn--primary btn--sm" onClick={() => setTransfer(b.id)}><Icon name="move" size={18} />{tt("نقل من هذا الفرع")}</button>}
                   {can('transfers.view') && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setHistory(history?.id === b.id ? null : b)} aria-pressed={history?.id === b.id}>{tt("سجل النقل")}</button>}
                   {canManage && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setEdit(b)}>{tt("تعديل")}</button>}
                   {canManage && !b.is_main && b.is_active && <button type="button" className="btn btn--secondary btn--sm" onClick={() => run(branchesApi.setMain(b.id), tt("أصبح {0} الفرع الرئيسي", b.name))}>{tt("تعيين كرئيسي")}</button>}

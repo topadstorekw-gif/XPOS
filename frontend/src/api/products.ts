@@ -1,5 +1,5 @@
 import { request, requestEnvelope, requestHtml } from './client';
-import type { CatalogProduct, ImeiTrace, ProductFilters, ProductSummary, Ref } from '../types/products';
+import type { CatalogProduct, DeviceRow, ImeiTrace, ProductFilters, ProductSummary, Ref } from '../types/products';
 import type { Page } from '../types/sales';
 
 const qs = (params: Record<string, string | number | undefined>) => {
@@ -30,6 +30,11 @@ export const productsApi = {
   suppliers: () => request<Ref[]>('/suppliers?per_page=200'),
   /** GET /imeis/{imei}/history */
   trace: (imei: string) => request<ImeiTrace>(`/imeis/${encodeURIComponent(imei)}/history`),
+  /** GET /imeis?status=in_stock — devices in stock (one product, or all of them) with the total count */
+  devices: async (f: { product_id?: number; search?: string; per_page?: number }, signal?: AbortSignal) => {
+    const env = await requestEnvelope<DeviceRow[]>('/imeis' + qs({ status: 'in_stock', ...f }), { signal });
+    return { rows: env.data, total: (env.meta as { total?: number } | undefined)?.total ?? env.data.length };
+  },
   /** GET /imeis/labels — printable carton labels (IMEI1 + IMEI2 barcodes) */
   labels: (by: { ids?: number[]; purchase_id?: number; imei?: string }, size: '50x30' | 'a4') => {
     const p = new URLSearchParams({ size });

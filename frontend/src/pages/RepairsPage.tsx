@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { posApi } from '../api/pos';
 import { repairsApi, type RepairListFilter } from '../api/repairs';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { DEVICE, fmtDate, fmtDateTime, SCRAP, STATUS } from '../components/repairs/labels';
 import { RepairIntakeDialog } from '../components/repairs/RepairIntakeDialog';
 import { RepairTicketDialog } from '../components/repairs/RepairTicketDialog';
@@ -14,6 +13,8 @@ import { Alert } from '../components/ui/Alert';
 import type { RepairCounts, RepairMeta, RepairRow, ScrapRow, ScrapStatus } from '../types/repairs';
 import type { Page } from '../types/sales';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
+import { AppIcon } from '../components/ui/AppIcon';
 
 type Tab = NonNullable<RepairListFilter['status']>;
 const TABS: [Tab, string][] = [
@@ -99,7 +100,7 @@ export function RepairsPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("قسم الصيانة")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("قسم الصيانة")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales used repairs">
         <div className="seg rep__view" role="radiogroup" aria-label={tt("العرض")}>
           <button type="button" role="radio" aria-checked={view === 'tickets'} className="seg__btn" onClick={() => setView('tickets')}>{tt("التذاكر")}</button>
@@ -116,7 +117,7 @@ export function RepairsPage() {
             <div className="used__bar">
               <input className="input" type="search" value={search} onChange={(e) => setSearch(e.target.value)} dir="auto"
                 placeholder={tt("ابحث برقم التذكرة أو الجوال أو IMEI أو الموديل")} aria-label={tt("بحث في تذاكر الصيانة")} />
-              {can('repairs.create') && <button type="button" className="btn btn--primary" onClick={openAdd}>{tt("＋ استلام جهاز")}</button>}
+              {can('repairs.create') && <button type="button" className="btn btn--primary" onClick={openAdd}><Icon name="plus" size={18} />{tt("استلام جهاز")}</button>}
             </div>
             <div className="chips" role="tablist" aria-label={tt("الحالة")}>
               {TABS.map(([k, l]) => (
@@ -136,7 +137,7 @@ export function RepairsPage() {
                   return (
                     <li key={r.id} className="ucard rtc">
                       <button type="button" className="rtc__btn" onClick={() => openTicket(r.id)} aria-label={tt("فتح التذكرة {0}", r.number)}>
-                        <span className="ucard__img rtc__ic" aria-hidden="true">{r.photo_urls[0] ? <img src={r.photo_urls[0]} alt="" loading="lazy" /> : '🔧'}</span>
+                        <span className="ucard__img rtc__ic" aria-hidden="true">{r.photo_urls[0] ? <img src={r.photo_urls[0]} alt="" loading="lazy" /> : <AppIcon id="repairs" size={56} />}</span>
                         <div className="ucard__body">
                           <div className="ucard__top"><b dir="auto">{DEVICE[r.device_type]} · {r.device_model}</b><span className={`badge ${cls}`}>{label}</span></div>
                           <div className="ucard__meta"><bdi>{r.number}</bdi> · {r.customer_name}{r.customer_phone && <> · <bdi>{r.customer_phone}</bdi></>}</div>
@@ -189,7 +190,7 @@ export function RepairsPage() {
               <ul className="used__list">
                 {scraps.data.map((s) => (
                   <li key={s.id} className="ucard">
-                    <span className="ucard__img" aria-hidden="true">⚠️</span>
+                    <span className="ucard__img" aria-hidden="true"><Icon name="alert" size={30} /></span>
                     <div className="ucard__body">
                       <div className="ucard__top"><b dir="auto">{s.product.name}</b><span className={`badge ${SCRAP[s.status][1]}`}>{SCRAP[s.status][0]}</span></div>
                       <div className="ucard__meta">

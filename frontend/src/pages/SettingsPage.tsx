@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { settingsApi } from '../api/ops';
 import { getSession } from '../auth/session';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { LangSwitch } from '../components/layout/LangSwitch';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
@@ -12,6 +11,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import type { AppSettings, BackupRow, UpdateInfo, WhatsappRow } from '../types/ops';
 import { clearClientCaches } from '../lib/freshness';
 import { tt } from '../i18n';
+import { ThemeSwitch } from '../components/layout/ThemeSwitch';
 
 type Tab = 'print' | 'whatsapp' | 'backup' | 'update';
 const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -23,11 +23,17 @@ export function SettingsPage() {
   const [tab, setTab] = useState<Tab>('print');
   return (
     <div className="app">
-      <AppHeader title={tt("الإعدادات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("الإعدادات")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
-        <section className="pbox setlang">
+        <section className="pbox setlook">
+          <div>
           <span><b>{tt("لغة النظام")}</b> <small className="muted">{tt("العربية (من اليمين لليسار) أو الإنجليزية (من اليسار لليمين) — تُحفظ على هذا الجهاز وتُستخدم في الفواتير والروابط")}</small></span>
           <LangSwitch tone="light" />
+          </div>
+          <div>
+            <span><b>{tt("المظهر")}</b> <small className="muted">{tt("نهاري أو ليلي، والتلقائي يتبع إعداد الجهاز")}</small></span>
+            <ThemeSwitch />
+          </div>
         </section>
         <nav className="ptabs" role="tablist">
           {tabs.map(([k, l]) => <button key={k} type="button" role="tab" className="ptab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}

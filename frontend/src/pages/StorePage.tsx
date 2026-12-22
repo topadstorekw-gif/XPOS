@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getSession } from '../auth/session';
-import { APPS } from '../lib/appModules';
+import { AppIcon } from '../components/ui/AppIcon';
+import { Icon, type IconName } from '../components/ui/Icon';
+import { Logo } from '../components/ui/Logo';
+import { ThemeSwitch } from '../components/layout/ThemeSwitch';
+import { APPS, grouped } from '../lib/appModules';
 import { BUILD_ID } from '../lib/freshness';
 import { LangSwitch } from '../components/layout/LangSwitch';
-import { dir, tt } from '../i18n';
+import { tt } from '../i18n';
 
 /**
  * Public store page at "/" (the system itself is at /login).
@@ -45,6 +49,13 @@ export function StorePage() {
   const signedIn = !!getSession();
 
   useEffect(() => {
+    if (!zoom) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setZoom(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoom]);
+
+  useEffect(() => {
     loadShowcase().then(setSc).catch(() => {});
     document.title = tt("XPOS — نظام نقاط البيع للمحلات والأجهزة");
   }, []);
@@ -62,56 +73,68 @@ export function StorePage() {
   const media = sc.media_version ?? sc.generated_at ?? '';
   const src = (p: string) => BASE + p + (media ? `${p.includes('?') ? '&' : '?'}v=${encodeURIComponent(media)}` : '');
 
+  const hero = sc.web?.find((s) => s.id === 'apps') ?? sc.web?.[0];
+  const heroPhone = sc.web?.find((s) => s.id === 'pos')?.mobile ?? hero?.mobile;
+  const points: [IconName, string, string][] = [
+    ['scan', tt("بيع بالباركود و IMEI"), tt("امسح الجهاز فيدخل السلة برقمه، وتخرج الفاتورة بالكفالة.")],
+    ['card', tt("كل طرق الدفع"), tt("كاش وكي نت وومض وتحويل ورابط دفع، أو مقسّمة على أكثر من طريقة.")],
+    ['store', tt("كل فروعك بحساب واحد"), tt("مخزون وصندوق وصلاحيات لكل فرع، ونقل بينها باستلام مؤكد.")],
+    ['clip', tt("أرقام تثق فيها"), tt("أرباح وجرد وورديات وسجل رقابة لكل عملية.")],
+  ];
+
   return (
-    <div className="store" dir={dir}>
+    <div className="store">
       <header className="store__bar">
-        <span className="store__logo">XPOS</span>
+        <Link to="/" className="store__logo" aria-label="XPOS"><Logo /></Link>
         <nav className="store__nav">
           <a href="#features">{tt("المميزات")}</a>
           <a href="#screens">{tt("الواجهات")}</a>
           <a href="#apps">{tt("التطبيقات")}</a>
         </nav>
         <LangSwitch />
-        <Link to={signedIn ? '/apps' : '/login'} className="btn btn--secondary btn--sm">{signedIn ? tt("فتح النظام") : tt("دخول النظام")}</Link>
+        <Link to={signedIn ? '/apps' : '/login'} className="btn btn--sm store__enter">{signedIn ? tt("افتح النظام") : tt("دخول النظام")}</Link>
       </header>
 
       <section className="store__hero">
-        <div className="store__hero-text">
-          <h1>{tt("نظام نقاط بيع متكامل لمحلات الأجهزة والجوالات")}</h1>
-          <p>{tt("كاشير، مخزون برقم IMEI، فروع، عملاء وموردين، مرتجعات وكفالة، ورديات وتقارير أرباح — على الويب وتطبيق الآيفون والأندرويد بحساب واحد.")}</p>
-          <div className="store__cta">
-            {order && <a className="btn btn--primary store__big" href={order} target="_blank" rel="noreferrer">{tt("اطلب نسختك")}</a>}
-            <Link className={`btn ${order ? 'btn--secondary' : 'btn--primary'} store__big`} to="/login">{tt("جرّب النسخة التجريبية")}</Link>
+        <div className="store__hero-in">
+          <div className="store__hero-text">
+            <h1>{tt("نظام نقاط بيع متكامل لمحلات الأجهزة والجوالات")}</h1>
+            <p>{tt("كاشير، مخزون برقم IMEI، فروع، عملاء وموردين، مرتجعات وكفالة، ورديات وتقارير أرباح — على الويب وتطبيق الآيفون والأندرويد بحساب واحد.")}</p>
+            <div className="store__cta">
+              {order && <a className="btn btn--primary btn--lg" href={order} target="_blank" rel="noreferrer">{tt("اطلب نسختك")}</a>}
+              <Link className={`btn btn--lg ${order ? 'store__ghost' : 'btn--primary'}`} to="/login">{tt("جرّب النسخة التجريبية")}</Link>
+            </div>
           </div>
-          <ul className="store__stats">
-            <li><b>{MODULES.length}</b><span>{tt("وحدة")}</span></li>
-            <li><b>3</b><span>{tt("منصات")}</span></li>
-            <li><b>{sc.version ?? '—'}</b><span>{tt("آخر إصدار")}</span></li>
-          </ul>
+          {hero?.desktop && (
+            <div className="store__shots">
+              <button type="button" className="store__shot" onClick={() => setZoom(src(hero.desktop!))}><img src={src(hero.desktop)} alt={hero.title} width="1366" height="820" /></button>
+              {heroPhone && <button type="button" className="store__shot store__shot--phone" onClick={() => setZoom(src(heroPhone))}><img src={src(heroPhone)} alt={tt("النظام على الجوال")} width="780" height="1688" /></button>}
+            </div>
+          )}
         </div>
-        {(sc.web?.[0]?.desktop) && (
-          <button type="button" className="store__hero-shot" onClick={() => setZoom(src(sc.web![0].desktop!))}>
-            <img src={src(sc.web[0].desktop)} alt={sc.web[0].title} />
-          </button>
-        )}
       </section>
+
+      <ul className="store__points">
+        {points.map(([icon, title, text]) => <li key={icon}><Icon name={icon} size={26} /><div><b>{title}</b><span>{text}</span></div></li>)}
+      </ul>
 
       <section id="features" className="store__sec">
         <h2>{tt("كل وحدات النظام")}</h2>
-        <p className="store__sub">{tt("تظهر هنا تلقائياً كل وحدة موجودة في النظام الحالي.")}</p>
-        <div className="store__mods">
-          {MODULES.map((a) => {
-            const img = shotFor(a.to);
-            return (
-              <article key={a.to} className="store__mod">
-                <span className="tile__icon" style={{ background: a.color }}>{a.icon}</span>
-                <h3>{a.label}</h3>
-                <p>{a.desc}</p>
-                {img && <button type="button" className="store__thumb" onClick={() => setZoom(src(img))}><img src={src(img)} alt={a.label} loading="lazy" /></button>}
-              </article>
-            );
-          })}
-        </div>
+        <p className="store__sub">{tt("{0} وحدة تعمل مع بعضها على نفس البيانات. كل موظف يشوف المسموح له فقط.", MODULES.length)}</p>
+        {grouped(MODULES).map((g) => (
+          <div key={g.key} className="store__group">
+            <h3>{g.label}</h3>
+            <div className="store__mods">
+              {g.apps.map((a) => {
+                const img = shotFor(a.to);
+                const body = <><AppIcon id={a.icon} size={60} /><span className="store__mod-text"><b>{a.label}</b><span>{a.desc}</span></span></>;
+                return img
+                  ? <button key={a.to} type="button" className="store__mod" onClick={() => setZoom(src(img))} aria-label={tt("صورة {0}", a.label)}>{body}</button>
+                  : <article key={a.to} className="store__mod">{body}</article>;
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       <section id="screens" className="store__sec">
@@ -119,7 +142,7 @@ export function StorePage() {
         <p className="store__sub">{tt("صور حقيقية تُلتقط تلقائياً من آخر إصدار")}{sc.generated_at ? ` (${new Date(sc.generated_at).toLocaleDateString('en-GB')})` : ''}.</p>
         <div className="seg store__tabs" role="tablist">
           {views.filter((v) => v[2] > 0).map(([k, l, n]) => (
-            <button key={k} type="button" role="tab" aria-checked={view === k} className="seg__btn" onClick={() => setView(k)}>{l} ({n})</button>
+            <button key={k} type="button" role="tab" aria-selected={view === k} className="seg__btn" onClick={() => setView(k)}>{l} ({n})</button>
           ))}
         </div>
         {shots.length === 0 ? <p className="store__sub">{tt("لا توجد صور بعد.")}</p> : (
@@ -134,35 +157,38 @@ export function StorePage() {
         )}
       </section>
 
-      <section id="apps" className="store__sec store__apps">
-        {sc.app_icon && <img className="store__appicon" src={src(sc.app_icon)} alt={tt("أيقونة تطبيق XPOS")} />}
-        <div>
-          <h2>{tt("ويب + آيفون + أندرويد")}</h2>
-          <ul className="store__list">
-            <li>{tt("الويب يعمل على الكمبيوتر والتابلت والجوال بدون تثبيت.")}</li>
-            <li>{tt("تطبيق الجوال: مسح الباركود و IMEI بالكاميرا، تنبيهات المخزون والموردين والورديات، وبطاقة الكفالة.")}</li>
-            <li>{tt("نفس الحساب والصلاحيات في كل المنصات، والبيانات على سيرفرك.")}</li>
-            <li>{tt("نسخ احتياطي يومي، وتحديث النظام من الإعدادات بضغطة.")}</li>
-          </ul>
+      <section id="apps" className="store__sec">
+        <div className="store__apps">
+          {sc.app_icon && <img className="store__appicon" src={src(sc.app_icon)} alt={tt("أيقونة تطبيق XPOS")} />}
+          <div>
+            <h2>{tt("ويب + آيفون + أندرويد")}</h2>
+            <ul className="store__list">
+              <li>{tt("الويب يعمل على الكمبيوتر والتابلت والجوال بدون تثبيت.")}</li>
+              <li>{tt("تطبيق الجوال: مسح الباركود و IMEI بالكاميرا، تنبيهات المخزون والموردين والورديات، وبطاقة الكفالة.")}</li>
+              <li>{tt("نفس الحساب والصلاحيات في كل المنصات، والبيانات على سيرفرك.")}</li>
+              <li>{tt("نسخ احتياطي يومي، وتحديث النظام من الإعدادات بضغطة.")}</li>
+            </ul>
+          </div>
         </div>
       </section>
 
-      <section className="store__sec store__final">
+      <section className="store__final">
         <h2>{tt("جاهز تبدأ؟")}</h2>
         <div className="store__cta">
-          {order && <a className="btn btn--primary store__big" href={order} target="_blank" rel="noreferrer">{tt("اطلب نسختك")}</a>}
-          <Link className={`btn ${order ? 'btn--secondary' : 'btn--primary'} store__big`} to="/login">{tt("دخول النسخة التجريبية")}</Link>
+          {order && <a className="btn btn--primary btn--lg" href={order} target="_blank" rel="noreferrer">{tt("اطلب نسختك")}</a>}
+          <Link className={`btn btn--lg ${order ? 'store__ghost' : 'btn--primary'}`} to="/login">{tt("دخول النسخة التجريبية")}</Link>
         </div>
       </section>
 
       <footer className="store__foot" data-media-version={sc.media_version ?? ''} data-build={BUILD_ID}>
-        <LangSwitch tone="light" className="store__footlang" />
-        XPOS{sc.version ? ` · ${sc.version}` : ''}
-        {(sc.updated_at || sc.generated_at) && <small> {tt("· الصور محدّثة")} {new Date((sc.updated_at || sc.generated_at)!).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}{sc.media_version ? ` · ${sc.media_version}` : ''}</small>}
+        <div className="store__foot-set"><ThemeSwitch /><LangSwitch tone="light" /></div>
+        <span>XPOS{sc.version ? ` · ${sc.version}` : ''}
+          {(sc.updated_at || sc.generated_at) && <small> {tt("· الصور محدّثة")} {new Date((sc.updated_at || sc.generated_at)!).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' })}{sc.media_version ? ` · ${sc.media_version}` : ''}</small>}</span>
       </footer>
 
       {zoom && (
-        <div className="store__zoom" role="dialog" aria-modal="true" onClick={() => setZoom(null)}>
+        <div className="store__zoom" role="dialog" aria-modal="true" aria-label={tt("صورة مكبّرة")} onClick={() => setZoom(null)}>
+          <button type="button" className="store__zoom-x" autoFocus aria-label={tt("إغلاق")}><Icon name="x" size={24} /></button>
           <img src={zoom} alt="" />
         </div>
       )}

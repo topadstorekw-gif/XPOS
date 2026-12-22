@@ -3,6 +3,7 @@ import { LICENSE_LOCK_EVENT, request, type LicenseLockDetail } from '../../api/c
 import { Button } from '../ui/Button';
 import { Alert } from '../ui/Alert';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 const REASONS: Record<string, string> = {
   license_expired: tt("انتهت صلاحية الترخيص."),
@@ -48,7 +49,7 @@ export function LicenseLockScreen() {
   return (
     <div className="lock" role="alertdialog" aria-modal="true" aria-labelledby="lock-title" aria-describedby="lock-desc">
       <div className="lock__box">
-        <span className="lock__icon" aria-hidden="true">🔒</span>
+        <span className="lock__icon" aria-hidden="true"><Icon name="lock" size={44} /></span>
         <h1 id="lock-title" className="lock__title">{tt("تم إيقاف النظام")}</h1>
         <p id="lock-desc" className="lock__text">
           {REASONS[lock.reason] ?? lock.message}

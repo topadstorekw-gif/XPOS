@@ -45,7 +45,12 @@ export interface CatalogProduct {
   /** held for repair tickets / app orders; available = quantity − reserved */
   reserved?: number;
   available?: number;
+  /** GET /products/{id} only: quantity in every branch */
+  stocks?: { branch_id: number; quantity: number; branch?: { id: number; name: string } | null }[];
 }
+
+/** GET /imeis item */
+export interface DeviceRow { id: number; imei: string; imei2: string | null; serial: string | null; product?: { id: number; name: string } | null; branch?: { id: number; name: string } | null }
 
 export type PartGrade = 'original' | 'refurbished' | 'aftermarket';
 

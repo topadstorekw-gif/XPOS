@@ -17,6 +17,7 @@ import { CHECK_VALUES, CHECKS, DEVICE, fmtDate, fmtDateTime, PART, SCRAP, STATUS
 import { RepairDeliverDialog } from './RepairDeliverDialog';
 import { RepairAskDialog } from './RepairAskDialog';
 import { RepairPartDialog } from './RepairPartDialog';
+import { Icon } from '../ui/Icon';
 
 const NEXT_LABEL: Partial<Record<RepairStatus, string>> = {
   awaiting_approval: tt("بانتظار موافقة العميل"),
@@ -320,7 +321,7 @@ export function RepairTicketDialog({ id, money, meta, cashOpen, onChanged, onClo
             <Button variant="secondary" loading={busy === 'quote'} onClick={() => void sendQuote()}>{tt("إرسال عرض السعر واتساب")}</Button>
           )}
           {open && <button type="button" className="btn btn--secondary" onClick={() => { void navigator.clipboard?.writeText(t.public_url); setNotice(tt("تم نسخ رابط متابعة العميل.")); }}>{tt("نسخ رابط العميل")}</button>}
-          {open && can('repairs.create') && <button type="button" className="btn btn--secondary" onClick={() => setAct({ kind: 'deposit' })}>{tt("＋ عربون")}</button>}
+          {open && can('repairs.create') && <button type="button" className="btn btn--secondary" onClick={() => setAct({ kind: 'deposit' })}><Icon name="plus" size={17} />{tt("عربون")}</button>}
           <Button variant="secondary" loading={busy === 'print'} onClick={printTicket}>{tt("طباعة إيصال الاستلام")}</Button>
           {t.invoice && <Button variant="secondary" loading={busy === 'inv'} onClick={printInvoice}>{tt("طباعة فاتورة الصيانة")}</Button>}
           {t.status === 'ready' && can('repairs.deliver') && <Button onClick={() => setDelivering(true)}>{tt("تسليم وتحصيل")}</Button>}

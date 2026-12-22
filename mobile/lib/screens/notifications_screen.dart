@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api.dart';
 import '../widgets/alert_row.dart';
+import '../widgets/bar_button.dart';
 import '../core/i18n.dart';
 
 /// Full alert feed (GET /notifications). Tapping a row opens its page.
@@ -18,7 +19,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(tr('التنبيهات'), style: const TextStyle(fontWeight: FontWeight.w800))),
+        appBar: XBar(title: tr('التنبيهات')),
         body: RefreshIndicator(
           onRefresh: () async {
             setState(() => _feed = Api.get('/notifications'));
@@ -39,15 +40,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   Padding(
                     padding: const EdgeInsets.all(32),
                     child: Text(tr('لا توجد تنبيهات'),
-                        textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                 ]);
               }
-              return ListView.separated(
-                padding: const EdgeInsets.all(12),
-                itemCount: items.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (_, i) => AlertRow(items[i], onTap: () => widget.onOpen(items[i])),
+              return ListView(
+                padding: const EdgeInsets.all(14),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 760),
+                      child: AlertCard(items: items, onOpen: widget.onOpen),
+                    ),
+                  ),
+                ],
               );
             },
           ),

@@ -4,7 +4,7 @@ import type { PaymentMethod } from '../lib/paymentMethods';
 import type { Page } from '../types/sales';
 import type {
   MediaPublish,
-  AppOrderRow, AppSettings, AuditRow, BackupRow, Condition, NotificationFeed, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow,
+  AppOrderRow, AppSettings, AuditRow, BackupRow, Condition, HomeSummary, NotificationFeed, PurchaseReturnRow, RefundMethod, ReturnInvoice, ReturnLookupRow,
   SaleReturnRow, ShiftRow, ShiftSummary, UpdateInfo, WarrantyCard, WarrantyRow, WhatsappRow,
 } from '../types/ops';
 
@@ -27,6 +27,11 @@ export const returnsApi = {
   warranty: (imei: string) => request<WarrantyCard>(`/warranty/${encodeURIComponent(imei)}`),
   /** GET /warranty?q= — phone or IMEI / serial (full or last 4+) */
   warrantySearch: (q: string) => request<WarrantyRow[]>('/warranty' + qs({ q })),
+};
+
+/** GET /home — today, the user's shift and what needs attention (each block by permission) */
+export const homeApi = {
+  get: (branch_id?: string, signal?: AbortSignal) => request<HomeSummary>('/home' + qs({ branch_id }), { signal }),
 };
 
 export const shiftsApi = {

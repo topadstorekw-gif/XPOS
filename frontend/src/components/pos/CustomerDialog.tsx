@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 interface Props {
   canCreate: boolean;
@@ -88,7 +89,7 @@ export function CustomerDialog({ canCreate, onPick, onClose }: Props) {
           </ul>
           {canCreate && (
             <Button variant="secondary" block onClick={() => { setAdding(true); setForm({ name: /^[+0-9 ]+$/.test(search) ? '' : search, phone: /^[+0-9 ]+$/.test(search) ? search : '' }); }}>
-              {tt("+ عميل جديد")}
+              <Icon name="plus" size={18} />{tt("عميل جديد")}
             </Button>
           )}
         </>

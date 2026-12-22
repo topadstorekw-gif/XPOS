@@ -12,6 +12,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt, listSep } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 interface Props { product?: CatalogProduct; onSaved: (msg: string) => void; onClose: () => void }
 
@@ -232,7 +233,7 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
                           <option value="">{tt("— بدون —")}</option>
                           {list.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                         </select>
-                        {canCatalog && <button type="button" className="btn btn--secondary" aria-label={tt("إضافة {0}", label)} onClick={() => setQuick({ kind, value: '' })}>{tt("+ جديد")}</button>}
+                        {canCatalog && <button type="button" className="btn btn--secondary" aria-label={tt("إضافة {0}", label)} onClick={() => setQuick({ kind, value: '' })}><Icon name="plus" size={18} />{tt("جديد")}</button>}
                       </div>
                     )}
                     {errors[kind] && <span className="field__error">{errors[kind]}</span>}
@@ -264,7 +265,7 @@ export function ProductFormDialog({ product, onSaved, onClose }: Props) {
               </button>
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => pickImage(e.target.files?.[0])} />
               <div className="mfield">
-                <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileRef.current?.click()}>{preview ? tt("تغيير — من الجهاز") : tt("⬆ من الجهاز")}</button>
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} />{preview ? tt("تغيير — من الجهاز") : tt("من الجهاز")}</button>
                 <MediaButton accept="image" onPick={(l) => pickMedia(l[0])} />
               </div>
               {errors.image && <span className="field__error">{errors.image}</span>}

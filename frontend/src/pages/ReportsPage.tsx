@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { branchesApi, reportsApi } from '../api/admin';
 import { useMoney, type Money } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { getSession } from '../auth/session';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
@@ -20,6 +19,7 @@ import { methodLabel, PAYOUT_METHODS, type PayoutMethod } from '../lib/paymentMe
 import type { MediaPick } from '../types/media';
 import { tt } from '../i18n';
 import { RepairsReport } from '../components/repairs/RepairsReport';
+import { Icon } from '../components/ui/Icon';
 
 type Tab = 'capital' | 'profit' | 'repairs';
 const plain = (money: Money, n: number) => money.format(n).replace(/[\u2066\u2069]/g, '');
@@ -47,7 +47,7 @@ export function ReportsPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("التقارير المالية")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("التقارير المالية")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <nav className="ptabs" role="tablist">
           {tabs.map(([k, l]) => <button key={k} type="button" role="tab" className="ptab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
@@ -218,7 +218,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
       <section className="rcards rcards--five">
         <div className="rcard"><span>{tt("إجمالي المبيعات")}</span><b>{t ? money.format(t.net_sales) : '—'}</b><small>{t ? tt("{0} فاتورة · بعد الخصم والمرتجعات", t.invoices) : ''}</small></div>
         <div className="rcard"><span>{tt("إجمالي التكلفة")}</span><b>{t ? money.format(t.cogs) : '—'}</b><small>{tt("تكلفة البضاعة المباعة")}</small></div>
-        <div className="rcard rcard--profit"><span>{tt("صافي الأرباح")}</span><b>{t ? money.format(t.gross_profit) : '—'}</b><small>{tt("المبيعات − التكلفة")}{t ? tt(" · هامش {0}%", t.margin_percent) : ''}</small></div>
+        <div className={`rcard rcard--profit${t && t.gross_profit < 0 ? ' is-neg' : ''}`}><span>{tt("صافي الأرباح")}</span><b>{t ? money.format(t.gross_profit) : '—'}</b><small>{tt("المبيعات − التكلفة")}{t ? tt(" · هامش {0}%", t.margin_percent) : ''}</small></div>
         <div className="rcard rcard--exp"><span>{tt("المصاريف")}</span><b>{t ? money.format(t.expenses) : '—'}</b><small>{exp ? tt("{0} مصروف{1}", exp.data.length, cashier ? tt(" مسجل عليه أو على ورديته") : '') : ''}</small></div>
         <div className={`rcard rcard--net${t && t.net_profit < 0 ? ' is-neg' : ''}`}><span>{tt("صافي الربح بعد المصاريف")}</span><b>{t ? money.format(t.net_profit) : '—'}</b><small>{tt("صافي الأرباح − المصاريف")}</small></div>
       </section>
@@ -292,7 +292,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
           <section className="pbox">
             <div className="tp__head">
               <h2 className="pbox__title">{tt("قائمة المصاريف")} <span>{exp?.data.length ?? 0}</span></h2>
-              {can('expenses.manage') && <button type="button" className="btn btn--primary btn--sm" onClick={() => setAdding(true)}>{tt("+ مصروف جديد")}</button>}
+              {can('expenses.manage') && <button type="button" className="btn btn--primary btn--sm" onClick={() => setAdding(true)}><Icon name="plus" size={18} />{tt("مصروف جديد")}</button>}
             </div>
             {exp && exp.summary.by_category.length > 0 && (
               <div className="echips">{exp.summary.by_category.map((c) => <span key={c.category} className="echip">{c.label}: <b>{money.format(c.total)}</b></span>)}</div>
@@ -303,7 +303,7 @@ function ProfitTab({ money, branchId, branchName, branchSel }: { money: Money; b
                   <li key={e.id} className="eitem">
                     <div><b>{e.title}</b><small>{exp.summary.categories[e.category] ?? e.category} · {methodLabel(e.method)} · {e.branch?.name}{e.user ? ` · ${e.user.name}` : ''} · <span dir="ltr">{e.expense_date}</span></small>{e.notes && <small>{e.notes}</small>}</div>
                     <b className="due">{money.format(e.amount)}</b>
-                    {e.has_attachment && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReceipt(e)} aria-label={tt("إيصال {0}", e.title)}>{tt("📎 الإيصال")}</button>}
+                    {e.has_attachment && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setReceipt(e)} aria-label={tt("إيصال {0}", e.title)}><Icon name="attach" size={18} />{tt("الإيصال")}</button>}
                     {can('expenses.manage') && <button type="button" className="btn btn--secondary btn--sm" onClick={() => remove(e)} aria-label={tt("حذف {0}", e.title)}>{tt("حذف")}</button>}
                   </li>
                 ))}
@@ -378,11 +378,11 @@ function ExpenseDialog({ categories, branchId, onClose, onSaved }: { categories:
           <div className="mfield">
             <label className="attach">
               <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setLibFile(null); e.target.value = ''; }} />
-              <span className="btn btn--secondary btn--sm">{tt("⬆ من الجهاز")}</span>
+              <span className="btn btn--secondary btn--sm"><Icon name="upload" size={18} />{tt("من الجهاز")}</span>
             </label>
             <MediaButton accept="any" onPick={(l) => { setLibFile(l[0] ?? null); setFile(null); }} />
           </div>
-          {(file || libFile) && <small className="muted">📎 {file?.name ?? libFile?.name} · <button type="button" className="linkbtn" onClick={() => { setFile(null); setLibFile(null); }}>{tt("إزالة")}</button></small>}
+          {(file || libFile) && <small className="muted"><Icon name="attach" size={15} /> {file?.name ?? libFile?.name} · <button type="button" className="linkbtn" onClick={() => { setFile(null); setLibFile(null); }}>{tt("إزالة")}</button></small>}
         </div>
         <Button type="submit" block loading={busy} loadingText={tt("جارٍ الحفظ…")}>{tt("حفظ المصروف")}</Button>
       </form>

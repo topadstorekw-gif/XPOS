@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { printHtml } from '../../utils/print';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 const FORMATS: { value: InvoiceFormat; label: string; hint: string }[] = [
   { value: '80mm', label: tt("حراري 80mm"), hint: tt("طابعة الإيصالات") },
@@ -96,7 +97,7 @@ export function ReceiptDialog({ money, result, canWhatsapp, onClose }: Props) {
           {FORMATS.map((f) => (
             <Button key={f.value} variant="secondary" className="rcpt__btn" loading={busy === 'print-' + f.value} loadingText={tt("جارٍ التجهيز…")}
               disabled={!!busy && busy !== 'print-' + f.value} onClick={() => print(f.value)}>
-              <span aria-hidden="true">🖨</span> {tt("طباعة")} {f.label}
+              <Icon name="print" size={18} />{tt("طباعة")} {f.label}
             </Button>
           ))}
         </div>

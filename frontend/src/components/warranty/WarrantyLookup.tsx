@@ -5,6 +5,7 @@ import type { WarrantyRow } from '../../types/ops';
 import { Alert } from '../ui/Alert';
 import { tt } from '../../i18n';
 import { deviceCodes } from '../../lib/deviceCodes';
+import { PageHint } from '../ui/PageHint';
 
 const fmtD = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString('en-GB') : '—');
 const PERIOD = (w: WarrantyRow['warranty']) => (w.period ? `${w.period} ${w.unit === 'months' ? tt("شهر") : tt("يوم")}` : '—');
@@ -13,7 +14,7 @@ const PERIOD = (w: WarrantyRow['warranty']) => (w.period ? `${w.period} ${w.unit
  * Quick warranty lookup without the paper invoice: customer phone, or IMEI1 / IMEI2 / serial (full or the last 4+ digits).
  * Purchase date, branch, cashier, warranty period and state (ساري / منتهي).
  */
-export function WarrantyLookup({ autoFocus = true }: { autoFocus?: boolean }) {
+export function WarrantyLookup({ autoFocus = true, hint = false }: { autoFocus?: boolean; hint?: boolean }) {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<WarrantyRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export function WarrantyLookup({ autoFocus = true }: { autoFocus?: boolean }) {
         <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? tt("جارٍ البحث…") : tt("استعلام")}</button>
       </form>
       {error && <Alert tone="error">{error}</Alert>}
+      {!rows && !error && hint && <PageHint icon="warranty">{tt("اكتب رقم هاتف العميل أو IMEI الجهاز، وتظهر لك مدة الكفالة وكم باقي منها وفاتورة الشراء.")}</PageHint>}
       {rows && rows.length === 0 && <p className="muted">{tt("لا توجد مشتريات مطابقة في فرعك.")}</p>}
       {rows && rows.length > 0 && (
         <ul className="wq__list">

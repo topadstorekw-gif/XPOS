@@ -239,7 +239,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('app-orders/{appOrder}/reject', [V1\AppOrderController::class, 'reject']);
             });
 
-            // ---------------------------------------------- notifications, audit, settings, backups
+            // ---------------------------------------------- home, notifications, audit, settings, backups
+            Route::get('home', [V1\HomeController::class, 'index']); // each block follows the user's permissions
             Route::get('notifications', [V1\NotificationController::class, 'index']);
             Route::get('audit-logs', [V1\AuditLogController::class, 'index'])->middleware('permission:audit.view');
             Route::get('audit-logs/actions', [V1\AuditLogController::class, 'actions'])->middleware('permission:audit.view');

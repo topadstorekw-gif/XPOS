@@ -5,11 +5,12 @@ import { customersApi } from '../api/customers';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
 import { CustomerFormDialog } from '../components/customers/CustomerFormDialog';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { Alert } from '../components/ui/Alert';
 import type { CustomerRow, CustomerSummary, CustomerTab } from '../types/customers';
 import type { Page } from '../types/sales';
 import { tt } from '../i18n';
+import { Icon } from '../components/ui/Icon';
 
 const TABS: { key: CustomerTab; label: string; count: keyof CustomerSummary }[] = [
   { key: 'all', label: tt("الكل"), count: 'total' },
@@ -57,7 +58,7 @@ export function CustomersPage() {
 
   return (
     <div className="app">
-      <AppHeader title={tt("العملاء")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
+      <AppHeader title={tt("العملاء")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
       <main className="sales">
         <div className="cust__top">
           <label className="cust__search">
@@ -65,7 +66,7 @@ export function CustomersPage() {
             <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)}
               placeholder={tt("ابحث بالاسم، الجوال، الهاتف أو البريد الإلكتروني")} autoComplete="off" />
           </label>
-          {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setAdding(true)}>{tt("+ عميل جديد")}</button>}
+          {canManage && <button type="button" className="btn btn--primary cust__add" onClick={() => setAdding(true)}><Icon name="plus" size={18} />{tt("عميل جديد")}</button>}
         </div>
 
         <section className="kpis" aria-label={tt("ملخص العملاء")}>
@@ -128,7 +129,7 @@ export function CustomersPage() {
                         <span>{tt("الرصيد المستحق")}</span>
                         <b className={c.balance > 0 ? 'due' : ''}>{money.format(c.balance)}</b>
                       </div>
-                      <span className="ccard__open">{tt("فتح الملف ←")}</span>
+                      <span className="ccard__open">{tt("فتح الملف")}<Icon name="left" flip size={16} /></span>
                     </Link>
                   </li>
                 ))}

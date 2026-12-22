@@ -725,5 +725,14 @@
     "إعادة فتح جرد": "Stocktake reopened",
     "اعتماد جرد وتعديل المخزون": "Stocktake approved and stock corrected",
     "إلغاء جرد": "Stocktake cancelled",
-    "مسجل في فرع آخر: :branch": "Registered in another branch: :branch"
+    "مسجل في فرع آخر: :branch": "Registered in another branch: :branch",
+    "أجهزة صيانة جاهزة للتسليم: :count": "Repairs ready for pickup: :count",
+    "أقدمها :number جاهز :since": "Oldest: :number, ready :since",
+    "جرد بانتظار اعتمادك: :count": "Stocktakes waiting for your approval: :count",
+    "منتجات تحتاج إعادة طلب: :count": "Products to reorder: :count",
+    "فواتير موردين مستحقة: :count": "Supplier invoices due: :count",
+    "نقل مخزون بانتظار الاستلام: :count": "Stock transfers to receive: :count",
+    "طلبات تطبيق جديدة: :count": "New app orders: :count",
+    "ورديات فيها فرق بانتظار المراجعة: :count": "Shifts with a difference to review: :count",
+    "تنبيهات رقابية: :count": "Control alerts: :count"
 }

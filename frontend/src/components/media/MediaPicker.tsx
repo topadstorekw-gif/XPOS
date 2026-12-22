@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
 import { tt } from '../../i18n';
+import { Icon } from '../ui/Icon';
 
 /**
  * «المجلدات» — one picker for every image / attachment field (products, used devices, purchases, expenses…).
@@ -196,7 +197,7 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
         </div>
 
         <div className="mp__nav">
-          <button type="button" className="btn btn--secondary btn--sm" onClick={back} disabled={!folderId || !!search} aria-label={tt("رجوع")}>{tt("→ رجوع")}</button>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={back} disabled={!folderId || !!search} aria-label={tt("رجوع")}><Icon name="right" flip size={18} />{tt("رجوع")}</button>
           <nav className="mp__crumbs" aria-label={tt("المسار")}>
             <button type="button" className="linkbtn" onClick={() => open(null)}>{scope === 'shared' ? tt("المكتبة المشتركة") : tt("ملفات الفرع")}</button>
             {(data?.breadcrumb ?? []).map((b, i, all) => (
@@ -204,8 +205,8 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
             ))}
           </nav>
           <span className="mp__tools">
-            {canUpload && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setNaming({ kind: 'new', value: '' })}>{tt("＋ مجلد جديد")}</button>}
-            {canUpload && <button type="button" className="btn btn--primary btn--sm" onClick={() => fileRef.current?.click()}>{tt("⬆ رفع ملفات")}</button>}
+            {canUpload && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setNaming({ kind: 'new', value: '' })}><Icon name="plus" size={16} />{tt("مجلد جديد")}</button>}
+            {canUpload && <button type="button" className="btn btn--primary btn--sm" onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} />{tt("رفع ملفات")}</button>}
             <input ref={fileRef} type="file" hidden multiple accept={TYPES[accept].join(',')} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ''; void uploadFiles(l); }} />
           </span>
         </div>
@@ -227,7 +228,7 @@ export function MediaPicker({ accept, multiple = false, max = 1, title = tt("ا�
           (data?.folders.length ?? 0) + files.length === 0 ? (
             <div className="mp__empty">
               <p>{search ? tt("لا توجد نتائج.") : tt("هذا المجلد فارغ.")}</p>
-              {canUpload && !search && <button type="button" className="btn btn--primary" onClick={() => fileRef.current?.click()}>{tt("⬆ رفع ملفات هنا")}</button>}
+              {canUpload && !search && <button type="button" className="btn btn--primary" onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} />{tt("رفع ملفات هنا")}</button>}
             </div>
           ) : (
             <ul className={`mp__grid${loading ? ' is-loading' : ''}`} role="listbox" aria-multiselectable={multiple} aria-label={tt("المجلدات والملفات")}>

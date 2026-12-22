@@ -23,3 +23,38 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icons/
+  fonts:
+    - family: XPOS Text
+      fonts:
+        - asset: assets/fonts/plex-latin-400.ttf
+          weight: 400
+        - asset: assets/fonts/plex-latin-500.ttf
+          weight: 500
+        - asset: assets/fonts/plex-latin-600.ttf
+          weight: 600
+        - asset: assets/fonts/plex-latin-700.ttf
+          weight: 700
+    - family: XPOS Text Arabic
+      fonts:
+        - asset: assets/fonts/plex-arabic-400.ttf
+          weight: 400
+        - asset: assets/fonts/plex-arabic-500.ttf
+          weight: 500
+        - asset: assets/fonts/plex-arabic-600.ttf
+          weight: 600
+        - asset: assets/fonts/plex-arabic-700.ttf
+          weight: 700
+    - family: XPOS Display
+      fonts:
+        - asset: assets/fonts/alexandria-latin-600.ttf
+          weight: 600
+        - asset: assets/fonts/alexandria-latin-700.ttf
+          weight: 700
+    - family: XPOS Display Arabic
+      fonts:
+        - asset: assets/fonts/alexandria-arabic-600.ttf
+          weight: 600
+        - asset: assets/fonts/alexandria-arabic-700.ttf
+          weight: 700

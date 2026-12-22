@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { ApiError } from '../api/client';
 import { productsApi } from '../api/products';
 import { useMoney } from '../auth/company';
 import { can } from '../auth/RequireAuth';
-import { AppHeader } from '../components/layout/AppHeader';
+import { AppHeader, BackLink } from '../components/layout/AppHeader';
 import { ImeiSourceCard, ImeiTimeline } from '../components/products/ImeiTrace';
+import { DeviceLabelsDialog } from '../components/products/DeviceLabelsDialog';
 import { PriceHistoryDialog } from '../components/products/PriceHistoryDialog';
 import { ProductFormDialog } from '../components/products/ProductFormDialog';
+import { ProductPanel } from '../components/products/ProductPanel';
 import { Alert } from '../components/ui/Alert';
 import { Dialog } from '../components/ui/Dialog';
+import { Icon } from '../components/ui/Icon';
+import { useMedia } from '../hooks/useMedia';
 import type { CatalogProduct, ImeiTrace, ProductFilters, ProductSummary, Ref } from '../types/products';
 import { GRADE } from '../components/repairs/labels';
 import type { Page } from '../types/sales';
@@ -32,8 +36,13 @@ export function ProductsPage() {
   const canEdit = can('products.update');
   const canImei = can('imei.view');
 
-  const [filters, setFilters] = useState<ProductFilters>(EMPTY);
-  const [input, setInput] = useState('');
+  // opened from the search box or a notification: /products?search=…&stock=low
+  const [filters, setFilters] = useState<ProductFilters>(() => {
+    const q = new URLSearchParams(location.search);
+    const stock = q.get('stock') ?? '';
+    return { ...EMPTY, search: q.get('search')?.trim() ?? '', stock: (['in', 'low', 'out'].includes(stock) ? stock : '') as ProductFilters['stock'] };
+  });
+  const [input, setInput] = useState(filters.search);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Page<CatalogProduct> | null>(null);
   const [summary, setSummary] = useState<ProductSummary | null>(null);
@@ -44,11 +53,17 @@ export function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [toggling, setToggling] = useState<number | null>(null);
-  const [modal, setModal] = useState<{ kind: 'form'; product?: CatalogProduct } | { kind: 'trace' } | { kind: 'prices'; id: number } | null>(() => {
+  const [modal, setModal] = useState<{ kind: 'form'; product?: CatalogProduct } | { kind: 'trace' } | { kind: 'prices'; id: number } | { kind: 'devices'; product?: CatalogProduct } | null>(() => {
     const id = Number(new URLSearchParams(location.search).get('price_history'));
     return id > 0 && can('products.view_cost') ? { kind: 'prices', id } : null; // opened from a cost-change alert
   });
   const [reload, setReload] = useState(0);
+  // details: beside the table on wide screens (the first product opens by itself), a dialog on the rest
+  const wide = useMedia('(min-width: 1240px)');
+  const [selected, setSelected] = useState<number | null>(null);
+  const [panelOff, setPanelOff] = useState(false);
+  const urlSearch = new URLSearchParams(useLocation().search).get('search')?.trim();
+  useEffect(() => { if (urlSearch) { setInput(urlSearch); setFilters((f) => ({ ...f, search: urlSearch })); } }, [urlSearch]);
 
   useEffect(() => {
     productsApi.categories().then(setCategories).catch(() => {});
@@ -120,69 +135,73 @@ export function ProductsPage() {
       {p.warranty_period && <span className="ptag ptag--war">{tt("كفالة")} {W_TYPE[p.warranty_type ?? ''] ?? ''} {p.warranty_period}{p.warranty_unit === 'months' ? tt("ش") : tt("ي")}</span>}
     </span>
   );
-  /** amount without the currency glued to it: the number stays on one line, the currency small after it */
-  const amt = (v: number) => (
-    <span className="amt" dir="ltr"><b>{money.format(v).replace(/[\u2066\u2069]/g, '').replace(` ${money.currency}`, '')}</b><small>{money.currency}</small></span>
-  );
   const qtyCls = (p: CatalogProduct) => (p.quantity <= 0 ? 'qty qty--out' : p.quantity <= p.alert_quantity ? 'qty qty--low' : 'qty');
+  const qtyText = (p: CatalogProduct) => (p.quantity <= 0 ? tt("نفد") : num.format(p.quantity));
   const thumb = (p: CatalogProduct) => p.image_url ? <img className="pthumb" src={p.image_url} alt="" loading="lazy" /> : <span className="pthumb pthumb--none" aria-hidden="true">{p.name.slice(0, 1)}</span>;
-  const costTotal = (p: CatalogProduct) => (
-    <span className="ctot"><span className="ctot__f" dir="ltr">{num.format(p.quantity)} × {num.format(p.cost_price ?? 0)} =</span> <b>{money.format(p.cost_total ?? 0)}</b></span>
+
+  const shown = rows.find((p) => p.id === selected) ?? null;
+  const side = wide && !panelOff ? shown ?? rows[0] ?? null : null;
+  const open = (p: CatalogProduct) => { setSelected(p.id); setPanelOff(false); };
+  const panel = (p: CatalogProduct, inDialog: boolean) => (
+    <ProductPanel key={p.id} product={p} money={money} version={reload} badges={badges(p)} status={statusCtl(p)} onError={setError}
+      onClose={inDialog ? undefined : () => { setSelected(null); setPanelOff(true); }}
+      onDevices={() => setModal({ kind: 'devices', product: p })}
+      onEdit={canEdit ? () => setModal({ kind: 'form', product: p }) : undefined}
+      onPrices={canCost ? () => setModal({ kind: 'prices', id: p.id }) : undefined} />
   );
+  const HEALTH: { key: 'in' | 'low' | 'out'; label: string }[] = [
+    { key: 'in', label: tt("متوفر") }, { key: 'low', label: tt("كمية قليلة") }, { key: 'out', label: tt("نفد") },
+  ];
 
   return (
     <div className="app">
-      <AppHeader title={tt("المنتجات")} back={<Link to="/apps" className="appbar__back" aria-label={tt("رجوع للتطبيقات")}>→</Link>} />
-      <main className="sales">
-        <div className="cust__top">
-          <label className="cust__search">
+      <AppHeader title={tt("المنتجات")} back={<BackLink to="/apps" label={tt("رجوع للتطبيقات")} />} />
+      <div className={`prods${side ? ' prods--panel' : ''}`}>
+      <main className="prods__main">
+        <div className="ptop">
+          <label className="ptop__search">
+            <Icon name="scan" size={22} />
             <span className="visually-hidden">{tt("بحث في المنتجات")}</span>
-            <input className="input" type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث باسم المنتج، الباركود أو رقم IMEI")} autoComplete="off" />
+            <input type="search" value={input} onChange={(e) => setInput(e.target.value)} placeholder={tt("ابحث بالاسم أو الباركود أو IMEI")} autoComplete="off" />
           </label>
-          {can('stocktake.view') && <Link to="/stocktakes" className="btn btn--secondary cust__add">{tt("الجرد")}</Link>}
-          {canCreate && <button type="button" className="btn btn--primary cust__add" onClick={() => setModal({ kind: 'form' })}>{tt("+ إضافة منتج")}</button>}
+          {can('stocktake.view') && <Link to="/stocktakes" className="btn btn--secondary"><Icon name="clip" size={20} /><span>{tt("الجرد")}</span></Link>}
+          {canImei && <button type="button" className="btn btn--secondary" onClick={() => setModal({ kind: 'devices' })}><Icon name="print" size={20} /><span>{tt("طباعة ملصقات")}</span></button>}
+          {canCreate && <button type="button" className="btn btn--primary" onClick={() => setModal({ kind: 'form' })}><Icon name="plus" size={20} /><span>{tt("إضافة منتج")}</span></button>}
         </div>
 
-        <section className="pfilters" aria-label={tt("فلاتر")}>
-          <label className="field">
-            <span className="field__label">{tt("الماركة")}</span>
-            <select className="select" value={filters.brand_id} onChange={(e) => set({ brand_id: e.target.value })}>
+        <section className="phealth" aria-label={tt("ملخص المخزون")}>
+          {canCost && <div><small>{tt("قيمة المخزون بسعر الشراء")}</small><b className="phealth__v">{summary?.total_cost != null ? <><small>{money.currency}</small> {money.amount(summary.total_cost)}</> : '—'}</b></div>}
+          <div><small>{tt("القطع")}</small><b className="phealth__v">{summary ? num.format(summary.total_quantity) : '—'}</b></div>
+          <div className="phealth__levels">
+            <span className="phealth__bar" aria-hidden="true">{summary && HEALTH.map((h) => summary[h.key] > 0 && <i key={h.key} className={`is-${h.key}`} style={{ flexGrow: summary[h.key] }} />)}</span>
+            <span className="phealth__keys">
+              {HEALTH.map((h) => (
+                <button key={h.key} type="button" aria-pressed={filters.stock === h.key} onClick={() => set({ stock: filters.stock === h.key ? '' : h.key })}>
+                  <i className={`is-${h.key}`} />{summary?.[h.key] ?? '—'} {h.label}
+                </button>
+              ))}
+            </span>
+          </div>
+        </section>
+
+        <section className="pbar" aria-label={tt("فلاتر")}>
+          <div className="pbar__chips">
+            <button type="button" className="chip" aria-pressed={!filters.category_id && !filters.spare_part} onClick={() => set({ category_id: '', spare_part: '' })}>{tt("الكل")}</button>
+            {categories.map((c) => (
+              <button key={c.id} type="button" className="chip" aria-pressed={filters.category_id === String(c.id)} onClick={() => set({ category_id: filters.category_id === String(c.id) ? '' : String(c.id), spare_part: '' })}>{c.name}</button>
+            ))}
+            <button type="button" className="chip" aria-pressed={filters.spare_part === '1'} onClick={() => set({ spare_part: filters.spare_part === '1' ? '' : '1', category_id: '' })}>{tt("قطع الغيار")}</button>
+          </div>
+          <div className="pbar__selects">
+            <select className="select" aria-label={tt("الماركة")} value={filters.brand_id} onChange={(e) => set({ brand_id: e.target.value })}>
               <option value="">{tt("كل الماركات")}</option>
               {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
-          </label>
-          <label className="field">
-            <span className="field__label">{tt("القسم")}</span>
-            <select className="select" value={filters.category_id} onChange={(e) => set({ category_id: e.target.value })}>
-              <option value="">{tt("كل الأقسام")}</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <select className="select" aria-label={tt("حالة التشغيل")} value={filters.status} onChange={(e) => set({ status: e.target.value as ProductFilters['status'] })}>
+              {STATUS.map((x) => <option key={x.key || 'all'} value={x.key}>{x.key ? `${x.label}${summary ? ` (${summary[x.count] as number})` : ''}` : tt("شغال وموقوف")}</option>)}
             </select>
-          </label>
-          <label className="field">
-            <span className="field__label">{tt("النوع")}</span>
-            <select className="select" value={filters.spare_part ?? ''} onChange={(e) => set({ spare_part: e.target.value as ProductFilters['spare_part'] })}>
-              <option value="">{tt("كل المنتجات")}</option>
-              <option value="1">{tt("قطع الغيار")}</option>
-              <option value="0">{tt("بدون قطع الغيار")}</option>
-            </select>
-          </label>
-          <div className="field">
-            <span className="field__label">{tt("حالة التشغيل")}</span>
-            <div className="seg" role="radiogroup" aria-label={tt("حالة التشغيل")}>
-              {STATUS.map((s) => (
-                <button key={s.key || 'all'} type="button" role="radio" aria-checked={filters.status === s.key} className="seg__btn" onClick={() => set({ status: s.key })}>
-                  {s.label} <span className="seg__n">{summary ? (summary[s.count] as number) : ''}</span>
-                </button>
-              ))}
-            </div>
+            {dirty && <button type="button" className="link-btn" onClick={() => { setInput(''); setFilters(EMPTY); }}>{tt("مسح الفلاتر")}</button>}
           </div>
-          {dirty && <button type="button" className="link-btn pfilters__clear" onClick={() => { setInput(''); setFilters(EMPTY); }}>{tt("مسح الفلاتر")}</button>}
-        </section>
-
-        <section className="kpis" aria-label={tt("ملخص النتائج")}>
-          <div className="kpi"><span>{tt("المنتجات المعروضة")}</span><b>{summary?.shown ?? '—'}</b></div>
-          <div className="kpi"><span>{tt("إجمالي الكميات")}</span><b>{summary ? num.format(summary.total_quantity) : '—'}</b></div>
-          {canCost && <div className="kpi kpi--cost"><span>{tt("إجمالي قيمة الشراء")}</span><b>{summary?.total_cost != null ? money.format(summary.total_cost) : '—'}</b></div>}
         </section>
 
         {trace && <ImeiSourceCard trace={trace} onDetails={() => setModal({ kind: 'trace' })} />}
@@ -196,27 +215,28 @@ export function ProductsPage() {
               <table className="stable ptbl">
                 <thead>
                   <tr>
-                    <th>{tt("المنتج")}</th><th>{tt("القسم / الماركة")}</th>
-                    {canCost && <th className="num">{tt("سعر الشراء")}</th>}
-                    <th className="num">{tt("سعر البيع")}</th><th className="num">{tt("الكمية المتوفرة")}</th>
-                    {canCost && <th className="num">{tt("مجموع الشراء (الكمية × السعر)")}</th>}
-                    <th>{tt("الحالة")}</th>{canEdit && <th></th>}
+                    <th>{tt("المنتج")}</th><th className="ptbl__sec">{tt("القسم")}</th>
+                    {canCost && <th className="num">{tt("الشراء")}</th>}
+                    <th className="num">{tt("البيع")}</th><th>{tt("الكمية")}</th>
+                    {canCost && <th className="num ptbl__total">{tt("قيمة الشراء")}</th>}
+                    <th>{canToggle ? tt("شغال") : tt("الحالة")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rows.map((p) => (
-                    <tr key={p.id} className={p.is_active ? undefined : 'is-off'}>
+                    <tr key={p.id} className={`srow${p.is_active ? '' : ' is-off'}${side?.id === p.id ? ' is-on' : ''}`} onClick={() => open(p)}>
                       <td>
-                        <div className="pcell">{thumb(p)}<div><b>{p.name}</b><small dir="ltr" className="mono">{p.barcode ?? '—'}</small>{badges(p)}</div></div>
+                        <div className="pcell">{thumb(p)}<div>
+                          <button type="button" className="pcell__name" onClick={(e) => { e.stopPropagation(); open(p); }}><bdi>{p.name}</bdi></button>
+                          <small dir="ltr">{p.barcode ?? p.sku ?? '—'}</small>{p.condition === 'used' && <span className="badge badge--used">{tt("مستعمل")}</span>}
+                        </div></div>
                       </td>
-                      <td>{p.category?.name ?? '—'}<small>{p.brand?.name ?? ''}</small></td>
-                      {canCost && <td className="num">{money.format(p.cost_price ?? 0)}</td>}
-                      <td className="num">{money.format(p.price)}</td>
-                      <td className="num"><span className={qtyCls(p)}>{num.format(p.quantity)}</span></td>
-                      {canCost && <td className="num">{costTotal(p)}</td>}
-                      <td>{statusCtl(p)}</td>
-                      {canEdit && <td><button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'form', product: p })}>{tt("تعديل")}</button>
-                        {canCost && <button type="button" className="link-btn" onClick={() => setModal({ kind: 'prices', id: p.id })}>{tt("سجل الأسعار")}</button>}</td>}
+                      <td className="ptbl__sec">{p.category?.name ?? '—'}<small>{p.brand?.name ?? ''}</small></td>
+                      {canCost && <td className="num ptbl__cost">{money.amount(p.cost_price ?? 0)}</td>}
+                      <td className="num"><b>{money.amount(p.price)}</b></td>
+                      <td><span className={qtyCls(p)}>{qtyText(p)}</span></td>
+                      {canCost && <td className="num ptbl__total">{money.amount(p.cost_total ?? 0)}</td>}
+                      <td onClick={(e) => e.stopPropagation()}>{statusCtl(p)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -224,32 +244,16 @@ export function ProductsPage() {
 
               <ul className="plcards">
                 {rows.map((p) => (
-                  <li key={p.id} className={`plcard${p.is_active ? '' : ' is-off'}`}>
-                    <div className="plcard__head">
+                  <li key={p.id}>
+                    <button type="button" className={`plcard${p.is_active ? '' : ' is-off'}`} onClick={() => open(p)}>
                       {thumb(p)}
-                      <div className="plcard__id">
-                        <b className="plcard__name"><bdi>{p.name}</bdi></b>
-                        {p.barcode && <span className="plcard__code mono"><bdi dir="ltr">{p.barcode}</bdi></span>}
-                        <span className="plcard__cat">{[p.category?.name, p.brand?.name].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') || '—'}</span>
-                      </div>
-                    </div>
-                    {badges(p)}
-                    <dl className="plcard__nums">
-                      <div><dt>{tt("سعر البيع")}</dt><dd>{amt(p.price)}</dd></div>
-                      {canCost && <div><dt>{tt("سعر الشراء")}</dt><dd>{amt(p.cost_price ?? 0)}</dd></div>}
-                      <div><dt>{tt("الكمية")}</dt><dd><span className={qtyCls(p)}>{num.format(p.quantity)}</span></dd></div>
-                    </dl>
-                    {canCost && (
-                      <div className="plcard__total">
-                        <span>{tt("مجموع الشراء")} <small dir="ltr">{num.format(p.quantity)} × {num.format(p.cost_price ?? 0)}</small></span>
-                        {amt(p.cost_total ?? 0)}
-                      </div>
-                    )}
-                    <div className="plcard__foot">
-                      {statusCtl(p)}
-                      {canEdit && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'form', product: p })}>{tt("تعديل")}</button>}
-                      {canCost && <button type="button" className="btn btn--secondary btn--sm" onClick={() => setModal({ kind: 'prices', id: p.id })}>{tt("سجل الأسعار")}</button>}
-                    </div>
+                      <span className="plcard__id">
+                        <b><bdi>{p.name}</bdi></b>
+                        <small>{p.condition === 'used' && <span className="badge badge--used">{tt("مستعمل")}</span>}{!p.is_active && <span className="badge badge--voided">{tt("موقوف")}</span>}{[p.category?.name, p.brand?.name].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ') || p.barcode || '—'}</small>
+                        {canCost && <small>{tt("الشراء")} <span dir="ltr">{money.amount(p.cost_price ?? 0)}</span></small>}
+                      </span>
+                      <span className="plcard__end"><b dir="ltr">{money.amount(p.price)}</b><span className={qtyCls(p)}>{p.quantity <= 0 ? tt("نفد") : tt("متوفر {0}", num.format(p.quantity))}</span></span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -265,6 +269,11 @@ export function ProductsPage() {
           </nav>
         )}
       </main>
+      {side && <aside className="prods__side" aria-label={tt("تفاصيل المنتج")}>{panel(side, false)}</aside>}
+      </div>
+
+      {!wide && shown && <Dialog title={tt("تفاصيل المنتج")} onClose={() => setSelected(null)}>{panel(shown, true)}</Dialog>}
+      {modal?.kind === 'devices' && <DeviceLabelsDialog product={modal.product} onClose={() => setModal(null)} />}
 
       {modal?.kind === 'form' && (
         <ProductFormDialog product={modal.product} onClose={() => setModal(null)}
