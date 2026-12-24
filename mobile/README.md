@@ -1,27 +1,24 @@
-# XPOS Mobile (Flutter) — معاينة الواجهات
+# XPOS Mobile (Flutter)
 
-تطبيق واحد للمدير والكاشير. الواجهة تتغير حسب الصلاحيات القادمة من `/auth/login`. القفل يعمل عند 423 `LICENSE_LOCKED`، ولا يحذف أي بيانات.
+تطبيق واحد للمدير والكاشير، والواجهة تتبع الصلاحيات القادمة من `/auth/login`.
+
+- **أصلية في Flutter:** الدخول، الرئيسية (`GET /home`)، التنبيهات، ماسح الباركود وIMEI، استعلام الضمان، شاشة قفل الترخيص (423).
+- **باقي الأقسام:** صفحات الويب نفسها داخل WebView بجلسة التطبيق (`lib/screens/web_module_screen.dart`)، فتتحدث مع الموقع بدون نسخة جديدة من التطبيق.
+- **الربط مع الويب:** `window.XposNative.postMessage(JSON)` بالأنواع `print` و`share` و`theme` و`lang`.
+
+| الملف | المحتوى |
+|---|---|
+| `lib/core/theme.dart` | ألوان النهاري والليلي (`context.x`) واختيار الوضع |
+| `lib/core/modules.dart` | الأقسام والمجموعات والصلاحيات والروابط |
+| `lib/core/i18n.dart` | النصوص الإنجليزية (`tr('النص')`) |
+| `assets/icons` | مولّدة من `node scripts/app-icons.cjs`، لا تُعدّل يدوياً |
 
 ```bash
 flutter pub get
-flutter test
-flutter run                      # أندرويد أو آيفون
-flutter run -d chrome --web-browser-flag=--disable-web-security
+flutter analyze && flutter test
+flutter build web --release --no-web-resources-cdn --dart-define=XPOS_URL=http://127.0.0.1:8000   # معاينة بالمتصفح
 ```
 
-## المعاينة على الويب
+في نسخة الويب: `?session=<base64url لرد الدخول>&lang=ar|en&theme=light|dark`.
 
-استخدم الرابط: `?layout=1..6&role=manager|cashier&lock=1&clean=1`
-
-| # | الشكل | الملف |
-|---|---|---|
-| 1 | Odoo-Amazon Grid | `lib/layouts/l1_grid.dart` |
-| 2 | Scanner-First POS | `lib/layouts/l2_scanner_pos.dart` |
-| 3 | Manager KPIs + RBAC | `lib/layouts/l3_kpis.dart` |
-| 4 | Tile Cards + Quick Add | `lib/layouts/l4_tiles_quick.dart` |
-| 5 | Split Responsive | `lib/layouts/l5_split.dart` |
-| 6 | Alerts & Operations | `lib/layouts/l6_alerts.dart` |
-
-- الكاميرا تعمل عبر `mobile_scanner` من `lib/screens/scanner_screen.dart`.
-- مسح IMEI يتحقق من صحة الرقم: 15 رقماً مع خانة التحقق (Luhn).
-- لتشغيل الكاميرا على الأجهزة، أضف `NSCameraUsageDescription` في iOS وصلاحية `CAMERA` في Android قبل البناء النهائي.
+بناء الـ IPA عبر GitHub Actions وبطلب صريح فقط: انظر القسم 6 في [HANDOFF.md](../HANDOFF.md).

@@ -627,6 +627,16 @@ is_active?, alert_quantity?, unit?, description?, image?, supplier_id?
 
 النسخ الاحتياطي التلقائي يعمل يومياً الساعة 03:10 عبر `php artisan xpos:backup --keep=14`، ويحتاج cron الخاص بـ `schedule:run`.
 
+### الشاشة الرئيسية: `GET /home`
+لكل مستخدم مسجّل. `branch_id` اختياري لمن يرى كل الفروع. يستخدمها الويب وتطبيق الجوال.
+
+| الحقل | المحتوى |
+|---|---|
+| `date` | تاريخ اليوم بتوقيت الكويت |
+| `today` | `null` بدون صلاحية `reports.sales`، وإلا: `net_sales` و`returns` و`invoices` و`yesterday_same_time` و`hour` و`hours[{hour, today, yesterday}]` و`methods[{method, label, total}]` |
+| `shift` | وردية المستخدم `{open, opened_at}`، أو `null` إذا لا يفتح صندوقاً |
+| `attention` | ما يحتاج انتباهاً: `[{key, icon, count, severity, title, body, link}]` حسب الصلاحية والفرع |
+
 ## 11.7 منع التكرار (Idempotency)
 
 عمليات POST الحساسة (البيع، النقل، المشتريات، دفعات الموردين، التحصيل، المصاريف، المرتجعات، طلبات التطبيق) تقبل الهيدر `Idempotency-Key`.
